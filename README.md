@@ -1,16 +1,207 @@
-## Hi there 👋
+# ShloimyEisenbach.com
 
-<!--
-**ShloimyEisenbach/shloimyeisenbach** is a ✨ _special_ ✨ repository because its `README.md` (this file) appears on your GitHub profile.
+Personal website, creative portfolio, free online toolbox and private CMS for Shloimy Eisenbach.
 
-Here are some ideas to get you started:
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS 4, Motion, GSAP, Lenis, Three.js (only on `/universe`)
+- **Hosting:** Cloudflare Pages (free) with Pages Functions for `/api/*`, the sitemap and link previews
+- **Data:** Supabase free plan: Postgres with Row Level Security, admin login, and 1 GB of media storage
+- **Tools:** run entirely in the visitor’s browser. Files, photos and guest lists never reach a server.
 
-- 🔭 I’m currently working on ...
-- 🌱 I’m currently learning ...
-- 👯 I’m looking to collaborate on ...
-- 🤔 I’m looking for help with ...
-- 💬 Ask me about ...
-- 📫 How to reach me: ...
-- 😄 Pronouns: ...
-- ⚡ Fun fact: ...
--->
+Expected monthly cost: **$0**. Nothing in the project needs a credit card: no paid APIs, email services, AI, SMS or video processing.
+
+---
+
+## What’s inside
+
+| Area | Path |
+|---|---|
+| Public pages | `/`, `/about`, `/projects`, `/studio`, `/ideas`, `/lab`, `/timeline`, `/now`, `/contact`, `/universe` |
+| Toolbox (20 tools) | `/tools`, `/tools/<slug>` |
+| Admin | `/admin` |
+| Server functions | `functions/` (contact form, anonymous usage counts, cached content, sitemap, link-preview tags) |
+| Database | `supabase/migrations/0001_init.sql`, `supabase/seed.sql` |
+| Tests | `tests/` (unit + endpoint), `supabase/tests/rls_test.sql` (security) |
+
+Tools: Event Countdown, Digital Invitation, Party Game, Seating Planner, Event Budget, Spinning Wheel, Gift Exchange, Greeting Card, Certificate Maker, Photo Collage, Image Studio, PDF Studio, Memory Timeline, QR Code Studio, Digital Business Card, Decision Maker, Teleprompter, Presentation Timer, Shabbos Times, Hebrew Date Converter.
+
+The site works before Supabase is connected. It shows built-in starter content (`src/lib/seed.ts`), and every tool works fully.
+
+---
+
+## 1. Run it on your computer
+
+Requirements: [Node.js 20 or newer](https://nodejs.org).
+
+```bash
+npm install
+cp .env.example .env      # fill in later, after step 2
+npm run dev               # http://localhost:5173
+```
+
+Useful commands:
+
+```bash
+npm run check       # typecheck + tests + production build (what CI runs)
+npm test            # unit and endpoint tests
+npm run build       # production build into dist/
+npm run pages:dev   # run the built site with the Cloudflare functions locally (needs .dev.vars)
+```
+
+---
+
+## 2. Supabase setup (database, login, media)
+
+1. Go to [supabase.com](https://supabase.com) → **New project**. Pick the **Free** plan, a strong database password (save it in your password manager) and the region closest to you.
+2. When it’s ready, open **SQL Editor → New query**. Paste the whole of `supabase/migrations/0001_init.sql` and click **Run**.
+3. New query again: paste `supabase/seed.sql` and **Run**. This loads the starter content, which you can edit later.
+4. **Authentication → Sign In / Providers → Email**: keep Email enabled. Then go to **Authentication → Settings** and turn **off “Allow new users to sign up”**. This means nobody can create an account on your project.
+5. **Authentication → Users → Add user → Create new user**: enter your email and a strong password. Tick **Auto Confirm User**.
+6. Back in **SQL Editor**, run this with your email:
+   ```sql
+   select public.make_admin('you@example.com');
+   ```
+   Only accounts listed in `admin_profiles` can change anything. The database enforces this, not just the website.
+7. **Project Settings → API** (or **API Keys**): copy
+   - the **Project URL**
+   - the **anon / publishable** key, which is public and safe in the browser
+   - the **service_role / secret** key, which is **private**. It goes only into Cloudflare as a secret. Never put it in a `VITE_` variable or commit it.
+
+Put the first two in `.env` for local development:
+
+```
+VITE_SUPABASE_URL=https://xxxx.supabase.co
+VITE_SUPABASE_ANON_KEY=eyJ... (or sb_publishable_...)
+```
+
+Restart `npm run dev`, open `http://localhost:5173/admin` and sign in.
+
+---
+
+## 3. GitHub
+
+```bash
+git init            # already done if you received this repository as a git folder
+git add -A
+git commit -m "Initial commit"
+```
+
+On github.com, create a new **private** repository (no README). Then:
+
+```bash
+git remote add origin https://github.com/<you>/shloimyeisenbach.git
+git branch -M main
+git push -u origin main
+```
+
+`.env`, `.dev.vars` and `node_modules` are git-ignored. GitHub Actions runs `CI` on every push: typecheck, tests, build, a check that no secret ended up in the bundle, and the database security tests.
+
+---
+
+## 4. Cloudflare Pages (hosting)
+
+1. [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Pages → Connect to Git** → choose the repository.
+2. Build settings:
+   - Framework preset: **None**
+   - Build command: `npm run build`
+   - Build output directory: `dist`
+   - Environment variable `NODE_VERSION` = `22`
+3. **Environment variables** (Production, and Preview if you use it):
+
+   | Name | Value | Type |
+   |---|---|---|
+   | `VITE_SUPABASE_URL` | your Project URL | Plain text |
+   | `VITE_SUPABASE_ANON_KEY` | anon / publishable key | Plain text |
+   | `SITE_URL` | `https://shloimyeisenbach.com` | Plain text |
+   | `SUPABASE_SERVICE_ROLE_KEY` | service_role / secret key | **Secret** (Encrypt) |
+   | `VITE_TURNSTILE_SITE_KEY` | optional, see below | Plain text |
+   | `TURNSTILE_SECRET_KEY` | optional, see below | **Secret** |
+
+4. **Save and Deploy.** Your site is live at `https://<project>.pages.dev`.
+
+Every push to `main` redeploys automatically. The free plan allows 500 builds a month and 100,000 function requests a day. Only `/api/*`, the sitemap and detail pages use function requests; everything else is served as static files at no cost.
+
+### Optional: spam protection with Turnstile (free)
+
+The contact form already has a hidden honeypot field, a typing-time check, link limits and rate limits (3 messages per hour per visitor, 200 per day in total). For stronger protection, go to Cloudflare → **Turnstile → Add widget**, add your domain, choose **Managed** mode, and put the site key and secret key into the two variables above.
+
+---
+
+## 5. Custom domain
+
+1. Cloudflare Pages project → **Custom domains → Set up a custom domain** → `shloimyeisenbach.com`, and also `www.shloimyeisenbach.com`.
+2. If the domain is registered elsewhere, Cloudflare shows you either nameservers to switch to (recommended, and free) or a CNAME record to add at your registrar. Follow the on-screen steps. HTTPS certificates are issued automatically.
+3. To send `www` to the main domain: **Rules → Redirect Rules → Create** with “Hostname equals `www.shloimyeisenbach.com`” and a dynamic redirect to `concat("https://shloimyeisenbach.com", http.request.uri.path)` (301).
+4. In Supabase → **Authentication → URL Configuration**, set **Site URL** to `https://shloimyeisenbach.com`.
+5. If your domain is different, update `SITE_URL` in Cloudflare and the `Sitemap:` line in `public/robots.txt`.
+
+---
+
+## 6. Keep Supabase awake (free plan)
+
+Supabase pauses free projects after 7 days without activity. The site keeps working while it’s paused: visitors get the last published content from Cloudflare’s cache, and all tools keep running. To prevent pauses, add two **repository secrets** in GitHub (**Settings → Secrets and variables → Actions**): `SUPABASE_URL` and `SUPABASE_ANON_KEY`. The `Keep Supabase awake` workflow then reads the content once every three days. If the project is ever paused, click **Restore** in the Supabase dashboard.
+
+---
+
+## 7. Using the admin
+
+Open `/admin` and sign in.
+
+- **Dashboard:** content counts, unread messages, storage and database use against the free limits, the most-used tools (anonymous counts), and recent activity.
+- **Articles / Creative work / Lab / Currently:** create, edit, preview, publish, schedule or unpublish. Set the URL, cover, tags, SEO text and visibility (public, unlisted or private), and add a “Behind the creation” story. Drag to reorder.
+- **Projects:** the same, plus gallery, video, technologies, launch date and status.
+- **Timeline, Homepage** (drag sections, show or hide, rename), **Site settings** (bio, links, navigation, announcement bar, accent color, storage limit), **Toolbox** (turn tools on or off, feature them, rename them, add instructions, set daily limits, manage templates) and **Inbox**.
+
+Changes appear on the live site within about two minutes, because published content is cached at the edge to save requests.
+
+**Media:** uploads are resized to 2400px and converted to WebP in your browser before upload. Each file can be up to 10 MB. Uploads are refused once you reach the limit set in Site settings (default 800 MB of the free 1 GB). For long videos and music, paste a YouTube, Vimeo, Spotify or SoundCloud link instead of uploading.
+
+**Templates:** in a tool (Countdown, Invitation, Greeting Card, Certificate, Party Game or Business Card), set it up how you want and click **Copy settings**. Then in Admin → Toolbox → **New template**, paste the settings. The template appears for every visitor in that tool’s Templates menu.
+
+**Adding a new custom tool** (code): create `src/tools/<slug>/<Name>.tsx` with a default-exported component built from the helpers in `src/tools/kit.tsx`. Add it to `TOOLS` in `src/tools/registry.ts` and to `TOOL_TITLES` in `src/tools/slugs.ts`. A unit test checks that the two lists match.
+
+---
+
+## 8. Backup and restore
+
+The free plan doesn’t include downloadable backups, so the project includes its own.
+
+**Back up** (requires PostgreSQL client tools and `curl`):
+
+```bash
+SUPABASE_DB_URL="postgresql://postgres.<ref>:<db-password>@<pooler-host>:5432/postgres" \
+SUPABASE_URL="https://<ref>.supabase.co" \
+./scripts/backup.sh
+```
+
+Copy the connection string from Supabase → **Connect → Session pooler**. This writes `backups/<date>/schema.sql`, `data.sql` and every media file.
+
+**Restore** into a new or empty project:
+
+1. Run `supabase/migrations/0001_init.sql` in the SQL editor.
+2. `psql "$SUPABASE_DB_URL" -f backups/<date>/data.sql`
+3. Upload the `media/` folder into the `media` bucket (Storage → media → Upload folder), keeping the same paths.
+4. Create your user and run `select public.make_admin('you@example.com');` again.
+
+Content is also easy to export at any time: every table can be downloaded as CSV from the Supabase Table Editor.
+
+---
+
+## Security model
+
+- Public visitors can **read only published, non-private content**. This is enforced by Postgres Row Level Security and tested in `supabase/tests/rls_test.sql`.
+- Only users listed in `admin_profiles` can write. Signups are disabled, and there is no way to promote yourself.
+- The service-role key exists only as a Cloudflare secret, used by the contact and usage functions. It never reaches the browser, and CI fails if it shows up in the build.
+- Rich text is sanitized with DOMPurify before it is shown. Only trusted embed hosts are allowed as iframes.
+- Strict Content Security Policy and security headers are set in `public/_headers` and in function responses.
+- Contact form protection: same-origin check, honeypot, timing check, validation, optional Turnstile, and database rate limits using a hashed IP (the raw IP is never stored).
+- Uploads are limited to allowed MIME types and 10 MB at the storage bucket, with a database quota trigger on top.
+- Usage statistics are anonymous daily counts per tool or page. There are no cookies, IDs or IPs.
+
+## Zero-cost checklist
+
+- No paid API, email, SMS, AI or video service anywhere in the code.
+- Tools process everything locally. Small creations are shared inside the link itself, in the `#d=` fragment, which is never sent to a server. Large creations are downloaded as files.
+- Share links strip uploaded photos and warn people not to include private details.
+- Published content is fetched with one database call, then cached at the edge for 2 minutes, plus a 30-day “last good copy” fallback.
+- If Supabase is unreachable, over quota or paused, the site falls back to cached content and then to the built-in starter content, and every tool keeps working.
+- Cloudflare and Supabase free plans don’t auto-upgrade. Neither needs a payment method for this setup.

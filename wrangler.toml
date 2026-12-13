@@ -1,0 +1,9 @@
+# Cloudflare Pages project configuration (free plan).
+name = "shloimy-eisenbach"
+pages_build_output_dir = "dist"
+compatibility_date = "2025-01-01"
+
+# Public, non-secret variables. Secrets (SUPABASE_SERVICE_ROLE_KEY, TURNSTILE_SECRET_KEY) are added with:
+#   npx wrangler pages secret put SUPABASE_SERVICE_ROLE_KEY
+[vars]
+SITE_URL = "https://shloimyeisenbach.com"
