@@ -1,0 +1,171 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
+import { motion, AnimatePresence } from 'motion/react'
+import '../fonts'
+import { FONTS, fontFamily, HEBREW_FONT } from '../fonts'
+import { CopySettings, ExportButtons, FullscreenButton, Group, L, ResetButton, ShareLink, TemplatePicker, ToolLayout, useBusy, useFullscreen, useToolState } from '../kit'
+import { diffParts, localTz, TIMEZONES, zonedToUtc } from '../time'
+import { useToolTemplates } from '../templates'
+import { exportNodePng } from '@/lib/download'
+import { cn } from '@/lib/utils'
+import { QrImage } from '@/components/Qr'
+import { shareUrl } from '@/lib/share'
+
+const EVENTS = {
+  wedding: { label: 'Wedding', title: 'Our Wedding', he: 'חתונה' },
+  engagement: { label: 'Engagement', title: 'Our Engagement', he: 'אירוסין' },
+  'bar-mitzvah': { label: 'Bar Mitzvah', title: 'Bar Mitzvah', he: 'בר מצוה' },
+  'bat-mitzvah': { label: 'Bas Mitzvah', title: 'Bas Mitzvah', he: 'בת מצוה' },
+  birthday: { label: 'Birthday', title: 'Birthday', he: 'יום הולדת' },
+  party: { label: 'Party', title: 'The Party', he: 'שמחה' },
+  vacation: { label: 'Vacation', title: 'Vacation', he: 'חופשה' },
+  custom: { label: 'Custom', title: 'Something special', he: '' },
+} as const
+type EventKey = keyof typeof EVENTS
+
+export const COUNTDOWN_THEMES = {
+  midnight: { label: 'Midnight silver', bg: '#000000', fg: '#f5f5f7', accent: '#b9bec6', pattern: 'rings' },
+  ivory: { label: 'Ivory & gold', bg: '#f7f2e8', fg: '#3b2f22', accent: '#b08a4a', pattern: 'frame' },
+  blush: { label: 'Blush', bg: '#f6e6e4', fg: '#4a2c2f', accent: '#c47f84', pattern: 'arch' },
+  navy: { label: 'Navy & gold', bg: '#0f1b33', fg: '#f3ead7', accent: '#d4b06a', pattern: 'frame' },
+  garden: { label: 'Garden', bg: '#e9efe6', fg: '#1f3326', accent: '#6c8a5f', pattern: 'arch' },
+  minimal: { label: 'Minimal white', bg: '#ffffff', fg: '#111111', accent: '#8a8a8e', pattern: 'none' },
+} as const
+type ThemeKey = keyof typeof COUNTDOWN_THEMES
+
+interface Cfg {
+  event: EventKey; title: string; names: string; hebrew: string; message: string
+  date: string; time: string; tz: string
+  theme: ThemeKey; bg: string; fg: string; accent: string; font: string
+  labels: 'en' | 'he'; showSeconds: boolean; showQr: boolean
+}
+
+const inMonths = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10) }
+const DEFAULTS: Cfg = { event: 'wedding', title: 'Our Wedding', names: 'Sarah & David', hebrew: 'בשעה טובה ומוצלחת', message: 'We can’t wait to celebrate with you', date: inMonths(3), time: '18:30', tz: localTz(), theme: 'ivory', ...pick('ivory'), font: 'playfair', labels: 'en', showSeconds: true, showQr: false }
+function pick(t: ThemeKey) { const x = COUNTDOWN_THEMES[t]; return { bg: x.bg, fg: x.fg, accent: x.accent } }
+
+const LABELS = { en: ['Days', 'Hours', 'Minutes', 'Seconds'], he: ['ימים', 'שעות', 'דקות', 'שניות'] }
+
+function useNow(active = true) {
+  const [now, setNow] = useState(Date.now())
+  useEffect(() => { if (!active) return; const i = setInterval(() => setNow(Date.now()), 250); return () => clearInterval(i) }, [active])
+  return now
+}
+
+export function CountdownCard({ c, now, big, qrUrl }: { c: Cfg; now: number; big?: boolean; qrUrl?: string }) {
+  const target = useMemo(() => zonedToUtc(c.date, c.time, c.tz), [c.date, c.time, c.tz])
+  const p = diffParts(target - now)
+  const theme = COUNTDOWN_THEMES[c.theme] || COUNTDOWN_THEMES.ivory
+  const units = [p.days, p.hours, p.minutes, ...(c.showSeconds ? [p.seconds] : [])]
+  const when = new Date(target).toLocaleString(c.labels === 'he' ? 'he-IL' : 'en-US', { timeZone: c.tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const ff = fontFamily(c.font)
+  return (
+    <div className={cn('relative flex flex-col items-center justify-center overflow-hidden text-center [container-type:inline-size]', big ? 'h-full w-full px-6' : 'aspect-[4/5] w-full rounded-[28px] px-6 sm:aspect-[16/11]')} style={{ background: c.bg, color: c.fg, fontFamily: ff }}>
+      {theme.pattern === 'frame' && <div aria-hidden className="pointer-events-none absolute inset-4 rounded-[18px] border sm:inset-6" style={{ borderColor: c.accent + '88' }}><div className="absolute inset-2 rounded-[12px] border" style={{ borderColor: c.accent + '44' }} /></div>}
+      {theme.pattern === 'arch' && <div aria-hidden className="pointer-events-none absolute left-1/2 top-[6%] h-[88%] w-[78%] -translate-x-1/2 rounded-t-full border" style={{ borderColor: c.accent + '99' }} />}
+      {theme.pattern === 'rings' && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(circle at 50% 120%, ${c.accent}33, transparent 60%)` }}><div className="absolute left-1/2 top-1/2 aspect-square w-[120%] -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ borderColor: c.accent + '22' }} /><div className="absolute left-1/2 top-1/2 aspect-square w-[85%] -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ borderColor: c.accent + '33' }} /></div>}
+      <div className="relative">
+        {c.hebrew && <div className="he mb-2 text-[clamp(.9rem,2cqw,1.2rem)]" dir="rtl" style={{ fontFamily: HEBREW_FONT, color: c.accent }}>{c.hebrew}</div>}
+        <div className={cn('tracking-[0.18em]', big ? 'text-[clamp(.9rem,1.6cqw,1.2rem)]' : 'text-[clamp(.7rem,1.4cqw,.85rem)]')} style={{ color: c.accent }}>{c.title.toUpperCase()}</div>
+        <div className={cn('mt-2 leading-[1.05]', c.font === 'script' ? 'text-[clamp(2.6rem,7cqw,5.5rem)]' : 'text-[clamp(2rem,5.5cqw,4.2rem)]', big && '!text-[clamp(3rem,9cqw,8rem)]')} dir="auto">{c.names}</div>
+        <AnimatePresence mode="wait">
+          {p.done ? (
+            <motion.div key="done" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-8 text-[clamp(2rem,6cqw,4rem)]" style={{ color: c.accent }}>{c.labels === 'he' ? 'מזל טוב!' : 'The day is here!'}</motion.div>
+          ) : (
+            <motion.div key="count" className={cn('mt-8 flex justify-center', big ? 'gap-[4cqw]' : 'gap-[clamp(.8rem,3cqw,2.2rem)]')} dir={c.labels === 'he' ? 'rtl' : 'ltr'}>
+              {units.map((n, i) => (
+                <div key={i} className="min-w-[2.6ch]">
+                  <div className={cn('tabular-nums leading-none', big ? 'text-[clamp(3rem,11cqw,10rem)]' : 'text-[clamp(2.2rem,6.5cqw,4.6rem)]')} style={{ fontFamily: c.font === 'script' ? fontFamily('cormorant') : ff, fontVariantNumeric: 'tabular-nums' }}>{String(n).padStart(i === 0 ? 1 : 2, '0')}</div>
+                  <div className="mt-2 text-[clamp(.65rem,1.3cqw,.9rem)] tracking-[0.15em] opacity-70" style={c.labels === 'he' ? { fontFamily: HEBREW_FONT, letterSpacing: 0 } : undefined}>{c.labels === 'he' ? LABELS.he[i] : LABELS.en[i].toUpperCase()}</div>
+                </div>
+              ))}
+            </motion.div>
+          )}
+        </AnimatePresence>
+        {c.message && <div className="mx-auto mt-8 max-w-[30ch] text-[clamp(.95rem,2cqw,1.25rem)] italic opacity-85" dir="auto">{c.message}</div>}
+        <div className="mt-3 text-[clamp(.7rem,1.3cqw,.9rem)] opacity-60">{when}</div>
+        {qrUrl && <div className="mt-5 flex justify-center"><QrImage text={qrUrl} size={88} className="rounded-md bg-white p-1" /></div>}
+      </div>
+    </div>
+  )
+}
+
+export default function Countdown() {
+  const { state: c, set, patch, reset, fromLink } = useToolState<Cfg>('countdown', DEFAULTS, { fromHash: true })
+  const [viewer, setViewer] = useState(fromLink)
+  const now = useNow()
+  const fs = useFullscreen<HTMLDivElement>()
+  const card = useRef<HTMLDivElement>(null)
+  const { busy, run } = useBusy()
+  const templates = useToolTemplates<Cfg>('countdown')
+  const link = useMemo(() => shareUrl('/tools/countdown', c), [c])
+
+  const stage = (
+    <div ref={fs.ref} className={cn(fs.on && 'fixed inset-0 z-[150] h-[100dvh] w-screen')} style={fs.on ? { background: c.bg } : undefined}>
+      <CountdownCard c={c} now={now} big={fs.on} />
+      {fs.on && <button className="no-print fixed right-4 top-4 z-10 rounded-full bg-black/30 px-4 py-2 text-sm text-white backdrop-blur" onClick={fs.toggle}>Exit full screen</button>}
+    </div>
+  )
+
+  if (viewer) return (
+    <div className="grid gap-5">
+      {stage}
+      <div className="flex flex-wrap justify-center gap-2">
+        <FullscreenButton onClick={fs.toggle} />
+        <button className="btn btn-primary btn-sm" onClick={() => setViewer(false)}>Edit a copy</button>
+        <Link to="/tools/countdown" onClick={() => { reset(); setViewer(false) }} className="btn btn-ghost btn-sm">Make your own countdown</Link>
+      </div>
+    </div>
+  )
+
+  return (
+    <ToolLayout
+      actions={<>
+        <ShareLink path="/tools/countdown" data={c} title={c.names || c.title} />
+        <FullscreenButton onClick={fs.toggle} />
+        <ExportButtons busy={busy} onPng={() => run(async () => { await exportNodePng(card.current!, `countdown-${c.date}.png`, 2) })} />
+        <ResetButton onReset={reset} />
+      </>}
+      controls={<>
+        <TemplatePicker templates={templates} onPick={(t) => patch(t)} />
+        <Group title="Event">
+          <L label="Type"><select className="input" value={c.event} onChange={(e) => { const k = e.target.value as EventKey; patch({ event: k, title: EVENTS[k].title, hebrew: EVENTS[k].he ? (c.labels === 'he' ? EVENTS[k].he : c.hebrew) : c.hebrew }) }}>{Object.entries(EVENTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></L>
+          <L label="Heading"><input className="input" value={c.title} onChange={(e) => set('title', e.target.value)} maxLength={60} /></L>
+          <L label="Names"><input className="input" value={c.names} onChange={(e) => set('names', e.target.value)} maxLength={80} dir="auto" /></L>
+          <L label="Hebrew line (optional)"><input className="input he text-right" dir="rtl" value={c.hebrew} onChange={(e) => set('hebrew', e.target.value)} maxLength={80} /></L>
+          <L label="Message"><input className="input" value={c.message} onChange={(e) => set('message', e.target.value)} maxLength={120} dir="auto" /></L>
+        </Group>
+        <Group title="When">
+          <div className="grid grid-cols-2 gap-3">
+            <L label="Date"><input type="date" className="input" value={c.date} onChange={(e) => set('date', e.target.value)} /></L>
+            <L label="Time"><input type="time" className="input" value={c.time} onChange={(e) => set('time', e.target.value)} /></L>
+          </div>
+          <L label="Time zone"><select className="input" value={c.tz} onChange={(e) => set('tz', e.target.value)}>{TIMEZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</select></L>
+        </Group>
+        <Group title="Look">
+          <div className="grid grid-cols-3 gap-2">
+            {(Object.keys(COUNTDOWN_THEMES) as ThemeKey[]).map((k) => {
+              const t = COUNTDOWN_THEMES[k]
+              return <button key={k} type="button" onClick={() => patch({ theme: k, ...pick(k) })} aria-pressed={c.theme === k} className={cn('rounded-xl p-2 text-left text-[11px] ring-1 transition', c.theme === k ? 'ring-2 ring-[var(--fg)]' : 'ring-[var(--line)]')} style={{ background: t.bg, color: t.fg }}><span className="block h-1.5 w-6 rounded" style={{ background: t.accent }} /><span className="mt-2 block">{t.label}</span></button>
+            })}
+          </div>
+          <div className="grid grid-cols-3 gap-2">
+            <L label="Background"><input type="color" className="input" value={c.bg} onChange={(e) => set('bg', e.target.value)} /></L>
+            <L label="Text"><input type="color" className="input" value={c.fg} onChange={(e) => set('fg', e.target.value)} /></L>
+            <L label="Accent"><input type="color" className="input" value={c.accent} onChange={(e) => set('accent', e.target.value)} /></L>
+          </div>
+          <L label="Font"><select className="input" value={c.font} onChange={(e) => set('font', e.target.value)}>{FONTS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></L>
+          <L label="Unit labels"><select className="input" value={c.labels} onChange={(e) => set('labels', e.target.value as Cfg['labels'])}><option value="en">English</option><option value="he">עברית (Hebrew)</option></select></L>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.showSeconds} onChange={(e) => set('showSeconds', e.target.checked)} />Show seconds</label>
+          <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.showQr} onChange={(e) => set('showQr', e.target.checked)} />Add QR code to downloaded image</label>
+        </Group>
+        <CopySettings data={c} />
+      </>}
+    >
+      {stage}
+      <div className="pointer-events-none fixed left-[-10000px] top-0" aria-hidden>
+        <div ref={card} style={{ width: 1080, background: c.bg }}><CountdownCard c={c} now={now} qrUrl={c.showQr ? link : undefined} /></div>
+      </div>
+    </ToolLayout>
+  )
+}

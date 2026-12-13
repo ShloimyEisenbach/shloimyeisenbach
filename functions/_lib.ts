@@ -1,0 +1,69 @@
+export interface Env {
+  SUPABASE_URL?: string
+  SUPABASE_ANON_KEY?: string
+  VITE_SUPABASE_URL?: string
+  VITE_SUPABASE_ANON_KEY?: string
+  SUPABASE_SERVICE_ROLE_KEY?: string
+  TURNSTILE_SECRET_KEY?: string
+  SITE_URL?: string
+  ASSETS: { fetch: typeof fetch }
+}
+
+export const supaUrl = (env: Env) => (env.SUPABASE_URL || env.VITE_SUPABASE_URL || '').replace(/\/$/, '')
+export const anonKey = (env: Env) => env.SUPABASE_ANON_KEY || env.VITE_SUPABASE_ANON_KEY || ''
+
+/** Works with both legacy JWT keys (anon / service_role) and the newer sb_publishable_ / sb_secret_ keys. */
+export const authHeaders = (key: string): Record<string, string> => ({ apikey: key, 'content-type': 'application/json', ...(key.startsWith('eyJ') ? { authorization: `Bearer ${key}` } : {}) })
+
+export const json = (data: unknown, status = 200, headers: Record<string, string> = {}) =>
+  new Response(JSON.stringify(data), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'x-content-type-options': 'nosniff', ...headers } })
+
+const BUNDLE_TTL = 120 // seconds: published content is at most two minutes stale
+
+/** One Supabase query per edge location every two minutes, no matter how much traffic. */
+export async function getBundle(env: Env, ctx: { waitUntil(p: Promise<unknown>): void }): Promise<any | null> {
+  const url = supaUrl(env), key = anonKey(env)
+  if (!url || !key) return null
+  const cache = (caches as any).default as Cache
+  const fresh = new Request('https://cache.internal/bundle-v1')
+  const stale = new Request('https://cache.internal/bundle-v1-stale')
+  const hit = await cache.match(fresh)
+  if (hit) return hit.json()
+  try {
+    const r = await fetch(`${url}/rest/v1/rpc/public_bundle`, { method: 'POST', headers: authHeaders(key), body: '{}' })
+    if (!r.ok) throw new Error(String(r.status))
+    const data = await r.json()
+    const body = JSON.stringify(data)
+    ctx.waitUntil(Promise.all([
+      cache.put(fresh, new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': `public, max-age=${BUNDLE_TTL}` } })),
+      // Last good copy, served if Supabase is paused, over quota or down
+      cache.put(stale, new Response(body, { headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=2592000' } })),
+    ]))
+    return data
+  } catch {
+    const old = await cache.match(stale)
+    return old ? old.json() : null
+  }
+}
+
+export async function sha256(s: string) {
+  const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s))
+  return [...new Uint8Array(b)].map((x) => x.toString(16).padStart(2, '0')).join('')
+}
+
+export const esc = (s: string) => s.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]!))
+
+/** Mirrors public/_headers, because _headers does not apply to responses produced by Functions. */
+export const SECURITY_HEADERS: Record<string, string> = {
+  'Content-Security-Policy': "default-src 'self'; script-src 'self' https://challenges.cloudflare.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.supabase.co; media-src 'self' blob: https://*.supabase.co; font-src 'self' data:; connect-src 'self' https://*.supabase.co wss://*.supabase.co; frame-src https://www.youtube-nocookie.com https://www.youtube.com https://player.vimeo.com https://open.spotify.com https://w.soundcloud.com https://challenges.cloudflare.com https://*.supabase.co blob:; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+  'Permissions-Policy': 'camera=(), microphone=(), geolocation=(self), payment=(), usb=()',
+  'Strict-Transport-Security': 'max-age=31536000; includeSubDomains',
+  'X-Frame-Options': 'SAMEORIGIN',
+}
+export function withSecurity(res: Response) {
+  const r = new Response(res.body, res)
+  for (const [k, v] of Object.entries(SECURITY_HEADERS)) r.headers.set(k, v)
+  return r
+}

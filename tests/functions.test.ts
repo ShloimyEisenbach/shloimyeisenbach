@@ -1,0 +1,39 @@
+import { describe, expect, it, vi } from 'vitest'
+import { onRequestPost as contact } from '../functions/api/contact'
+import { onRequestPost as track } from '../functions/api/track'
+
+const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'service-key-0123456789abcdef', ASSETS: { fetch } } as never
+const call = (fn: any, body: unknown, headers: Record<string, string> = {}) =>
+  fn({ request: new Request('https://site.test/api/x', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: JSON.stringify(body) }), env, waitUntil: () => {} })
+
+describe('contact endpoint', () => {
+  it('silently drops honeypot and too-fast submissions', async () => {
+    const f = vi.spyOn(globalThis, 'fetch')
+    expect((await call(contact, { name: 'a', email: 'a@b.co', message: 'hello there', website: 'spam', elapsed: 9000 })).status).toBe(200)
+    expect((await call(contact, { name: 'a', email: 'a@b.co', message: 'hello there', elapsed: 100 })).status).toBe(200)
+    expect(f).not.toHaveBeenCalled(); f.mockRestore()
+  })
+  it('validates input', async () => {
+    expect((await call(contact, { name: 'a', email: 'nope', message: 'hello there', elapsed: 9000 })).status).toBe(400)
+    expect((await call(contact, { name: 'a', email: 'a@b.co', message: 'short', elapsed: 9000 })).status).toBe(400)
+  })
+  it('refuses cross-site posts', async () => {
+    expect((await call(contact, { name: 'a', email: 'a@b.co', message: 'hello there', elapsed: 9000 }, { origin: 'https://evil.example' })).status).toBe(403)
+  })
+  it('passes valid messages to the rate-limited database function with a hashed IP', async () => {
+    const f = vi.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ ok: true })))
+    const r = await call(contact, { name: 'Ann', email: 'a@b.co', message: 'hello there friend', elapsed: 9000 }, { 'cf-connecting-ip': '1.2.3.4' })
+    expect(r.status).toBe(200)
+    const body = JSON.parse((f.mock.calls[0][1] as RequestInit).body as string)
+    expect(body.p_ip_hash).toMatch(/^[0-9a-f]{64}$/); expect(JSON.stringify(body)).not.toContain('1.2.3.4')
+    f.mockRestore()
+  })
+})
+
+describe('usage endpoint', () => {
+  it('ignores unknown keys', async () => {
+    const f = vi.spyOn(globalThis, 'fetch')
+    expect((await call(track, { kind: 'tool', key: 'not-a-tool' })).status).toBe(204)
+    expect(f).not.toHaveBeenCalled(); f.mockRestore()
+  })
+})

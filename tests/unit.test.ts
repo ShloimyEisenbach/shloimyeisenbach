@@ -1,0 +1,75 @@
+import { describe, expect, it } from 'vitest'
+import { encodeShare, decodeShare } from '@/lib/share'
+import { sanitizeHtml, toEmbedUrl } from '@/lib/sanitize'
+import { slugify, readingTime } from '@/lib/utils'
+import { zonedToUtc, diffParts } from '@/tools/time'
+import { matchGivers } from '@/tools/gift-exchange/match'
+import { hebrewDate } from '@/tools/hebrew'
+import { searchCatalog, buildCatalog } from '@/lib/catalog'
+import { seedBundle } from '@/lib/seed'
+import { TOOLS } from '@/tools/registry'
+import { TOOL_SLUGS } from '@/tools/slugs'
+
+describe('share links', () => {
+  it('round-trips data through the URL fragment', () => {
+    const data = { names: 'Sarah & David', hebrew: 'בשעה טובה', n: 3 }
+    expect(decodeShare(encodeShare(data))).toEqual(data)
+  })
+  it('rejects garbage safely', () => { expect(decodeShare('%%%not-valid')).toBeNull() })
+})
+
+describe('sanitizer (XSS)', () => {
+  it('strips scripts, handlers and javascript: links', () => {
+    const out = sanitizeHtml('<p onclick="x()">Hi<script>alert(1)</script><img src=x onerror=alert(1)><a href="javascript:alert(1)">x</a></p>')
+    expect(out).not.toMatch(/script|onerror|onclick|javascript:/i)
+  })
+  it('allows only trusted iframes', () => {
+    expect(sanitizeHtml('<iframe src="https://evil.example/x"></iframe>')).not.toContain('iframe')
+    expect(sanitizeHtml('<iframe src="https://www.youtube-nocookie.com/embed/abc"></iframe>')).toContain('youtube-nocookie')
+  })
+  it('converts share URLs to safe embeds', () => {
+    expect(toEmbedUrl('https://youtu.be/abc123')).toBe('https://www.youtube-nocookie.com/embed/abc123')
+    expect(toEmbedUrl('https://evil.example/video')).toBeNull()
+  })
+})
+
+describe('utilities', () => {
+  it('slugifies titles', () => { expect(slugify('  Hello, World! 2026 ')).toBe('hello-world-2026') })
+  it('estimates reading time', () => { expect(readingTime('<p>' + 'word '.repeat(440) + '</p>')).toBe(2) })
+})
+
+describe('countdown time zones', () => {
+  it('converts wall time in a zone to UTC', () => {
+    expect(new Date(zonedToUtc('2026-07-01', '12:00', 'America/New_York')).toISOString()).toBe('2026-07-01T16:00:00.000Z')
+    expect(new Date(zonedToUtc('2026-01-15', '18:30', 'Asia/Jerusalem')).toISOString()).toBe('2026-01-15T16:30:00.000Z')
+  })
+  it('splits a duration', () => { expect(diffParts(90061000)).toEqual({ days: 1, hours: 1, minutes: 1, seconds: 1, done: false }) })
+})
+
+describe('gift exchange', () => {
+  it('never assigns someone to themselves or an excluded partner', () => {
+    const people = ['A', 'B', 'C', 'D', 'E']
+    for (let i = 0; i < 200; i++) {
+      const m = matchGivers(people, [['A', 'B']])!
+      expect(new Set(Object.values(m)).size).toBe(people.length)
+      for (const p of people) expect(m[p]).not.toBe(p)
+      expect(m.A).not.toBe('B'); expect(m.B).not.toBe('A')
+    }
+  })
+  it('reports impossible constraints', () => { expect(matchGivers(['A', 'B', 'C'], [['A', 'B'], ['A', 'C']])).toBeNull() })
+})
+
+describe('Hebrew dates', () => {
+  it('converts a known date', () => { expect(hebrewDate('2026-12-13').en).toBe('3rd of Tevet, 5787') })
+  it('moves to the next day after sunset', () => { expect(hebrewDate('2026-12-13', true).en).toBe('4th of Tevet, 5787') })
+})
+
+describe('site catalog', () => {
+  it('lists every tool once and matches the server allow-list', () => {
+    expect(TOOLS.map((t) => t.slug).sort()).toEqual([...TOOL_SLUGS].sort())
+  })
+  it('search finds tools by keyword', () => {
+    const r = searchCatalog(buildCatalog(seedBundle), 'wedding')
+    expect(r.some((x) => x.path === '/tools/countdown')).toBe(true)
+  })
+})

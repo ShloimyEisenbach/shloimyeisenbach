@@ -1,0 +1,141 @@
+import type { Session } from '@supabase/supabase-js'
+import { useEffect, useState } from 'react'
+import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
+import { supabase, supabaseConfigured } from '@/lib/supabase'
+import { useTheme } from '@/lib/theme'
+import { useMeta } from '@/lib/meta'
+import { cn } from '@/lib/utils'
+import { IconMoon, IconSun } from '@/components/Icons'
+import { ToastProvider } from './ui'
+import { Dashboard } from './Dashboard'
+import { ContentList, ContentEditor } from './Content'
+import { ProjectList, ProjectEditor } from './Projects'
+import { MediaLibrary } from './Media'
+import { TimelineAdmin, HomepageAdmin } from './Structure'
+import { SettingsAdmin } from './Settings'
+import { ToolsAdmin } from './ToolsAdmin'
+import { Inbox } from './Inbox'
+
+const NAV: [string, string][] = [
+  ['Dashboard', '/admin'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
+  ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Homepage', '/admin/homepage'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Inbox', '/admin/inbox'],
+]
+
+export default function AdminApp() {
+  useMeta('Admin')
+  useEffect(() => {
+    const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex, nofollow'; document.head.appendChild(m)
+    return () => m.remove()
+  }, [])
+  if (!supabaseConfigured) return <SetupNeeded />
+  return <ToastProvider><Gate /></ToastProvider>
+}
+
+function SetupNeeded() {
+  return (
+    <div className="wrap grid min-h-screen place-items-center">
+      <div className="max-w-xl">
+        <h1 className="h2">Connect Supabase to use the admin</h1>
+        <p className="mt-4 muted">The site is running on its built-in starter content. To manage content, add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to your environment (see README → “Supabase setup”), then rebuild.</p>
+        <Link to="/" className="btn btn-primary mt-8">Back to the site</Link>
+      </div>
+    </div>
+  )
+}
+
+function Gate() {
+  const [session, setSession] = useState<Session | null | undefined>(undefined)
+  const [admin, setAdmin] = useState<boolean | null>(null)
+  useEffect(() => {
+    supabase!.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data: sub } = supabase!.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => sub.subscription.unsubscribe()
+  }, [])
+  useEffect(() => {
+    if (!session) { setAdmin(null); return }
+    supabase!.rpc('is_admin').then(({ data }) => setAdmin(Boolean(data)))
+  }, [session])
+  if (session === undefined || (session && admin === null)) return <div className="grid min-h-screen place-items-center muted">Checking access…</div>
+  if (!session) return <Login />
+  if (!admin) return (
+    <div className="wrap grid min-h-screen place-items-center text-center">
+      <div><h1 className="h3">This account isn’t an administrator</h1><p className="mt-2 muted">Signed in as {session.user.email}.</p><button className="btn btn-ghost mt-6" onClick={() => supabase!.auth.signOut()}>Sign out</button></div>
+    </div>
+  )
+  return <Layout email={session.user.email || ''} />
+}
+
+function Login() {
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [attempts, setAttempts] = useState(0)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (attempts >= 5) { setErr('Too many attempts. Wait a minute and try again.'); setTimeout(() => setAttempts(0), 60000); return }
+    setBusy(true); setErr('')
+    const { error } = await supabase!.auth.signInWithPassword({ email, password })
+    setBusy(false)
+    if (error) { setAttempts((a) => a + 1); setErr('Email or password is incorrect.') }
+  }
+  return (
+    <div className="grid min-h-screen place-items-center px-5">
+      <form onSubmit={submit} className="w-full max-w-sm">
+        <div className="display chrome-text text-5xl">Admin</div>
+        <p className="mt-2 muted">Sign in to manage ShloimyEisenbach.com.</p>
+        <div className="mt-8 grid gap-4">
+          <label className="field">Email<input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="field">Password<input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
+          <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
+        </div>
+      </form>
+    </div>
+  )
+}
+
+function Layout({ email }: { email: string }) {
+  const { theme, toggle } = useTheme()
+  const nav = useNavigate()
+  const [open, setOpen] = useState(false)
+  return (
+    <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
+      <aside className={cn('fixed inset-y-0 left-0 z-40 w-[240px] border-r hairline bg-[var(--bg)] p-4 transition-transform md:sticky md:top-0 md:h-screen md:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
+        <Link to="/admin" className="block px-3 py-2 text-lg font-[650] tracking-[-0.03em]">Shloimy <span className="muted font-[450]">Admin</span></Link>
+        <nav className="mt-4 grid gap-0.5" onClick={() => setOpen(false)}>
+          {NAV.map(([l, p]) => <NavLink key={p} to={p} end={p === '/admin'} className={({ isActive }) => cn('rounded-xl px-3 py-2 text-[15px] transition-colors', isActive ? 'bg-[var(--surface-2)] font-medium' : 'muted hover:text-[var(--fg)]')}>{l}</NavLink>)}
+        </nav>
+        <div className="absolute inset-x-4 bottom-4 grid gap-2 text-sm">
+          <div className="truncate px-3 muted">{email}</div>
+          <div className="flex gap-2">
+            <a href="/" target="_blank" className="btn btn-ghost btn-sm flex-1">View site</a>
+            <button className="btn-icon" onClick={toggle} aria-label="Toggle theme">{theme === 'dark' ? <IconSun /> : <IconMoon />}</button>
+          </div>
+          <button className="btn btn-ghost btn-sm" onClick={async () => { await supabase!.auth.signOut(); nav('/admin') }}>Sign out</button>
+        </div>
+      </aside>
+      {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
+      <div className="min-w-0">
+        <div className="sticky top-0 z-20 flex items-center gap-3 border-b hairline bg-[var(--bg)]/80 px-4 py-3 backdrop-blur md:hidden">
+          <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>Menu</button><span className="font-medium">Admin</span>
+        </div>
+        <main className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-10">
+          <Routes>
+            <Route index element={<Dashboard />} />
+            <Route path="content/:type" element={<ContentList />} />
+            <Route path="content/:type/:id" element={<ContentEditor />} />
+            <Route path="projects" element={<ProjectList />} />
+            <Route path="projects/:id" element={<ProjectEditor />} />
+            <Route path="timeline" element={<TimelineAdmin />} />
+            <Route path="media" element={<MediaLibrary />} />
+            <Route path="homepage" element={<HomepageAdmin />} />
+            <Route path="settings" element={<SettingsAdmin />} />
+            <Route path="tools" element={<ToolsAdmin />} />
+            <Route path="inbox" element={<Inbox />} />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  )
+}

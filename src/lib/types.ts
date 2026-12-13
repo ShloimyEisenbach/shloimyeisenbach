@@ -1,0 +1,128 @@
+export type ContentType = 'article' | 'creative' | 'lab' | 'now'
+export type Status = 'draft' | 'scheduled' | 'published'
+export type Visibility = 'public' | 'unlisted' | 'private'
+
+export interface ContentItem {
+  id: string
+  type: ContentType
+  slug: string
+  title: string
+  excerpt: string
+  body_html: string
+  cover_url: string | null
+  category: string | null
+  tags: string[]
+  status: Status
+  visibility: Visibility
+  featured: boolean
+  published_at: string | null
+  sort_order: number
+  seo_title: string | null
+  seo_description: string | null
+  /** creative: photo | ai-art | design | video | music | document | other ; now: building | exploring | learning | planning */
+  subtype: string | null
+  media_url: string | null
+  embed_url: string | null
+  story: string | null
+  updated_at?: string
+}
+
+export interface Project {
+  id: string
+  slug: string
+  title: string
+  summary: string
+  description_html: string
+  cover_url: string | null
+  gallery: string[]
+  video_url: string | null
+  status_label: 'idea' | 'in-progress' | 'live' | 'paused' | 'archived'
+  kind: 'app' | 'website' | 'business' | 'experiment' | 'technology'
+  technologies: string[]
+  launch_date: string | null
+  external_url: string | null
+  story: string | null
+  featured: boolean
+  status: Status
+  visibility: Visibility
+  published_at: string | null
+  sort_order: number
+  seo_title: string | null
+  seo_description: string | null
+  updated_at?: string
+}
+
+export interface TimelineEntry {
+  id: string
+  date: string
+  title: string
+  description: string
+  kind: 'milestone' | 'project' | 'achievement' | 'life'
+  link: string | null
+  status: Status
+  sort_order: number
+}
+
+export interface HomeSection {
+  id: string
+  key: 'hero' | 'intro' | 'projects' | 'creative' | 'tools' | 'now' | 'timeline' | 'articles' | 'contact'
+  title: string
+  subtitle: string
+  enabled: boolean
+  sort_order: number
+}
+
+export interface SocialLink { label: string; url: string }
+export interface NavItem { label: string; path: string; enabled: boolean }
+
+export interface SiteSettings {
+  name: string
+  tagline: string
+  intro: string
+  bio_html: string
+  location: string
+  email_public: string
+  skills: string[]
+  interests: string[]
+  achievements: string[]
+  socials: SocialLink[]
+  nav: NavItem[]
+  announcement: { enabled: boolean; text: string; link: string }
+  accent: string
+  sections: Record<string, boolean>
+  collaboration_note: string
+  portrait_url: string | null
+}
+
+export interface ToolConfig {
+  slug: string
+  enabled: boolean
+  featured: boolean
+  title: string | null
+  description: string | null
+  instructions: string | null
+  category: string | null
+  daily_limit: number | null
+  sort_order: number
+}
+
+export interface ToolTemplate {
+  id: string
+  tool_slug: string
+  name: string
+  config: Record<string, unknown>
+  enabled: boolean
+  sort_order: number
+}
+
+export interface SiteBundle {
+  settings: SiteSettings
+  content: ContentItem[]
+  projects: Project[]
+  timeline: TimelineEntry[]
+  sections: HomeSection[]
+  tools: ToolConfig[]
+  templates: ToolTemplate[]
+  generated_at: string
+  source: 'live' | 'cache' | 'seed'
+}

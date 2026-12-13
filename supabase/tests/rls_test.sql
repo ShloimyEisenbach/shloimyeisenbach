@@ -1,0 +1,61 @@
+-- Security checks. Run against a database with 0001_init.sql + seed.sql applied.
+-- Every check raises an exception on failure.
+grant select, insert, update, delete on all tables in schema public to anon, authenticated;
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000001', 'owner@example.com'), ('00000000-0000-0000-0000-000000000002', 'stranger@example.com') on conflict do nothing;
+select public.make_admin('owner@example.com');
+insert into public.content_items (type, slug, title, status, published_at) values ('article', 'secret-draft', 'Secret draft', 'draft', null);
+insert into public.content_items (type, slug, title, status, published_at) values ('article', 'future-post', 'Future', 'scheduled', now() + interval '1 day');
+
+-- anon
+set role anon;
+do $$ begin
+  if exists (select 1 from public.content_items where slug in ('secret-draft','future-post')) then raise exception 'FAIL: anon can see drafts or future scheduled posts'; end if;
+  if (select count(*) from public.content_items) = 0 then raise exception 'FAIL: anon cannot see published content'; end if;
+  begin insert into public.content_items (type, slug, title) values ('article','hack','hack'); raise exception 'FAIL: anon insert allowed';
+  exception when insufficient_privilege then null; when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if exists (select 1 from public.contact_messages) then raise exception 'FAIL: anon can read messages'; end if;
+  begin perform public.submit_contact('a','b@c.d','x','hello there friend','ip'); raise exception 'FAIL: anon can call submit_contact';
+  exception when insufficient_privilege then null; end;
+  begin perform public.admin_stats(); raise exception 'FAIL: anon can read admin stats';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  if (public.public_bundle()->'content') @? '$[*] ? (@.slug == "secret-draft")' then raise exception 'FAIL: bundle leaks drafts'; end if;
+  raise notice 'anon checks passed';
+end $$;
+reset role;
+
+-- authenticated non-admin
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ begin
+  update public.content_items set title = 'pwned';
+  if exists (select 1 from public.content_items where title = 'pwned') then raise exception 'FAIL: non-admin update allowed'; end if;
+  begin insert into public.admin_profiles(user_id) values ('00000000-0000-0000-0000-000000000002'); raise exception 'FAIL: self-promotion allowed';
+  exception when insufficient_privilege then null; when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  raise notice 'non-admin checks passed';
+end $$;
+reset role;
+
+-- admin
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if not exists (select 1 from public.content_items where slug = 'secret-draft') then raise exception 'FAIL: admin cannot see drafts'; end if;
+  update public.content_items set title = 'Edited' where slug = 'secret-draft';
+  if not exists (select 1 from public.content_items where title = 'Edited') then raise exception 'FAIL: admin cannot edit'; end if;
+  perform public.admin_stats();
+  raise notice 'admin checks passed';
+end $$;
+reset role;
+
+-- service role: contact rate limiting
+set role service_role;
+do $$ declare r jsonb; begin
+  perform public.submit_contact('A','a@b.co','general','first message ok','hash1');
+  perform public.submit_contact('A','a@b.co','general','second message ok','hash1');
+  perform public.submit_contact('A','a@b.co','general','third message ok','hash1');
+  r := public.submit_contact('A','a@b.co','general','fourth should fail','hash1');
+  if (r->>'ok')::boolean then raise exception 'FAIL: contact rate limit not enforced'; end if;
+  perform public.track_usage('tool','countdown');
+  raise notice 'service checks passed';
+end $$;
+reset role;

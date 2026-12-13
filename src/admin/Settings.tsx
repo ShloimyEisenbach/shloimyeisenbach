@@ -1,0 +1,86 @@
+import { useEffect, useState } from 'react'
+import type { NavItem, SiteSettings, SocialLink } from '@/lib/types'
+import { seedBundle } from '@/lib/seed'
+import { IconTrash } from '@/components/Icons'
+import { db, must } from './api'
+import { MediaField } from './Media'
+import { RichEditor } from './RichEditor'
+import { Field, SortableList, TagInput, Toggle, useToast } from './ui'
+
+type S = SiteSettings & { media_quota_mb?: number }
+
+export function SettingsAdmin() {
+  const toast = useToast()
+  const [s, setS] = useState<S | null>(null)
+  const [saving, setSaving] = useState(false)
+  useEffect(() => {
+    db().from('site_settings').select('data').eq('id', 1).maybeSingle().then(({ data, error }) => {
+      if (error) return toast(error.message, 'error')
+      setS({ ...seedBundle.settings, media_quota_mb: 800, ...((data?.data as object) || {}) })
+    })
+  }, [])
+  if (!s) return <p className="muted">Loading…</p>
+  const set = <K extends keyof S>(k: K, v: S[K]) => setS((x) => ({ ...x!, [k]: v }))
+  const save = async () => {
+    setSaving(true)
+    try { await must(db().from('site_settings').upsert({ id: 1, data: s })); toast('Settings saved — live within two minutes') } catch (e) { toast((e as Error).message, 'error') } finally { setSaving(false) }
+  }
+  const socials = s.socials.map((x, i) => ({ ...x, id: String(i) }))
+  const nav = s.nav.map((x) => ({ ...x, id: x.path }))
+  return (
+    <div className="grid gap-10">
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div><h1 className="text-3xl font-[640] tracking-[-0.04em]">Site settings</h1><p className="muted">Your name, biography, links, navigation and colors.</p></div>
+        <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
+      </div>
+      <section className="grid gap-5 md:grid-cols-2">
+        <Field label="Name"><input className="input" value={s.name} onChange={(e) => set('name', e.target.value)} /></Field>
+        <Field label="Tagline"><input className="input" value={s.tagline} onChange={(e) => set('tagline', e.target.value)} /></Field>
+        <Field label="Homepage introduction" className="md:col-span-2"><textarea className="input" rows={3} value={s.intro} onChange={(e) => set('intro', e.target.value)} /></Field>
+        <Field label="Location"><input className="input" value={s.location} onChange={(e) => set('location', e.target.value)} /></Field>
+        <Field label="Public email (optional)" hint="Shown on the contact section. Leave empty to only use the form."><input className="input" type="email" value={s.email_public} onChange={(e) => set('email_public', e.target.value)} /></Field>
+        <Field label="Collaboration note" className="md:col-span-2"><input className="input" value={s.collaboration_note} onChange={(e) => set('collaboration_note', e.target.value)} /></Field>
+      </section>
+      <section><h2 className="mb-3 text-lg font-[620]">Biography</h2><RichEditor value={s.bio_html} onChange={(v) => set('bio_html', v)} /></section>
+      <section className="grid gap-5 md:grid-cols-2">
+        <MediaField label="Portrait" value={s.portrait_url} onChange={(v) => set('portrait_url', v)} />
+        <Field label="Skills"><TagInput value={s.skills} onChange={(v) => set('skills', v)} /></Field>
+        <Field label="Interests"><TagInput value={s.interests} onChange={(v) => set('interests', v)} /></Field>
+        <Field label="Achievements"><TagInput value={s.achievements} onChange={(v) => set('achievements', v)} /></Field>
+      </section>
+      <section>
+        <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-[620]">Social links</h2><button className="btn btn-ghost btn-sm" onClick={() => set('socials', [...s.socials, { label: '', url: 'https://' }])}>Add link</button></div>
+        <SortableList items={socials} onReorder={(n) => set('socials', n.map(({ id: _i, ...x }) => x as SocialLink))} render={(l) => (
+          <div className="flex gap-2">
+            <input className="input !w-40" placeholder="Label" value={l.label} onChange={(e) => set('socials', s.socials.map((x, i) => (String(i) === l.id ? { ...x, label: e.target.value } : x)))} />
+            <input className="input" placeholder="https:// or mailto:" value={l.url} onChange={(e) => set('socials', s.socials.map((x, i) => (String(i) === l.id ? { ...x, url: e.target.value } : x)))} />
+            <button className="btn-icon shrink-0" onClick={() => set('socials', s.socials.filter((_, i) => String(i) !== l.id))} aria-label="Remove link"><IconTrash /></button>
+          </div>
+        )} />
+      </section>
+      <section>
+        <h2 className="mb-1 text-lg font-[620]">Navigation</h2><p className="mb-3 text-sm muted">Drag to reorder the menu. Switch off items to hide them (the pages still work by link).</p>
+        <SortableList items={nav} onReorder={(n) => set('nav', n.map(({ id: _i, ...x }) => x as NavItem))} render={(n) => (
+          <div className="tile flex items-center gap-3 rounded-xl px-3 py-2">
+            <input className="input !h-9 !w-44" value={n.label} onChange={(e) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, label: e.target.value } : x)))} aria-label="Menu label" />
+            <span className="flex-1 text-sm muted">{n.path}</span>
+            <Toggle checked={n.enabled} onChange={(v) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, enabled: v } : x)))} label="Show" />
+          </div>
+        )} />
+      </section>
+      <section className="grid gap-5 md:grid-cols-2">
+        <div className="tile grid gap-4 rounded-2xl p-5 md:col-span-2">
+          <h2 className="text-lg font-[620]">Announcement bar</h2>
+          <Toggle checked={s.announcement.enabled} onChange={(v) => set('announcement', { ...s.announcement, enabled: v })} label="Show at the top of the homepage" />
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Text"><input className="input" value={s.announcement.text} onChange={(e) => set('announcement', { ...s.announcement, text: e.target.value })} /></Field>
+            <Field label="Link"><input className="input" value={s.announcement.link} onChange={(e) => set('announcement', { ...s.announcement, link: e.target.value })} /></Field>
+          </div>
+        </div>
+        <Field label="Accent color" hint="Used for highlights. Silver keeps the original look."><div className="flex gap-2"><input type="color" className="input !w-16" value={s.accent} onChange={(e) => set('accent', e.target.value)} /><input className="input" value={s.accent} onChange={(e) => set('accent', e.target.value)} /></div></Field>
+        <Field label="Media storage limit (MB)" hint="Uploads are refused above this. The free plan includes 1024 MB."><input type="number" min={50} max={1000} className="input" value={s.media_quota_mb ?? 800} onChange={(e) => set('media_quota_mb', Math.min(1000, Math.max(50, Number(e.target.value))))} /></Field>
+      </section>
+      <div><button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button></div>
+    </div>
+  )
+}

@@ -1,0 +1,82 @@
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
+import { CommandMenu, useCommandMenu } from '@/components/CommandMenu'
+import { Footer } from '@/components/Footer'
+import { Nav } from '@/components/Nav'
+import { Loader, PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
+import { SiteProvider, useSite } from '@/lib/site'
+import Home from '@/pages/Home'
+import NotFound from '@/pages/NotFound'
+
+const About = lazy(() => import('@/pages/About'))
+const Projects = lazy(() => import('@/pages/Projects'))
+const ProjectDetail = lazy(() => import('@/pages/ProjectDetail'))
+const Studio = lazy(() => import('@/pages/Studio'))
+const StudioItem = lazy(() => import('@/pages/Studio').then((m) => ({ default: m.StudioItem })))
+const Ideas = lazy(() => import('@/pages/Ideas'))
+const Article = lazy(() => import('@/pages/Ideas').then((m) => ({ default: m.Article })))
+const Lab = lazy(() => import('@/pages/Lab'))
+const LabItem = lazy(() => import('@/pages/Lab').then((m) => ({ default: m.LabItem })))
+const Timeline = lazy(() => import('@/pages/Timeline'))
+const Now = lazy(() => import('@/pages/Now'))
+const Contact = lazy(() => import('@/pages/Contact'))
+const Tools = lazy(() => import('@/pages/Tools'))
+const ToolPage = lazy(() => import('@/pages/Tools').then((m) => ({ default: m.ToolPage })))
+const Universe = lazy(() => import('@/pages/Universe'))
+const Admin = lazy(() => import('@/admin/AdminApp'))
+
+function PublicSite() {
+  const { bundle } = useSite()
+  const cmd = useCommandMenu()
+  const loc = useLocation()
+  const immersive = loc.pathname === '/universe'
+  return (
+    <div className="grain">
+      <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[300] btn btn-primary">Skip to content</a>
+      <Loader name={bundle.settings.name} />
+      <SmoothScroll />
+      <ScrollToTop />
+      <Nav />
+      <main id="main" className="min-h-[70vh]">
+        <PageTransition>
+          <Suspense fallback={<div className="min-h-screen" />}>
+            <Routes location={loc}>
+              <Route path="/" element={<Home />} />
+              <Route path="/about" element={<About />} />
+              <Route path="/projects" element={<Projects />} />
+              <Route path="/projects/:slug" element={<ProjectDetail />} />
+              <Route path="/studio" element={<Studio />} />
+              <Route path="/studio/:slug" element={<StudioItem />} />
+              <Route path="/ideas" element={<Ideas />} />
+              <Route path="/ideas/:slug" element={<Article />} />
+              <Route path="/lab" element={<Lab />} />
+              <Route path="/lab/:slug" element={<LabItem />} />
+              <Route path="/timeline" element={<Timeline />} />
+              <Route path="/now" element={<Now />} />
+              <Route path="/contact" element={<Contact />} />
+              <Route path="/tools" element={<Tools />} />
+              <Route path="/tools/:slug" element={<ToolPage />} />
+              <Route path="/universe" element={<Universe />} />
+              <Route path="*" element={<NotFound />} />
+            </Routes>
+          </Suspense>
+        </PageTransition>
+      </main>
+      {!immersive && <Footer />}
+      <CommandMenu open={cmd.open} onClose={() => cmd.setOpen(false)} />
+    </div>
+  )
+}
+
+export default function App() {
+  return (
+    <BrowserRouter>
+      <SiteProvider>
+        <Routes>
+          <Route path="/admin/*" element={<Suspense fallback={<div className="min-h-screen" />}><Admin /></Suspense>} />
+          <Route path="*" element={<PublicSite />} />
+        </Routes>
+      </SiteProvider>
+    </BrowserRouter>
+  )
+}
