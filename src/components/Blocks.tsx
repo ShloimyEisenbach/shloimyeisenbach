@@ -6,7 +6,7 @@ import { Link } from 'react-router-dom'
 import type { ContentItem, Project } from '@/lib/types'
 import { cn, formatDate, readingTime } from '@/lib/utils'
 import { Cover } from './Cover'
-import { RevealText, Tilt } from './motion'
+import { ParallaxMedia, RevealText, Tilt } from './motion'
 import { prefersReducedMotion } from '@/lib/utils'
 
 gsap.registerPlugin(ScrollTrigger)
@@ -41,7 +41,7 @@ export function ProjectCard({ p, large }: { p: Project; large?: boolean }) {
     <Tilt max={5} className="h-full rounded-[28px]">
       <Link to={`/projects/${p.slug}`} className="group tile flex h-full flex-col overflow-hidden rounded-[28px]">
         <div className={cn('overflow-hidden', large ? 'aspect-[16/10]' : 'aspect-[4/3]')}>
-          <div className="h-full transition-transform duration-[1.2s] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04]"><Cover src={p.cover_url} seed={p.slug} alt={p.title} /></div>
+          <div className="h-full transition-transform duration-[1.2s] ease-[cubic-bezier(.16,1,.3,1)] group-hover:scale-[1.04]"><ParallaxMedia amount={7}><Cover src={p.cover_url} seed={p.slug} alt={p.title} /></ParallaxMedia></div>
         </div>
         <div className="flex flex-1 flex-col gap-2 p-6">
           <div className="flex items-center gap-2 text-[13px] muted">

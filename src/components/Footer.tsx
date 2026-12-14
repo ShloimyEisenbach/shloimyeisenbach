@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom'
 import { useSite } from '@/lib/site'
+import { RiseIn } from './motion'
 
 export function Footer() {
   const { bundle } = useSite()
@@ -7,10 +8,10 @@ export function Footer() {
   return (
     <footer className="no-print mt-40 border-t hairline">
       <div className="wrap grid gap-12 py-16 md:grid-cols-[1.4fr_1fr_1fr]">
-        <div>
+        <RiseIn>
           <Link to="/" className="display chrome-text block text-[clamp(2.4rem,6vw,4.5rem)]">{s.name}</Link>
           <p className="mt-4 max-w-sm muted">{s.tagline}</p>
-        </div>
+        </RiseIn>
         <nav aria-label="Footer" className="grid content-start gap-2 text-[15px]">
           {s.nav.filter((n) => n.enabled).map((n) => <Link key={n.path} to={n.path} className="muted hover:text-[var(--fg)] w-fit">{n.label}</Link>)}
         </nav>

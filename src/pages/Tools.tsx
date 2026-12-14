@@ -8,7 +8,7 @@ import { local, recentTools } from '@/lib/storage'
 import { track } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 import { CATEGORY_LABELS, type ToolCategory } from '@/tools/registry'
-import { RevealText, Tilt } from '@/components/motion'
+import { RevealText, RiseIn, Tilt } from '@/components/motion'
 import { IconSearch } from '@/components/Icons'
 import NotFound from './NotFound'
 
@@ -64,13 +64,13 @@ export default function Tools() {
             <div key={c} className="mb-16">
               <h2 className="h3 mb-6">{CATEGORY_LABELS[c]}</h2>
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {group.map((t) => (
-                  <motion.div key={t.slug} layout>
+                {group.map((t, i) => (
+                  <RiseIn key={t.slug} i={i}><motion.div layout>
                     <Link to={`/tools/${t.slug}`} className="tile group flex h-full gap-5 rounded-[22px] p-6 transition-colors hover:bg-[var(--surface-2)]">
                       <span aria-hidden className="grid h-12 w-12 shrink-0 place-items-center rounded-2xl bg-[var(--bg)] text-xl shadow-sm">{t.glyph}</span>
                       <span><span className="block text-[17px] font-[590] tracking-[-0.015em]">{t.title}</span><span className="mt-1 block text-[15px] leading-snug muted">{t.description}</span></span>
                     </Link>
-                  </motion.div>
+                  </motion.div></RiseIn>
                 ))}
               </div>
             </div>

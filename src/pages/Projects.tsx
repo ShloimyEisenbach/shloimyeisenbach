@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import { Empty, PageHeader, ProjectCard } from '@/components/Blocks'
-import { Reveal } from '@/components/motion'
+import { RiseIn } from '@/components/motion'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import type { Project } from '@/lib/types'
@@ -25,7 +25,7 @@ export default function Projects() {
       <section className="wrap">
         {list.length ? (
           <div className="grid gap-5 md:grid-cols-2">
-            {list.map((p, i) => <Reveal key={p.id} delay={(i % 2) * 0.08}><ProjectCard p={p} large={i === 0} /></Reveal>)}
+            {list.map((p, i) => <RiseIn key={p.id} i={i % 2}><ProjectCard p={p} large={i === 0} /></RiseIn>)}
           </div>
         ) : <Empty title="Nothing here yet" body="No projects in this category. Try another filter." />}
       </section>

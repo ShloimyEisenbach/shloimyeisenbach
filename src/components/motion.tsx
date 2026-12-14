@@ -1,4 +1,4 @@
-import { motion, useMotionValue, useSpring, useTransform, useReducedMotion, useInView } from 'motion/react'
+import { motion, useMotionValue, useSpring, useTransform, useReducedMotion, useInView, useScroll, useVelocity, useAnimationFrame } from 'motion/react'
 import { useRef, type ReactNode, type CSSProperties, type ElementType } from 'react'
 import { cn } from '@/lib/utils'
 
@@ -80,3 +80,67 @@ export function Tilt({ children, className, max = 8, style }: { children: ReactN
 
 /** Parallax: element drifts relative to scroll. */
 export { motion }
+
+/** Rises, sharpens and settles into place when scrolled into view; `i` staggers items in a group. */
+export function RiseIn({ children, className, i = 0, style }: { children: ReactNode; className?: string; i?: number; style?: CSSProperties }) {
+  const reduce = useReducedMotion()
+  return (
+    <motion.div className={className} style={style}
+      initial={reduce ? false : { opacity: 0, y: 48, scale: 0.96, filter: 'blur(10px)' }}
+      whileInView={{ opacity: 1, y: 0, scale: 1, filter: 'blur(0px)' }}
+      viewport={{ once: true, margin: '0px 0px -8% 0px' }}
+      transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: (i % 6) * 0.07 }}>
+      {children}
+    </motion.div>
+  )
+}
+
+/** Image drifts inside its frame as the page scrolls (gentle depth). */
+export function ParallaxMedia({ children, className, amount = 10 }: { children: ReactNode; className?: string; amount?: number }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion()
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'end start'] })
+  const y = useTransform(scrollYProgress, [0, 1], [`-${amount}%`, `${amount}%`])
+  return (
+    <div ref={ref} className={cn('relative h-full w-full overflow-hidden', className)}>
+      <motion.div className="absolute inset-[-14%_0]" style={reduce ? undefined : { y }}>{children}</motion.div>
+    </div>
+  )
+}
+
+/** Grows from a smaller rounded card to full size as it scrolls into view. */
+export function ScrollScale({ children, className }: { children: ReactNode; className?: string }) {
+  const ref = useRef<HTMLDivElement>(null)
+  const reduce = useReducedMotion()
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start end', 'center center'] })
+  const scale = useTransform(scrollYProgress, [0, 1], [0.86, 1])
+  const opacity = useTransform(scrollYProgress, [0, 0.4], [0.3, 1])
+  const rotateX = useTransform(scrollYProgress, [0, 1], [10, 0])
+  return <motion.div ref={ref} className={className} style={reduce ? undefined : { scale, opacity, rotateX, transformPerspective: 1200 }}>{children}</motion.div>
+}
+
+/** A band of words that slides with the scroll and speeds up when you scroll faster. */
+export function VelocityMarquee({ words, className, textClassName }: { words: string[]; className?: string; textClassName?: string }) {
+  const reduce = useReducedMotion()
+  const base = useMotionValue(0)
+  const { scrollY } = useScroll()
+  const velocity = useVelocity(scrollY)
+  const smooth = useSpring(velocity, { damping: 50, stiffness: 300 })
+  const factor = useTransform(smooth, [-2000, 0, 2000], [-4, 0, 4], { clamp: false })
+  const dir = useRef(1)
+  const x = useTransform(base, (v) => `${((v % 50) - 50) % 50}%`)
+  useAnimationFrame((_, delta) => {
+    if (reduce) return
+    const f = factor.get()
+    if (f < 0) dir.current = -1; else if (f > 0) dir.current = 1
+    base.set(base.get() + dir.current * -2.2 * (delta / 1000) * (1 + Math.abs(f)))
+  })
+  const line = words.join('  ·  ') + '  ·  '
+  return (
+    <div className={cn('overflow-hidden whitespace-nowrap', className)} aria-hidden>
+      <motion.div className="flex w-max" style={{ x }}>
+        {[0, 1].map((k) => <span key={k} className={cn('pr-[0.4em] pb-[0.1em]', textClassName)}>{line}{line}</span>)}
+      </motion.div>
+    </div>
+  )
+}

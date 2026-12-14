@@ -1,7 +1,7 @@
 import { Link, useParams } from 'react-router-dom'
 import { Empty, PageHeader } from '@/components/Blocks'
 import { Cover } from '@/components/Cover'
-import { Reveal, Tilt } from '@/components/motion'
+import { RiseIn, Tilt } from '@/components/motion'
 import { useMeta } from '@/lib/meta'
 import { sanitizeHtml, toEmbedUrl } from '@/lib/sanitize'
 import { useContentOf, useSite } from '@/lib/site'
@@ -20,7 +20,7 @@ export default function Lab() {
         {!items.length ? <Empty title="The lab is empty" body="New experiments will show up here." /> : (
           <div className="grid gap-5 md:grid-cols-3">
             {items.map((c, i) => (
-              <Reveal key={c.id} delay={(i % 3) * 0.07} className={cn(i === 0 && 'md:col-span-2')}>
+              <RiseIn key={c.id} i={i % 3} className={cn(i === 0 && 'md:col-span-2')}>
                 <Tilt max={4} className="h-full rounded-[26px]">
                   <Link to={c.embed_url?.startsWith('/') ? c.embed_url : `/lab/${c.slug}`} className="tile group flex h-full flex-col overflow-hidden rounded-[26px]">
                     <div className={cn('overflow-hidden', i === 0 ? 'aspect-[2/1]' : 'aspect-[4/3]')}><Cover src={c.cover_url} seed={c.slug} alt={c.title} className="transition-transform duration-700 group-hover:scale-105" /></div>
@@ -31,7 +31,7 @@ export default function Lab() {
                     </div>
                   </Link>
                 </Tilt>
-              </Reveal>
+              </RiseIn>
             ))}
           </div>
         )}

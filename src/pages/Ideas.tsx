@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { motion, useScroll, useSpring } from 'motion/react'
 import { ArticleRow, Empty, PageHeader } from '@/components/Blocks'
+import { RiseIn } from '@/components/motion'
 import { Cover } from '@/components/Cover'
 import { ShareBar } from '@/components/ShareBar'
 import { useMeta } from '@/lib/meta'
@@ -30,7 +31,7 @@ export default function Ideas() {
         </div>
       </PageHeader>
       <section className="wrap">
-        {list.length ? <div className="border-b hairline">{list.map((a) => <ArticleRow key={a.id} a={a} />)}</div> : <Empty title="No articles match" body="Clear the search or pick another topic." />}
+        {list.length ? <div className="border-b hairline">{list.map((a, i) => <RiseIn key={a.id} i={i}><ArticleRow a={a} /></RiseIn>)}</div> : <Empty title="No articles match" body="Clear the search or pick another topic." />}
       </section>
     </>
   )
