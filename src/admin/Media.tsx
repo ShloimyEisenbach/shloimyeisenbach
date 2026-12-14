@@ -3,6 +3,7 @@ import { db, deleteMedia, fmtBytes, must, uploadMedia, type MediaAsset } from '.
 import { Field, Modal, confirmDelete, useToast } from './ui'
 import { cn } from '@/lib/utils'
 import { imageUrl, isDrive } from '@/lib/drive'
+import { goesToDrive, googleClientId, uploadToDrive } from './googleDrive'
 import { IconTrash } from '@/components/Icons'
 
 export function useMedia() {
@@ -22,9 +23,19 @@ export function Uploader({ onDone, folder = 'general' }: { onDone: (a: MediaAsse
   const [over, setOver] = useState(false)
   const handle = async (files: FileList | File[]) => {
     const done: MediaAsset[] = []
+    const driveOn = !!(await googleClientId())
     for (const f of Array.from(files)) {
-      setBusy(`Optimizing and uploading ${f.name}…`)
-      try { done.push(await uploadMedia(f, folder)) } catch (e) { toast((e as Error).message, 'error') }
+      try {
+        if (driveOn && goesToDrive(f)) {
+          setBusy(`Uploading ${f.name} to Google Drive…`)
+          const d = await uploadToDrive(f, (p) => setBusy(`Uploading ${f.name} to Google Drive… ${p}%`))
+          done.push({ id: d.id, path: d.url, url: d.url, mime: 'drive', size_bytes: f.size, width: null, height: null, alt: f.name.replace(/\.[^.]+$/, ''), folder: 'Google Drive', created_at: new Date().toISOString() })
+          toast(`${f.name} saved to Google Drive`)
+        } else {
+          setBusy(`Optimizing and uploading ${f.name}…`)
+          done.push(await uploadMedia(f, folder))
+        }
+      } catch (e) { toast((e as Error).message, 'error') }
     }
     setBusy(null)
     if (done.length) { toast(`Uploaded ${done.length} file${done.length > 1 ? 's' : ''}`); onDone(done) }
@@ -32,9 +43,9 @@ export function Uploader({ onDone, folder = 'general' }: { onDone: (a: MediaAsse
   return (
     <label onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)} onDrop={(e) => { e.preventDefault(); setOver(false); handle(e.dataTransfer.files) }}
       className={cn('grid cursor-pointer place-items-center rounded-2xl border-2 border-dashed px-6 py-10 text-center transition-colors', over ? 'border-[var(--fg)] bg-[var(--surface-2)]' : 'hairline')}>
-      <input type="file" multiple className="sr-only" accept="image/*,application/pdf,audio/*,video/mp4,video/webm" onChange={(e) => e.target.files && handle(e.target.files)} disabled={!!busy} />
+      <input type="file" multiple className="sr-only" accept="image/*,application/pdf,.doc,.docx,.xls,.xlsx,.ppt,.pptx,audio/*,video/mp4,video/webm" onChange={(e) => e.target.files && handle(e.target.files)} disabled={!!busy} />
       <span className="font-medium">{busy || 'Drop files here or click to upload'}</span>
-      <span className="mt-1 text-sm muted">Images are resized to 2400px and converted to WebP. Max 10 MB per file. For long videos, embed a YouTube or Vimeo link instead.</span>
+      <span className="mt-1 text-sm muted">PDFs and documents go straight to your Google Drive (when connected). Images are resized and stored on the site, up to 10 MB. For videos, use a YouTube link.</span>
     </label>
   )
 }
@@ -132,7 +143,11 @@ export function MediaLibrary() {
         <div><h1 className="text-3xl font-[640] tracking-[-0.04em]">Media</h1><p className="muted">{items.length} files · {fmtBytes(total)} used</p></div>
         <Field label="Upload into folder"><input className="input !w-48" value={uploadFolder} onChange={(e) => setUploadFolder(e.target.value.toLowerCase().replace(/[^a-z0-9-]/g, '') || 'general')} /></Field>
       </div>
-      <Uploader folder={uploadFolder} onDone={(a) => setItems((x) => [...a, ...x])} />
+      <Uploader folder={uploadFolder} onDone={(a) => {
+        const site = a.filter((x) => x.mime !== 'drive'), drive = a.filter((x) => x.mime === 'drive')
+        if (site.length) setItems((x) => [...site, ...x])
+        if (drive.length) { navigator.clipboard?.writeText(drive.map((d) => d.url).join('\n')).catch(() => {}); toast(`Drive link${drive.length > 1 ? 's' : ''} copied — paste into any post`) }
+      }} />
       <div className="mt-6 flex flex-wrap gap-2">
         <button className="chip" aria-pressed={folder === 'all'} onClick={() => setFolder('all')}>All folders</button>
         {folders.map((f) => <button key={f} className="chip" aria-pressed={folder === f} onClick={() => setFolder(f)}>{f}</button>)}

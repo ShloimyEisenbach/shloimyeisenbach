@@ -124,6 +124,18 @@ The contact form already has a hidden honeypot field, a typing-time check, link 
 
 ---
 
+## Google Drive uploads (free)
+
+PDFs and documents uploaded in the admin go straight to a **ShloimyEisenbach.com** folder in your Google Drive and are shared as “Anyone with the link”. The site only gets permission to see files it created itself (`drive.file`).
+
+1. [console.cloud.google.com](https://console.cloud.google.com) → create a project (no billing needed).
+2. **APIs & Services → Library → Google Drive API → Enable.**
+3. **OAuth consent screen** (Google Auth Platform → Branding/Audience): External, app name, your email; under **Audience → Test users** add your Gmail.
+4. **Clients → Create client → Web application.** Authorized JavaScript origins: `https://shloimyeisenbach.com` and `https://www.shloimyeisenbach.com`. No redirect URI needed.
+5. Copy the **Client ID** (ends in `.apps.googleusercontent.com`) into the Worker variable `GOOGLE_CLIENT_ID` (Text, not secret — it is public by design).
+
+The first upload opens Google’s sign-in; later uploads in the same session go straight through.
+
 ## 5. Custom domain
 
 1. Cloudflare Pages project → **Custom domains → Set up a custom domain** → `shloimyeisenbach.com`, and also `www.shloimyeisenbach.com`.
