@@ -1,4 +1,5 @@
-import { lazy, Suspense } from 'react'
+import { lazy, Suspense, useEffect } from 'react'
+import { logEvent } from '@/lib/analytics'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { CommandMenu, useCommandMenu } from '@/components/CommandMenu'
 import { Footer } from '@/components/Footer'
@@ -23,6 +24,7 @@ const Contact = lazy(() => import('@/pages/Contact'))
 const Tools = lazy(() => import('@/pages/Tools'))
 const ToolPage = lazy(() => import('@/pages/Tools').then((m) => ({ default: m.ToolPage })))
 const Universe = lazy(() => import('@/pages/Universe'))
+const Privacy = lazy(() => import('@/pages/Privacy'))
 const Links = lazy(() => import('@/pages/Links'))
 const Card = lazy(() => import('@/pages/Card'))
 const Admin = lazy(() => import('@/admin/AdminApp'))
@@ -31,6 +33,7 @@ function PublicSite() {
   const { bundle } = useSite()
   const cmd = useCommandMenu()
   const loc = useLocation()
+  useEffect(() => { logEvent('page') }, [loc.pathname])
   const bare = ['/links', '/card'].includes(loc.pathname)
   const immersive = bare || loc.pathname === '/universe'
   return (
@@ -67,6 +70,7 @@ function PublicSite() {
               <Route path="/tools" element={<Tools />} />
               <Route path="/tools/:slug" element={<ToolPage />} />
               <Route path="/universe" element={<Universe />} />
+              <Route path="/privacy" element={<Privacy />} />
               <Route path="/links" element={<Links />} />
               <Route path="/card" element={<Card />} />
               <Route path="*" element={<NotFound />} />

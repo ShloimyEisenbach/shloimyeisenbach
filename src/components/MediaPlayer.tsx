@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { drivePreview, driveStream, imageUrl, isDrive } from '@/lib/drive'
 import { toEmbedUrl } from '@/lib/sanitize'
 import { cn } from '@/lib/utils'
+import { logEvent } from '@/lib/analytics'
 
 /** Reads a video's shape from its thumbnail so vertical clips get a vertical player. */
 const FIXED: Record<string, number> = { '9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 }
@@ -60,6 +61,7 @@ export function MediaPlayer({ media, embed, title, kind, aspect, maxHeight = '82
             preload="metadata"
             controlsList="nodownload"
             className="absolute inset-0 h-full w-full bg-black object-contain"
+            onPlay={() => logEvent('play', title)}
             onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth / v.videoHeight); setLoaded(true) }}
             onError={() => { if (driveLink && !fileUrl) setStreamFailed(true) }}
           />

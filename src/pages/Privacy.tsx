@@ -1,0 +1,39 @@
+import { PageHeader } from '@/components/Blocks'
+import { useMeta } from '@/lib/meta'
+import { useSite } from '@/lib/site'
+
+const SECTIONS: [string, string[]][] = [
+  ['What gets counted', [
+    'Which pages are opened, which tools are used, and actions like downloads, shares, video plays and link taps on this site.',
+    'Your approximate location (country, region and city), worked out from your internet connection by Cloudflare at the moment of the visit.',
+    'The kind of device and browser (for example “phone, Chrome on Android”) and the site that sent you here, such as Google or WhatsApp.',
+  ]],
+  ['What is never collected', [
+    'Your name, email address or any account details. Visits are anonymous.',
+    'Your IP address. It is used only for the location lookup and is never saved.',
+    'Cookies or tracking across other websites. A random id lives in your browser tab only until you close it.',
+    'Anything you type into the tools. They run entirely in your browser.',
+  ]],
+  ['How long it is kept', ['Visit records are deleted automatically after 90 days. Only the site owner can see them.']],
+  ['How to opt out', ['Turn on “Do Not Track” or Global Privacy Control in your browser and none of your visits are counted.']],
+  ['Messages', ['If you send a message through the contact form, the name, email and message you enter are stored so they can be answered, and are never shared or sold.']],
+]
+
+export default function Privacy() {
+  const s = useSite().bundle.settings
+  useMeta('Privacy', 'What this site counts about visits, and what it never collects.')
+  return (
+    <>
+      <PageHeader title="Privacy" lede="This site counts visits to see what people find useful. It doesn’t know who you are." />
+      <section className="wrap grid max-w-3xl gap-12 pb-24">
+        {SECTIONS.map(([h, items]) => (
+          <div key={h} className="border-t hairline pt-6">
+            <h2 className="text-[clamp(1.3rem,2.2vw,1.7rem)] font-[600] tracking-[-0.03em]">{h}</h2>
+            <ul className="mt-4 grid gap-3 text-[17px] leading-relaxed muted">{items.map((t) => <li key={t}>{t}</li>)}</ul>
+          </div>
+        ))}
+        {s.email_public && <p className="muted">Questions: <a className="underline" href={`mailto:${s.email_public}`}>{s.email_public}</a></p>}
+      </section>
+    </>
+  )
+}

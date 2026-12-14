@@ -5,7 +5,7 @@ import { enabledTools } from '@/lib/catalog'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import { local, recentTools } from '@/lib/storage'
-import { track } from '@/lib/analytics'
+import { logEvent, track } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 import { CATEGORY_LABELS, type ToolCategory } from '@/tools/registry'
 import { RevealText, RiseIn, Tilt } from '@/components/motion'
@@ -113,6 +113,7 @@ export function ToolPage() {
     if (!tool) return
     recentTools.push(tool.slug)
     track('tool', tool.slug)
+    logEvent('tool', tool.title)
     const u = usageToday(tool.slug)
     if (tool.dailyLimit && u.n >= tool.dailyLimit) setBlocked(true)
     else local.set('use:' + tool.slug, { day: u.day, n: u.n + 1 })

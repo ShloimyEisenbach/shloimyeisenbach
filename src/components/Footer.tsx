@@ -18,6 +18,7 @@ export function Footer() {
         <div className="grid content-start gap-2 text-[15px]">
           {s.socials.map((l) => <a key={l.url} href={l.url} target={l.url.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="muted hover:text-[var(--fg)] w-fit">{l.label}</a>)}
           <Link to="/universe" className="muted hover:text-[var(--fg)] w-fit">Explore my universe</Link>
+          <Link to="/privacy" className="muted hover:text-[var(--fg)] w-fit">Privacy</Link>
         </div>
       </div>
       <div className="wrap flex flex-wrap justify-between gap-4 border-t hairline py-6 text-[13px] muted">

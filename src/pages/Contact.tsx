@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { PageHeader } from '@/components/Blocks'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
+import { logEvent } from '@/lib/analytics'
 
 const TURNSTILE = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
 declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void } } }
@@ -43,6 +44,7 @@ export default function Contact() {
       const j = await r.json().catch(() => ({}))
       if (!r.ok) throw new Error(j.error || 'The message service is unavailable right now.')
       setState({ kind: 'sent' })
+      logEvent('contact', payload.topic)
       e.currentTarget?.reset()
     } catch (err) {
       setState({ kind: 'error', message: (err as Error).message + (s.email_public ? ` You can also email ${s.email_public}.` : '') })

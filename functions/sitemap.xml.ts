@@ -4,7 +4,7 @@ import { TOOL_SLUGS } from '../src/tools/slugs'
 export const onRequestGet: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const origin = env.SITE_URL || new URL(request.url).origin
   const b = await getBundle(env, { waitUntil })
-  const urls: { loc: string; lastmod?: string }[] = ['', '/about', '/projects', '/studio', '/ideas', '/lab', '/timeline', '/now', '/contact', '/tools', '/universe', '/links', '/card'].map((p) => ({ loc: origin + p }))
+  const urls: { loc: string; lastmod?: string }[] = ['', '/about', '/projects', '/studio', '/ideas', '/lab', '/timeline', '/now', '/contact', '/tools', '/universe', '/privacy', '/links', '/card'].map((p) => ({ loc: origin + p }))
   const disabled = new Set((b?.tools || []).filter((t: any) => t.enabled === false).map((t: any) => t.slug))
   for (const s of TOOL_SLUGS) if (!disabled.has(s)) urls.push({ loc: `${origin}/tools/${s}` })
   const base: Record<string, string> = { article: '/ideas/', creative: '/studio/', lab: '/lab/' }

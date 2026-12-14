@@ -1,7 +1,9 @@
 import { toPng } from 'html-to-image'
 import { PDFDocument } from 'pdf-lib'
+import { logEvent } from './analytics'
 
 export function downloadBlob(blob: Blob, filename: string) {
+  logEvent('download', filename)
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = filename

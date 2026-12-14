@@ -5,6 +5,7 @@ import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import { cn } from '@/lib/utils'
 import NotFound from './NotFound'
+import { logEvent } from '@/lib/analytics'
 
 const isInternal = (u: string) => u.startsWith('/')
 
@@ -30,14 +31,14 @@ export default function Links() {
           const cls = cn('flex min-h-[3.5rem] w-full items-center justify-center rounded-2xl px-5 text-[16px] font-[560] tracking-[-0.01em] transition-transform active:scale-[.98]', l.highlight ? 'btn-primary' : 'tile')
           return (
             <motion.div key={l.url + i} {...item(i + 3)}>
-              {isInternal(l.url) ? <Link to={l.url} className={cls}>{l.label}</Link> : <a href={l.url} target="_blank" rel="noopener noreferrer" className={cls}>{l.label}</a>}
+              {isInternal(l.url) ? <Link to={l.url} onClick={() => logEvent('link', l.label)} className={cls}>{l.label}</Link> : <a href={l.url} onClick={() => logEvent('link', l.label)} target="_blank" rel="noopener noreferrer" className={cls}>{l.label}</a>}
             </motion.div>
           )
         })}
       </div>
       {s.socials.length > 0 && (
         <motion.div {...item(links.length + 3)} className="mt-8 flex flex-wrap justify-center gap-2">
-          {s.socials.map((l) => <a key={l.url} href={l.url} target={l.url.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="chip !h-9 !px-4 !text-[14px]">{l.label}</a>)}
+          {s.socials.map((l) => <a key={l.url} onClick={() => logEvent('link', l.label)} href={l.url} target={l.url.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="chip !h-9 !px-4 !text-[14px]">{l.label}</a>)}
         </motion.div>
       )}
       <Link to="/" className="mt-auto pt-12 text-sm muted">shloimyeisenbach.com</Link>
