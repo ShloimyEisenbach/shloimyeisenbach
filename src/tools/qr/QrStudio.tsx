@@ -1,7 +1,7 @@
 import QRCode from 'qrcode'
 import { useEffect, useState } from 'react'
 import { Group, L, ResetButton, Seg, ToolLayout, useToolState } from '../kit'
-import { downloadBlob, downloadText, loadImage, readFileAsDataUrl } from '@/lib/download'
+import { dataUrlToBlob, downloadBlob, downloadText, loadImage, readFileAsDataUrl } from '@/lib/download'
 import { IconDownload } from '@/components/Icons'
 
 type Kind = 'url' | 'text' | 'wifi' | 'contact' | 'email' | 'phone' | 'sms'
@@ -48,7 +48,7 @@ export default function QrStudio() {
   return (
     <ToolLayout
       actions={<>
-        <button className="btn btn-primary btn-sm" disabled={!png} onClick={async () => downloadBlob(await (await fetch(png)).blob(), 'qr-code.png')}><IconDownload width={16} />PNG</button>
+        <button className="btn btn-primary btn-sm" disabled={!png} onClick={async () => downloadBlob(await dataUrlToBlob(png), 'qr-code.png')}><IconDownload width={16} />PNG</button>
         <button className="btn btn-ghost btn-sm" disabled={!data || !!c.logo} onClick={svg} title={c.logo ? 'SVG export is available without a logo' : undefined}><IconDownload width={16} />SVG</button>
         <ResetButton onReset={reset} />
       </>}

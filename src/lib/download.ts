@@ -13,7 +13,15 @@ export function downloadBlob(blob: Blob, filename: string) {
 export const downloadText = (text: string, filename: string, type = 'text/plain') => downloadBlob(new Blob([text], { type }), filename)
 export const downloadJson = (data: unknown, filename: string) => downloadText(JSON.stringify(data, null, 2), filename, 'application/json')
 
-export async function dataUrlToBlob(url: string) { return (await fetch(url)).blob() }
+export async function dataUrlToBlob(url: string): Promise<Blob> {
+  const m = url.match(/^data:([^;,]+)?(;base64)?,(.*)$/s)
+  if (!m) return (await fetch(url)).blob()
+  const mime = m[1] || 'application/octet-stream'
+  if (!m[2]) return new Blob([decodeURIComponent(m[3])], { type: mime })
+  const bin = atob(m[3]); const bytes = new Uint8Array(bin.length)
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i)
+  return new Blob([bytes], { type: mime })
+}
 
 /** Render a DOM node to a high-resolution PNG. */
 export async function nodeToPng(node: HTMLElement, pixelRatio = 3): Promise<string> {
