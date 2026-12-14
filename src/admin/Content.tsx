@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { ContentItem, ContentType } from '@/lib/types'
 import { formatDate, readingTime, slugify } from '@/lib/utils'
 import { sanitizeHtml } from '@/lib/sanitize'
+import { imageUrl } from '@/lib/drive'
 import { IconTrash } from '@/components/Icons'
 import { db, must } from './api'
 import { MediaField } from './Media'
@@ -155,8 +156,8 @@ export function ContentEditor() {
           </div>
           {meta.subtypes && <Field label={type === 'now' ? 'Group' : type === 'lab' ? 'State' : 'Medium'}><select className="input" value={item.subtype || ''} onChange={(e) => set('subtype', e.target.value)}>{meta.subtypes.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
           {type !== 'now' && <MediaField label="Cover image" value={item.cover_url} onChange={(v) => set('cover_url', v)} />}
-          {type === 'creative' && <MediaField label="Media file (full image, audio, PDF or short clip)" accept="any" value={item.media_url} onChange={(v) => set('media_url', v)} />}
-          {(type === 'creative' || type === 'lab') && <Field label={type === 'lab' ? 'Demo link or embed' : 'Embed (YouTube, Vimeo, Spotify, SoundCloud)'} hint={type === 'lab' ? 'A site path like /universe opens directly.' : 'Large videos and music should live there, not in storage.'}><input className="input" value={item.embed_url || ''} onChange={(e) => set('embed_url', e.target.value || null)} placeholder="https://" /></Field>}
+          {type === 'creative' && <MediaField label="Media file — Google Drive link or upload (image, video, music or PDF)" accept="any" value={item.media_url} onChange={(v) => set('media_url', v)} />}
+          {(type === 'creative' || type === 'lab') && <Field label={type === 'lab' ? 'Demo link or embed' : 'Embed (YouTube, Vimeo, Spotify, SoundCloud or Google Drive)'} hint={type === 'lab' ? 'A site path like /universe opens directly.' : 'Videos and music play from there, so they use no site storage.'}><input className="input" value={item.embed_url || ''} onChange={(e) => set('embed_url', e.target.value || null)} placeholder="https://" /></Field>}
           {type === 'article' && <Field label="Category"><input className="input" value={item.category || ''} onChange={(e) => set('category', e.target.value || null)} /></Field>}
           {type !== 'now' && <Field label="Tags"><TagInput value={item.tags} onChange={(v) => set('tags', v)} /></Field>}
           {type !== 'now' && (
@@ -172,7 +173,7 @@ export function ContentEditor() {
       </div>
       <Modal open={preview} onClose={() => setPreview(false)} title="Preview" wide>
         <article>
-          {item.cover_url && <img src={item.cover_url} alt="" className="mb-8 aspect-[16/8] w-full rounded-2xl object-cover" />}
+          {item.cover_url && <img src={imageUrl(item.cover_url)!} referrerPolicy="no-referrer" alt="" className="mb-8 aspect-[16/8] w-full rounded-2xl object-cover" />}
           <h1 className="h2">{item.title || 'Untitled'}</h1>
           {item.excerpt && <p className="lede mt-4">{item.excerpt}</p>}
           <div className="prose-se mt-8" dangerouslySetInnerHTML={{ __html: sanitizeHtml(item.body_html) }} />

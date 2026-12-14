@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect } from 'react'
 import { IconClose } from './Icons'
 import { toEmbedUrl } from '@/lib/sanitize'
+import { drivePreview, imageUrl, isDrive } from '@/lib/drive'
 
 export interface LightboxItem { src?: string | null; embed?: string | null; title: string; caption?: string; type?: string }
 
@@ -18,7 +19,8 @@ export function Lightbox({ items, index, onIndex }: { items: LightboxItem[]; ind
     return () => { window.removeEventListener('keydown', on); document.body.style.overflow = '' }
   }, [index, items.length, onIndex])
   const it = index !== null ? items[index] : null
-  const embed = it ? toEmbedUrl(it.embed) : null
+  const driveImg = it?.src && isDrive(it.src) && (!it.type || ['photo', 'ai-art', 'design', 'image'].includes(it.type))
+  const embed = it ? toEmbedUrl(it.embed) ?? (it.src && isDrive(it.src) && !driveImg ? drivePreview(it.src) : null) : null
   const isVideo = it?.src && /\.(mp4|webm|mov)(\?|$)/i.test(it.src)
   const isAudio = it?.src && /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(it.src)
   const isDoc = it?.src && /\.pdf(\?|$)/i.test(it.src)
@@ -39,7 +41,7 @@ export function Lightbox({ items, index, onIndex }: { items: LightboxItem[]; ind
                 : isVideo ? <video src={it.src!} controls autoPlay className="max-h-[80vh] rounded-2xl" />
                 : isAudio ? <audio src={it.src!} controls autoPlay className="w-full max-w-lg" />
                 : isDoc ? <iframe src={it.src!} title={it.title} className="h-[80vh] w-full rounded-2xl bg-white" />
-                : it.src ? <img src={it.src} alt={it.title} className="max-h-[80vh] max-w-full rounded-xl object-contain" />
+                : it.src ? <img src={imageUrl(it.src, 2400)!} referrerPolicy="no-referrer" alt={it.title} className="max-h-[80vh] max-w-full rounded-xl object-contain" />
                 : <p className="text-white/60">No preview available.</p>}
             </motion.div>
             {items.length > 1 && <>

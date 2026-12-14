@@ -7,6 +7,7 @@ import { db, must } from './api'
 import { MediaField, MediaPicker } from './Media'
 import { RichEditor } from './RichEditor'
 import { toLocalInput } from './Content'
+import { imageUrl } from '@/lib/drive'
 import { Field, SortableList, StatusBadge, TagInput, Toggle, confirmDelete, useToast } from './ui'
 
 export function ProjectList() {
@@ -30,7 +31,7 @@ export function ProjectList() {
       {!items ? <p className="muted">Loading…</p> : !items.length ? <p className="tile rounded-2xl p-10 text-center muted">No projects yet.</p> : (
         <SortableList items={items} onReorder={reorder} render={(p) => (
           <div className="tile flex items-center gap-4 rounded-xl px-4 py-3">
-            {p.cover_url ? <img src={p.cover_url} alt="" className="h-10 w-14 rounded-md object-cover" /> : <div className="h-10 w-14 rounded-md bg-[var(--surface-2)]" />}
+            {p.cover_url ? <img src={imageUrl(p.cover_url, 200)!} referrerPolicy="no-referrer" alt="" className="h-10 w-14 rounded-md object-cover" /> : <div className="h-10 w-14 rounded-md bg-[var(--surface-2)]" />}
             <Link to={`/admin/projects/${p.id}`} className="min-w-0 flex-1"><div className="truncate font-medium">{p.title}{p.featured && <span className="ml-2 text-xs muted">★ featured</span>}</div><div className="truncate text-sm muted">{p.kind} · {p.status_label}</div></Link>
             <StatusBadge status={p.status} at={p.published_at} />
             <button className="btn-icon" onClick={() => remove(p)} aria-label={`Delete ${p.title}`}><IconTrash /></button>
@@ -91,7 +92,7 @@ export function ProjectEditor() {
             <div className="mb-2 flex items-center justify-between"><span className="text-sm font-medium">Gallery</span><button type="button" className="btn btn-ghost btn-sm" onClick={() => setGalleryPicker(true)}>Add image</button></div>
             <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
               {p.gallery.map((g, i) => (
-                <div key={g} className="group relative"><img src={g} alt="" className="aspect-square w-full rounded-lg object-cover" />
+                <div key={g} className="group relative"><img src={imageUrl(g, 400)!} referrerPolicy="no-referrer" alt="" className="aspect-square w-full rounded-lg object-cover" />
                   <div className="absolute inset-x-1 bottom-1 flex justify-between opacity-0 group-hover:opacity-100">
                     <button type="button" className="btn-icon !h-7 !w-7 bg-black/60 text-white" disabled={i === 0} onClick={() => { const g2 = [...p.gallery];[g2[i - 1], g2[i]] = [g2[i], g2[i - 1]]; set('gallery', g2) }} aria-label="Move left">‹</button>
                     <button type="button" className="btn-icon !h-7 !w-7 bg-black/60 text-white" onClick={() => set('gallery', p.gallery.filter((x) => x !== g))} aria-label="Remove image">×</button>

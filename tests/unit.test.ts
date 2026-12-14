@@ -73,3 +73,24 @@ describe('site catalog', () => {
     expect(r.some((x) => x.path === '/tools/countdown')).toBe(true)
   })
 })
+
+import { driveId, imageUrl, drivePreview } from '@/lib/drive'
+describe('Google Drive links', () => {
+  const share = 'https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/view?usp=sharing'
+  it('reads the file id from the common link formats', () => {
+    expect(driveId(share)).toBe('1AbCdEfGhIjKlMnOpQrStUv')
+    expect(driveId('https://drive.google.com/open?id=1AbCdEfGhIjKlMnOpQrStUv')).toBe('1AbCdEfGhIjKlMnOpQrStUv')
+    expect(driveId('https://drive.google.com/uc?export=view&id=1AbCdEfGhIjKlMnOpQrStUv')).toBe('1AbCdEfGhIjKlMnOpQrStUv')
+    expect(driveId('https://evil.example/file/d/1AbCdEfGhIjKlMnOpQrStUv')).toBeNull()
+  })
+  it('turns Drive links into image and player URLs, leaving other links alone', () => {
+    expect(imageUrl(share, 800)).toBe('https://lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUv=w800')
+    expect(imageUrl('https://x.supabase.co/a.webp')).toBe('https://x.supabase.co/a.webp')
+    expect(drivePreview(share)).toBe('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/preview')
+  })
+  it('rewrites Drive images in articles and allows Drive players', () => {
+    expect(sanitizeHtml(`<img src="${share}">`)).toContain('lh3.googleusercontent.com/d/1AbCdEfGhIjKlMnOpQrStUv')
+    expect(sanitizeHtml('<iframe src="https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/preview"></iframe>')).toContain('drive.google.com')
+    expect(toEmbedUrl(share)).toBe('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/preview')
+  })
+})

@@ -1,6 +1,7 @@
 import DOMPurify from 'dompurify'
+import { drivePreview, imageUrl } from './drive'
 
-const ALLOWED_IFRAME_HOSTS = ['www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com', 'open.spotify.com', 'w.soundcloud.com']
+const ALLOWED_IFRAME_HOSTS = ['www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com', 'open.spotify.com', 'w.soundcloud.com', 'drive.google.com']
 
 let hooked = false
 function hook() {
@@ -16,6 +17,7 @@ function hook() {
     }
   })
   DOMPurify.addHook('afterSanitizeAttributes', (node) => {
+    if (node.tagName === 'IMG') { const s = node.getAttribute('src'); const r = imageUrl(s); if (r && r !== s) node.setAttribute('src', r); node.setAttribute('loading', 'lazy') }
     if (node.tagName === 'A') {
       const href = node.getAttribute('href') || ''
       if (/^https?:/i.test(href)) { node.setAttribute('target', '_blank'); node.setAttribute('rel', 'noopener noreferrer') }
@@ -39,6 +41,8 @@ export const ALLOWED_EMBED_HOSTS = ALLOWED_IFRAME_HOSTS
 /** Turn a YouTube/Vimeo/Spotify/SoundCloud share URL into a safe embed URL, or null. */
 export function toEmbedUrl(raw: string | null | undefined): string | null {
   if (!raw) return null
+  const drive = drivePreview(raw)
+  if (drive) return drive
   try {
     const u = new URL(raw)
     if (u.hostname.includes('youtu')) {

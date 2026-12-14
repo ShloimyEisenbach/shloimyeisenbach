@@ -11,6 +11,7 @@ import { sanitizeHtml, toEmbedUrl } from '@/lib/sanitize'
 import { formatDate } from '@/lib/utils'
 import { ShareBar } from '@/components/ShareBar'
 import NotFound from './NotFound'
+import { drivePreview, isDrive } from '@/lib/drive'
 
 export const CREATIVE_TYPES: Record<string, string> = { photo: 'Photography', 'ai-art': 'AI artwork', design: 'Graphic design', video: 'Video', music: 'Music', document: 'Documents', other: 'Other' }
 const ASPECTS = ['aspect-[4/5]', 'aspect-square', 'aspect-[3/4]', 'aspect-[4/3]', 'aspect-[2/3]']
@@ -50,7 +51,7 @@ export default function Studio() {
           </motion.div>
         )}
       </section>
-      <Lightbox items={list.map((c) => ({ src: c.media_url || c.cover_url, embed: c.embed_url, title: c.title, caption: c.excerpt }))} index={lb} onIndex={setLb} />
+      <Lightbox items={list.map((c) => ({ src: c.media_url || c.cover_url, embed: c.embed_url, title: c.title, caption: c.excerpt, type: c.subtype || undefined }))} index={lb} onIndex={setLb} />
     </>
   )
 }
@@ -62,7 +63,8 @@ export function StudioItem() {
   useMeta(c?.seo_title || c?.title, c?.seo_description || c?.excerpt, c?.cover_url)
   const [lb, setLb] = useState<number | null>(null)
   if (!c) return ready ? <NotFound /> : <div className="min-h-screen" />
-  const embed = toEmbedUrl(c.embed_url)
+  const imageType = ['photo', 'ai-art', 'design'].includes(c.subtype || '')
+  const embed = toEmbedUrl(c.embed_url) ?? (isDrive(c.media_url) && !imageType ? drivePreview(c.media_url) : null)
   const isAudio = c.media_url && /\.(mp3|wav|ogg|m4a)/i.test(c.media_url)
   const isVideo = c.media_url && /\.(mp4|webm)/i.test(c.media_url)
   const isDoc = c.media_url && /\.pdf/i.test(c.media_url)
@@ -71,9 +73,9 @@ export function StudioItem() {
       <Link to="/studio" className="text-sm muted hover:text-[var(--fg)]">Creative Studio</Link>
       <div className="mt-6 grid gap-12 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
         <div className="overflow-hidden rounded-[28px]">
-          {embed ? <iframe src={embed} title={c.title} className="aspect-video w-full" allow="encrypted-media; fullscreen" loading="lazy" />
+          {embed ? <iframe src={embed} title={c.title} className={c.subtype === 'document' ? 'h-[80vh] w-full bg-white' : c.subtype === 'music' ? 'h-36 w-full' : 'aspect-video w-full'} allow="autoplay; encrypted-media; fullscreen" loading="lazy" />
             : isVideo ? <video src={c.media_url!} controls className="w-full" />
-            : isDoc ? <iframe src={c.media_url!} title={c.title} className="h-[80vh] w-full bg-white" />
+            : isDoc && !isDrive(c.media_url) ? <iframe src={c.media_url!} title={c.title} className="h-[80vh] w-full bg-white" />
             : <button className="block w-full" onClick={() => setLb(0)} aria-label="View full screen"><Cover src={c.media_url || c.cover_url} seed={c.slug} alt={c.title} className="max-h-[85vh] object-contain" /></button>}
           {isAudio && <audio src={c.media_url!} controls className="mt-4 w-full" />}
         </div>
@@ -87,7 +89,7 @@ export function StudioItem() {
           <div className="mt-8"><ShareBar title={c.title} /></div>
         </div>
       </div>
-      <Lightbox items={[{ src: c.media_url || c.cover_url, title: c.title }]} index={lb} onIndex={setLb} />
+      <Lightbox items={[{ src: imageType ? c.media_url || c.cover_url : c.cover_url, title: c.title, type: 'image' }]} index={lb} onIndex={setLb} />
     </article>
   )
 }

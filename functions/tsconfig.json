@@ -16,6 +16,7 @@
   "include": [
     "./**/*.ts",
     "../worker/**/*.ts",
-    "../src/tools/slugs.ts"
+    "../src/tools/slugs.ts",
+    "../src/lib/drive.ts"
   ]
 }

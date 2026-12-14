@@ -1,4 +1,5 @@
 import { getBundle, withSecurity, type Env } from './_lib'
+import { imageUrl } from '../src/lib/drive'
 import { TOOL_TITLES as TITLES } from '../src/tools/slugs'
 
 /**
@@ -33,7 +34,7 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
   if (!meta) return withSecurity(res)
   const origin = env.SITE_URL || url.origin
   const full = `${meta.title} — Shloimy Eisenbach`
-  const img = meta.image || `${origin}/og.png`
+  const img = imageUrl(meta.image, 1200) || `${origin}/og.png`
   const set = (name: string, attr: 'name' | 'property', value: string) => ({ element(el: Element) { if (el.getAttribute(attr) === name) el.setAttribute('content', value) } })
   return new HTMLRewriter()
     .on('title', { element(el) { el.setInnerContent(full) } })

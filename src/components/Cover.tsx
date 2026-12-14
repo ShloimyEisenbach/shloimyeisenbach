@@ -1,10 +1,11 @@
 import { cn } from '@/lib/utils'
+import { imageUrl } from '@/lib/drive'
 
 function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619) } return h >>> 0 }
 
 /** Shows the cover image, or a unique generated metallic composition derived from the item's slug. */
 export function Cover({ src, seed, alt = '', className, label }: { src?: string | null; seed: string; alt?: string; className?: string; label?: string }) {
-  if (src) return <img src={src} alt={alt} loading="lazy" decoding="async" className={cn('h-full w-full object-cover', className)} />
+  if (src) return <img src={imageUrl(src, 1600)!} referrerPolicy="no-referrer" alt={alt} loading="lazy" decoding="async" className={cn('h-full w-full object-cover', className)} />
   const h = hash(seed)
   const a = h % 360, b = (h >> 8) % 100, c = (h >> 16) % 100
   const shape = h % 3

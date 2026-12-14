@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { db, deleteMedia, fmtBytes, must, uploadMedia, type MediaAsset } from './api'
 import { Field, Modal, confirmDelete, useToast } from './ui'
 import { cn } from '@/lib/utils'
+import { imageUrl, isDrive } from '@/lib/drive'
 import { IconTrash } from '@/components/Icons'
 
 export function useMedia() {
@@ -38,11 +39,34 @@ export function Uploader({ onDone, folder = 'general' }: { onDone: (a: MediaAsse
   )
 }
 
+/** Paste a Google Drive (or any https) link instead of uploading. Free: the file stays in your Drive. */
+export function LinkInput({ onUse }: { onUse: (url: string) => void }) {
+  const [v, setV] = useState('')
+  const [err, setErr] = useState('')
+  const use = () => {
+    const url = v.trim()
+    if (!/^https:\/\//.test(url)) return setErr('Paste a link that starts with https://')
+    if (/drive\.google\.com\/drive\/folders/.test(url)) return setErr('That’s a folder link. Open the file itself, then Share → Copy link.')
+    setErr(''); onUse(url); setV('')
+  }
+  return (
+    <div className="grid gap-1.5">
+      <div className="flex gap-2">
+        <input className="input" placeholder="Paste a Google Drive link (or any https:// link)" value={v} onChange={(e) => setV(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), use())} aria-label="Media link" />
+        <button type="button" className="btn btn-primary btn-sm !h-11 shrink-0" onClick={use} disabled={!v.trim()}>Use link</button>
+      </div>
+      {err ? <p className="text-xs text-red-500">{err}</p> : <p className="text-xs muted">In Google Drive: Share → General access → <b>Anyone with the link</b>, then Copy link. Costs nothing and uses no site storage.</p>}
+    </div>
+  )
+}
+
 export function MediaPicker({ open, onClose, onPick, accept }: { open: boolean; onClose: () => void; onPick: (a: MediaAsset) => void; accept?: 'image' | 'any' }) {
   const { items, setItems, loading } = useMedia()
   const list = items.filter((i) => accept !== 'image' || i.mime.startsWith('image/'))
   return (
     <Modal open={open} onClose={onClose} title="Choose media" wide>
+      <LinkInput onUse={(url) => onPick({ id: url, path: url, url, mime: 'link', size_bytes: 0, width: null, height: null, alt: '', folder: 'link', created_at: '' })} />
+      <div className="my-5 flex items-center gap-3 text-xs muted"><span className="h-px flex-1 bg-[var(--line)]" />or upload to site storage<span className="h-px flex-1 bg-[var(--line)]" /></div>
       <Uploader onDone={(a) => { setItems((x) => [...a, ...x]); if (a.length === 1) onPick(a[0]) }} />
       {loading ? <p className="mt-6 muted">Loading…</p> : (
         <div className="mt-6 grid grid-cols-3 gap-3 sm:grid-cols-4 md:grid-cols-6">
@@ -62,7 +86,7 @@ export function MediaField({ label, value, onChange, accept = 'image' }: { label
   return (
     <Field label={label}>
       <div className="flex items-center gap-3">
-        {value && (accept === 'image' || /\.(webp|png|jpe?g|gif|avif)/i.test(value)) ? <img src={value} alt="" className="h-16 w-24 rounded-lg object-cover ring-1 ring-[var(--line)]" /> : value ? <span className="truncate text-sm">{value.split('/').pop()}</span> : <span className="text-sm">None</span>}
+        {value && (accept === 'image' || /\.(webp|png|jpe?g|gif|avif)/i.test(value)) ? <img src={imageUrl(value, 400)!} referrerPolicy="no-referrer" alt="" className="h-16 w-24 rounded-lg object-cover ring-1 ring-[var(--line)]" /> : value ? <span className="truncate text-sm">{isDrive(value) ? 'Google Drive file' : value.split('/').pop()}</span> : <span className="text-sm">None</span>}
         <button type="button" className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>{value ? 'Change' : 'Choose'}</button>
         {value && <button type="button" className="btn btn-ghost btn-sm" onClick={() => onChange(null)}>Remove</button>}
       </div>
