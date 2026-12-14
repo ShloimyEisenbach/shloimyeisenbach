@@ -42,6 +42,16 @@ export const seedBundle: SiteBundle = {
     sections: {},
     collaboration_note: 'Have an idea, a project or a problem worth solving? I read every message.',
     portrait_url: null,
+    links_page: {
+      enabled: true, title: 'Shloimy Eisenbach', bio: 'Building things. Free tools for everyone.',
+      links: [
+        { label: 'Free tools', url: '/tools', highlight: true },
+        { label: 'My projects', url: '/projects' },
+        { label: 'Creative work', url: '/studio' },
+        { label: 'Get in touch', url: '/contact' },
+      ],
+    },
+    card: { enabled: true, title: '', company: '', phone: '', whatsapp: '', email: '', website: 'https://shloimyeisenbach.com', address: '' },
   },
   sections: [
     { id: 's1', key: 'hero', title: 'Shloimy Eisenbach', subtitle: 'Always creating. Always exploring. Never standing still.', enabled: true, sort_order: 0 },

@@ -94,6 +94,8 @@ export interface SiteSettings {
   sections: Record<string, boolean>
   collaboration_note: string
   portrait_url: string | null
+  links_page: { enabled: boolean; title: string; bio: string; links: { label: string; url: string; highlight?: boolean }[] }
+  card: { enabled: boolean; title: string; company: string; phone: string; whatsapp: string; email: string; website: string; address: string }
 }
 
 export interface ToolConfig {

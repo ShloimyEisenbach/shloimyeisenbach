@@ -9,6 +9,7 @@ import { onRequestGet as config } from '../functions/api/config'
 import { onRequestPost as contact } from '../functions/api/contact'
 import { onRequestPost as track } from '../functions/api/track'
 import { onRequestGet as sitemap } from '../functions/sitemap.xml'
+import { onRequestGet as youtube } from '../functions/api/youtube'
 import { json, type Env } from '../functions/_lib'
 
 type Handler = (ctx: any) => Promise<Response> | Response
@@ -18,6 +19,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/contact': { POST: contact },
   '/api/track': { POST: track },
   '/sitemap.xml': { GET: sitemap },
+  '/api/youtube': { GET: youtube },
 }
 
 export default {

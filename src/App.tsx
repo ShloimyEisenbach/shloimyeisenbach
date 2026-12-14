@@ -23,13 +23,16 @@ const Contact = lazy(() => import('@/pages/Contact'))
 const Tools = lazy(() => import('@/pages/Tools'))
 const ToolPage = lazy(() => import('@/pages/Tools').then((m) => ({ default: m.ToolPage })))
 const Universe = lazy(() => import('@/pages/Universe'))
+const Links = lazy(() => import('@/pages/Links'))
+const Card = lazy(() => import('@/pages/Card'))
 const Admin = lazy(() => import('@/admin/AdminApp'))
 
 function PublicSite() {
   const { bundle } = useSite()
   const cmd = useCommandMenu()
   const loc = useLocation()
-  const immersive = loc.pathname === '/universe'
+  const bare = ['/links', '/card'].includes(loc.pathname)
+  const immersive = bare || loc.pathname === '/universe'
   return (
     <div className="grain">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[300] btn btn-primary">Skip to content</a>
@@ -43,7 +46,7 @@ function PublicSite() {
       <Loader name={bundle.settings.name} />
       <SmoothScroll />
       <ScrollToTop />
-      <Nav />
+      {!bare && <Nav />}
       <main id="main" className="min-h-[70vh]">
         <PageTransition>
           <Suspense fallback={<div className="min-h-screen" />}>
@@ -64,6 +67,8 @@ function PublicSite() {
               <Route path="/tools" element={<Tools />} />
               <Route path="/tools/:slug" element={<ToolPage />} />
               <Route path="/universe" element={<Universe />} />
+              <Route path="/links" element={<Links />} />
+              <Route path="/card" element={<Card />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
           </Suspense>

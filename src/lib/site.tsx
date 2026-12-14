@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { seedBundle } from './seed'
-import type { SiteBundle } from './types'
+import type { SiteBundle, SiteSettings } from './types'
 
 const CACHE_KEY = 'se:bundle'
 const TTL = 5 * 60 * 1000
@@ -10,7 +10,7 @@ function normalize(raw: Partial<SiteBundle> | null, source: SiteBundle['source']
   return {
     ...seedBundle,
     ...raw,
-    settings: { ...seedBundle.settings, ...raw.settings },
+    settings: { ...seedBundle.settings, ...raw.settings, links_page: { ...seedBundle.settings.links_page, ...(raw.settings as Partial<SiteSettings>).links_page }, card: { ...seedBundle.settings.card, ...(raw.settings as Partial<SiteSettings>).card } },
     content: raw.content ?? [],
     projects: raw.projects ?? [],
     timeline: raw.timeline ?? [],

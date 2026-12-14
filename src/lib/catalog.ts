@@ -5,7 +5,7 @@ export interface CatalogItem { id: string; title: string; subtitle: string; path
 
 export const PAGES: CatalogItem[] = [
   ['Home', '/'], ['About', '/about'], ['Projects', '/projects'], ['Creative Studio', '/studio'], ['Ideas & Thoughts', '/ideas'],
-  ['The Lab', '/lab'], ['Timeline', '/timeline'], ['Currently', '/now'], ['Contact', '/contact'], ['Toolbox', '/tools'], ['Explore my universe', '/universe'],
+  ['The Lab', '/lab'], ['Timeline', '/timeline'], ['Currently', '/now'], ['Contact', '/contact'], ['Toolbox', '/tools'], ['Explore my universe', '/universe'], ['Links', '/links'], ['Contact card', '/card'],
 ].map(([t, p]) => ({ id: 'page:' + p, title: t, subtitle: 'Page', path: p, group: 'Pages' as const, keywords: t.toLowerCase() }))
 
 export function enabledTools(b: SiteBundle) {

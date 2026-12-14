@@ -37,3 +37,13 @@ describe('usage endpoint', () => {
     expect(f).not.toHaveBeenCalled(); f.mockRestore()
   })
 })
+
+import { youtubeId } from '../functions/api/youtube'
+describe('YouTube links', () => {
+  it('reads the video id from every common format', () => {
+    for (const u of ['https://youtu.be/dQw4w9WgXcQ', 'https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=3', 'https://youtube.com/shorts/dQw4w9WgXcQ?si=x', 'https://m.youtube.com/watch?v=dQw4w9WgXcQ', 'https://www.youtube.com/embed/dQw4w9WgXcQ'])
+      expect(youtubeId(u)).toBe('dQw4w9WgXcQ')
+    expect(youtubeId('https://vimeo.com/123')).toBeNull()
+    expect(youtubeId('not a url')).toBeNull()
+  })
+})
