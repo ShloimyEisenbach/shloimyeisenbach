@@ -1,9 +1,16 @@
-# Cloudflare Pages project configuration (free plan).
-name = "shloimy-eisenbach"
-pages_build_output_dir = "dist"
-compatibility_date = "2025-01-01"
+# Cloudflare Workers (free plan) — static site in ./dist plus a small Worker for /api, the sitemap and link previews.
+# `name` must match the Worker's name in the Cloudflare dashboard.
+name = "shloimyeisenbach"
+main = "worker/index.ts"
+compatibility_date = "2025-06-01"
+# Keep variables and secrets set in the dashboard (SUPABASE_URL, SUPABASE_ANON_KEY, SUPABASE_SERVICE_ROLE_KEY, SITE_URL)
+keep_vars = true
 
-# Public, non-secret variables. Secrets (SUPABASE_SERVICE_ROLE_KEY, TURNSTILE_SECRET_KEY) are added with:
-#   npx wrangler pages secret put SUPABASE_SERVICE_ROLE_KEY
-[vars]
-SITE_URL = "https://shloimyeisenbach.com"
+[assets]
+directory = "./dist"
+binding = "ASSETS"
+not_found_handling = "single-page-application"
+run_worker_first = ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studio/*", "/lab/*", "/tools/*"]
+
+[observability]
+enabled = true

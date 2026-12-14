@@ -97,28 +97,26 @@ git push -u origin main
 
 ---
 
-## 4. Cloudflare Pages (hosting)
+## 4. Cloudflare (hosting)
 
-1. [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Pages → Connect to Git** → choose the repository.
-2. Build settings:
-   - Framework preset: **None**
-   - Build command: `npm run build`
-   - Build output directory: `dist`
-   - Environment variable `NODE_VERSION` = `22`
-3. **Environment variables** (Production, and Preview if you use it):
+The project deploys as a Cloudflare **Worker with static assets** (`wrangler.toml`). The same code also works as a Pages project (`functions/`).
+
+1. [dash.cloudflare.com](https://dash.cloudflare.com) → **Workers & Pages → Create → Import a repository** → choose the repository.
+2. Build command: `npm run build`. Deploy command: `npx wrangler deploy`. The Worker name must be `shloimyeisenbach` (or change `name` in `wrangler.toml` to match).
+3. Worker → **Settings → Variables and Secrets** (runtime):
 
    | Name | Value | Type |
    |---|---|---|
-   | `VITE_SUPABASE_URL` | your Project URL | Plain text |
-   | `VITE_SUPABASE_ANON_KEY` | anon / publishable key | Plain text |
-   | `SITE_URL` | `https://shloimyeisenbach.com` | Plain text |
-   | `SUPABASE_SERVICE_ROLE_KEY` | service_role / secret key | **Secret** (Encrypt) |
-   | `VITE_TURNSTILE_SITE_KEY` | optional, see below | Plain text |
-   | `TURNSTILE_SECRET_KEY` | optional, see below | **Secret** |
+   | `SUPABASE_URL` | your Project URL | Text |
+   | `SUPABASE_ANON_KEY` | anon / publishable key | Text |
+   | `SITE_URL` | `https://shloimyeisenbach.com` | Text |
+   | `SUPABASE_SERVICE_ROLE_KEY` | service_role / secret key | **Secret** |
+   | `TURNSTILE_SECRET_KEY` | optional | **Secret** |
 
-4. **Save and Deploy.** Your site is live at `https://<project>.pages.dev`.
+   The browser gets the Supabase URL and anon key from `/api/config`, so no build-time variables are needed. Setting `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` / `VITE_TURNSTILE_SITE_KEY` as **build** variables also works.
+4. Deploy. The site is live at `https://shloimyeisenbach.<your-subdomain>.workers.dev`.
 
-Every push to `main` redeploys automatically. The free plan allows 500 builds a month and 100,000 function requests a day. Only `/api/*`, the sitemap and detail pages use function requests; everything else is served as static files at no cost.
+Every push to `main` redeploys automatically. The free plan allows 100,000 Worker requests a day. Static files are served without running the Worker; only `/api/*`, the sitemap and detail pages use it.
 
 ### Optional: spam protection with Turnstile (free)
 

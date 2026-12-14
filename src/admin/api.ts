@@ -1,10 +1,7 @@
-import { supabase, MEDIA_BUCKET } from '@/lib/supabase'
+import { sb, MEDIA_BUCKET } from '@/lib/supabase'
 import { clearBundleCache } from '@/lib/site'
 
-export const db = () => {
-  if (!supabase) throw new Error('Supabase is not configured. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY.')
-  return supabase
-}
+export const db = () => sb()
 
 export async function must<T>(p: PromiseLike<{ data: T; error: { message: string } | null }>): Promise<T> {
   const { data, error } = await p

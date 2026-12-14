@@ -1,7 +1,7 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
-import { supabase, supabaseConfigured } from '@/lib/supabase'
+import { initSupabase, sb } from '@/lib/supabase'
 import { useTheme } from '@/lib/theme'
 import { useMeta } from '@/lib/meta'
 import { cn } from '@/lib/utils'
@@ -27,7 +27,10 @@ export default function AdminApp() {
     const m = document.createElement('meta'); m.name = 'robots'; m.content = 'noindex, nofollow'; document.head.appendChild(m)
     return () => m.remove()
   }, [])
-  if (!supabaseConfigured) return <SetupNeeded />
+  const [ok, setOk] = useState<boolean | null>(null)
+  useEffect(() => { initSupabase().then((c) => setOk(!!c)) }, [])
+  if (ok === null) return <div className="grid min-h-screen place-items-center muted">Connecting…</div>
+  if (!ok) return <SetupNeeded />
   return <ToastProvider><Gate /></ToastProvider>
 }
 
@@ -36,7 +39,7 @@ function SetupNeeded() {
     <div className="wrap grid min-h-screen place-items-center">
       <div className="max-w-xl">
         <h1 className="h2">Connect Supabase to use the admin</h1>
-        <p className="mt-4 muted">The site is running on its built-in starter content. To manage content, add <code>VITE_SUPABASE_URL</code> and <code>VITE_SUPABASE_ANON_KEY</code> to your environment (see README → “Supabase setup”), then rebuild.</p>
+        <p className="mt-4 muted">The site is running on its built-in starter content. To manage content, add <code>SUPABASE_URL</code> and <code>SUPABASE_ANON_KEY</code> to the Cloudflare variables (see README → “Supabase setup”).</p>
         <Link to="/" className="btn btn-primary mt-8">Back to the site</Link>
       </div>
     </div>
@@ -47,19 +50,19 @@ function Gate() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [admin, setAdmin] = useState<boolean | null>(null)
   useEffect(() => {
-    supabase!.auth.getSession().then(({ data }) => setSession(data.session))
-    const { data: sub } = supabase!.auth.onAuthStateChange((_e, s) => setSession(s))
+    sb().auth.getSession().then(({ data }) => setSession(data.session))
+    const { data: sub } = sb().auth.onAuthStateChange((_e, s) => setSession(s))
     return () => sub.subscription.unsubscribe()
   }, [])
   useEffect(() => {
     if (!session) { setAdmin(null); return }
-    supabase!.rpc('is_admin').then(({ data }) => setAdmin(Boolean(data)))
+    sb().rpc('is_admin').then(({ data }) => setAdmin(Boolean(data)))
   }, [session])
   if (session === undefined || (session && admin === null)) return <div className="grid min-h-screen place-items-center muted">Checking access…</div>
   if (!session) return <Login />
   if (!admin) return (
     <div className="wrap grid min-h-screen place-items-center text-center">
-      <div><h1 className="h3">This account isn’t an administrator</h1><p className="mt-2 muted">Signed in as {session.user.email}.</p><button className="btn btn-ghost mt-6" onClick={() => supabase!.auth.signOut()}>Sign out</button></div>
+      <div><h1 className="h3">This account isn’t an administrator</h1><p className="mt-2 muted">Signed in as {session.user.email}.</p><button className="btn btn-ghost mt-6" onClick={() => sb().auth.signOut()}>Sign out</button></div>
     </div>
   )
   return <Layout email={session.user.email || ''} />
@@ -75,7 +78,7 @@ function Login() {
     e.preventDefault()
     if (attempts >= 5) { setErr('Too many attempts. Wait a minute and try again.'); setTimeout(() => setAttempts(0), 60000); return }
     setBusy(true); setErr('')
-    const { error } = await supabase!.auth.signInWithPassword({ email, password })
+    const { error } = await sb().auth.signInWithPassword({ email, password })
     setBusy(false)
     if (error) { setAttempts((a) => a + 1); setErr('Email or password is incorrect.') }
   }
@@ -112,7 +115,7 @@ function Layout({ email }: { email: string }) {
             <a href="/" target="_blank" className="btn btn-ghost btn-sm flex-1">View site</a>
             <button className="btn-icon" onClick={toggle} aria-label="Toggle theme">{theme === 'dark' ? <IconSun /> : <IconMoon />}</button>
           </div>
-          <button className="btn btn-ghost btn-sm" onClick={async () => { await supabase!.auth.signOut(); nav('/admin') }}>Sign out</button>
+          <button className="btn btn-ghost btn-sm" onClick={async () => { await sb().auth.signOut(); nav('/admin') }}>Sign out</button>
         </div>
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
