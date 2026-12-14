@@ -11,7 +11,9 @@ import { sanitizeHtml, toEmbedUrl } from '@/lib/sanitize'
 import { formatDate } from '@/lib/utils'
 import { ShareBar } from '@/components/ShareBar'
 import NotFound from './NotFound'
-import { drivePreview, isDrive } from '@/lib/drive'
+import { isDrive } from '@/lib/drive'
+import { MediaPlayer } from '@/components/MediaPlayer'
+import { IconPlay } from '@/components/Icons'
 
 export const CREATIVE_TYPES: Record<string, string> = { photo: 'Photography', 'ai-art': 'AI artwork', design: 'Graphic design', video: 'Video', music: 'Music', document: 'Documents', other: 'Other' }
 const ASPECTS = ['aspect-[4/5]', 'aspect-square', 'aspect-[3/4]', 'aspect-[4/3]', 'aspect-[2/3]']
@@ -38,7 +40,8 @@ export default function Studio() {
               {list.map((c, i) => (
                 <motion.figure layout key={c.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.5 }} className="group relative mb-4 break-inside-avoid overflow-hidden rounded-[22px]">
                   <Link to={`/studio/${c.slug}`} className="block">
-                    <div className={c.cover_url ? '' : ASPECTS[i % ASPECTS.length]}><Cover src={c.cover_url || (c.subtype === 'photo' || c.subtype === 'ai-art' ? c.media_url : null)} seed={c.slug} alt={c.title} className="transition-transform duration-[1.2s] group-hover:scale-[1.04]" /></div>
+                    <div className={c.cover_url || isDrive(c.media_url) ? '' : ASPECTS[i % ASPECTS.length]}><Cover src={c.cover_url || (c.subtype === 'photo' || c.subtype === 'ai-art' || c.subtype === 'design' || isDrive(c.media_url) ? c.media_url : null)} seed={c.slug} alt={c.title} className="transition-transform duration-[1.2s] group-hover:scale-[1.04]" /></div>
+                    {(c.subtype === 'video' || /youtu|vimeo/.test(c.embed_url || '')) && <span aria-hidden className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md ring-1 ring-white/30 transition-transform duration-500 group-hover:scale-110"><IconPlay width={22} height={22} /></span>}
                     <figcaption className="absolute inset-x-0 bottom-0 translate-y-2 bg-gradient-to-t from-black/75 to-transparent p-5 pt-14 text-white opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100">
                       <div className="text-[13px] text-white/70">{CREATIVE_TYPES[c.subtype || 'other']}</div>
                       <div className="font-[590]">{c.title}</div>
@@ -64,17 +67,15 @@ export function StudioItem() {
   const [lb, setLb] = useState<number | null>(null)
   if (!c) return ready ? <NotFound /> : <div className="min-h-screen" />
   const imageType = ['photo', 'ai-art', 'design'].includes(c.subtype || '')
-  const embed = toEmbedUrl(c.embed_url) ?? (isDrive(c.media_url) && !imageType ? drivePreview(c.media_url) : null)
+  const playable = !!toEmbedUrl(c.embed_url) || (!imageType && isDrive(c.media_url)) || /\.(mp4|webm|mov)(\?|$)/i.test(c.media_url || '')
   const isAudio = c.media_url && /\.(mp3|wav|ogg|m4a)/i.test(c.media_url)
-  const isVideo = c.media_url && /\.(mp4|webm)/i.test(c.media_url)
   const isDoc = c.media_url && /\.pdf/i.test(c.media_url)
   return (
     <article className="wrap pt-36">
       <Link to="/studio" className="text-sm muted hover:text-[var(--fg)]">Creative Studio</Link>
       <div className="mt-6 grid gap-12 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
-        <div className="overflow-hidden rounded-[28px]">
-          {embed ? <iframe src={embed} title={c.title} className={c.subtype === 'document' ? 'h-[80vh] w-full bg-white' : c.subtype === 'music' ? 'h-36 w-full' : 'aspect-video w-full'} allow="autoplay; encrypted-media; fullscreen" loading="lazy" />
-            : isVideo ? <video src={c.media_url!} controls className="w-full" />
+        <div className={playable ? '-mx-[clamp(1.25rem,4vw,3rem)] sm:mx-0' : 'overflow-hidden rounded-[28px]'}>
+          {playable ? <MediaPlayer media={c.media_url} embed={c.embed_url} title={c.title} kind={c.subtype} />
             : isDoc && !isDrive(c.media_url) ? <iframe src={c.media_url!} title={c.title} className="h-[80vh] w-full bg-white" />
             : <button className="block w-full" onClick={() => setLb(0)} aria-label="View full screen"><Cover src={c.media_url || c.cover_url} seed={c.slug} alt={c.title} className="max-h-[85vh] object-contain" /></button>}
           {isAudio && <audio src={c.media_url!} controls className="mt-4 w-full" />}

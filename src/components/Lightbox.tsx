@@ -2,7 +2,8 @@ import { AnimatePresence, motion } from 'motion/react'
 import { useEffect } from 'react'
 import { IconClose } from './Icons'
 import { toEmbedUrl } from '@/lib/sanitize'
-import { drivePreview, imageUrl, isDrive } from '@/lib/drive'
+import { imageUrl, isDrive } from '@/lib/drive'
+import { MediaPlayer } from './MediaPlayer'
 
 export interface LightboxItem { src?: string | null; embed?: string | null; title: string; caption?: string; type?: string }
 
@@ -20,7 +21,7 @@ export function Lightbox({ items, index, onIndex }: { items: LightboxItem[]; ind
   }, [index, items.length, onIndex])
   const it = index !== null ? items[index] : null
   const driveImg = it?.src && isDrive(it.src) && (!it.type || ['photo', 'ai-art', 'design', 'image'].includes(it.type))
-  const embed = it ? toEmbedUrl(it.embed) ?? (it.src && isDrive(it.src) && !driveImg ? drivePreview(it.src) : null) : null
+  const embed = it ? toEmbedUrl(it.embed) ?? (it.src && isDrive(it.src) && !driveImg ? 'drive' : null) : null
   const isVideo = it?.src && /\.(mp4|webm|mov)(\?|$)/i.test(it.src)
   const isAudio = it?.src && /\.(mp3|wav|ogg|m4a)(\?|$)/i.test(it.src)
   const isDoc = it?.src && /\.pdf(\?|$)/i.test(it.src)
@@ -37,7 +38,7 @@ export function Lightbox({ items, index, onIndex }: { items: LightboxItem[]; ind
           </div>
           <div className="relative flex flex-1 items-center justify-center px-4 pb-6" onClick={(e) => e.target === e.currentTarget && onIndex(null)}>
             <motion.div key={index} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.35 }} className="flex max-h-full w-full max-w-6xl items-center justify-center">
-              {embed ? <iframe src={embed} title={it.title} className="aspect-video w-full rounded-2xl" allow="autoplay; encrypted-media; fullscreen" />
+              {embed ? <MediaPlayer media={it.src} embed={it.embed} title={it.title} kind={it.type} maxHeight="78svh" className="w-full !bg-transparent" />
                 : isVideo ? <video src={it.src!} controls autoPlay className="max-h-[80vh] rounded-2xl" />
                 : isAudio ? <audio src={it.src!} controls autoPlay className="w-full max-w-lg" />
                 : isDoc ? <iframe src={it.src!} title={it.title} className="h-[80vh] w-full rounded-2xl bg-white" />
