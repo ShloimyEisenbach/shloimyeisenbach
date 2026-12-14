@@ -32,7 +32,7 @@ export function Nav() {
           <Link to={ann.link || '/'} className="block border-b hairline py-2 text-center text-[13px] muted hover:text-[var(--fg)] transition-colors">{ann.text}</Link>
         )}
         <div className="wrap pt-3">
-          <nav aria-label="Main" className={cn('flex h-14 items-center justify-between gap-4 rounded-full px-3 pl-5 transition-all duration-500', scrolled && 'glass shadow-[0_8px_40px_-12px_rgb(0_0_0/0.35)]')}>
+          <nav aria-label="Main" className={cn('glass lg-refract flex h-14 items-center justify-between gap-4 rounded-full px-2.5 pl-5 transition-all duration-500', scrolled ? 'shadow-[0_10px_40px_-12px_rgb(0_0_0/0.4)]' : '!shadow-none')}>
             <Link to="/" className="whitespace-nowrap text-[15px] font-[650] tracking-[-0.03em]" aria-label="Home">Shloimy<span className="muted hidden font-[450] min-[400px]:inline"> Eisenbach</span></Link>
             <ul className="hidden items-center gap-1 lg:flex">
               {items.map((n) => (
