@@ -6,7 +6,7 @@ import { cn } from '@/lib/utils'
 import { IconClose, IconDownload, IconExpand, IconQr, IconReset, IconShare, IconWhatsApp } from '@/components/Icons'
 import { QrImage, useQrDataUrl } from '@/components/Qr'
 import { downloadBlob, dataUrlToBlob } from '@/lib/download'
-import { logEvent } from '@/lib/analytics'
+import { currentToolName, logEvent } from '@/lib/analytics'
 
 /** Tool state that survives reloads (localStorage), can be loaded from a share link (#d=…) and reset to defaults. */
 export function useToolState<T extends object>(key: string, defaults: T, opts: { fromHash?: boolean } = {}) {
@@ -84,7 +84,7 @@ export function ShareLink({ path, data, title, label = 'Share link' }: { path: s
   const qr = useQrDataUrl(open && !tooLong ? url : '', { size: 800, ecl: 'L' })
   return (
     <>
-      <button className="btn btn-primary btn-sm" onClick={() => { setOpen(true); logEvent('share', `${title} (link)`) }}><IconShare width={16} />{label}</button>
+      <button className="btn btn-primary btn-sm" onClick={() => { setOpen(true); logEvent('share', `${currentToolName()} link`) }}><IconShare width={16} />{label}</button>
       <AnimatePresence>
         {open && (
           <motion.div className="fixed inset-0 z-[150] grid place-items-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>

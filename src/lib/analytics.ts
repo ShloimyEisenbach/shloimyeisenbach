@@ -5,6 +5,14 @@
  *   what it does. Location is added by Cloudflare on the server; no names, IPs or cookies.
  * Respects Do Not Track / Global Privacy Control, and never counts the site owner (admin).
  */
+import { TOOL_TITLES } from '@/tools/slugs'
+
+/** Name of the tool on the current page (never anything the visitor typed). */
+export function currentToolName() {
+  const slug = location.pathname.match(/^\/tools\/([^/]+)/)?.[1] as keyof typeof TOOL_TITLES | undefined
+  return (slug && TOOL_TITLES[slug]) || 'File'
+}
+
 const sent = new Set<string>()
 export function track(kind: 'tool' | 'page', key: string) {
   const k = kind + ':' + key

@@ -1,9 +1,10 @@
 import { toPng } from 'html-to-image'
 import { PDFDocument } from 'pdf-lib'
-import { logEvent } from './analytics'
+import { currentToolName, logEvent } from './analytics'
 
 export function downloadBlob(blob: Blob, filename: string) {
-  logEvent('download', filename)
+  // Only the tool and file type are recorded: file names can contain people's names.
+  logEvent('download', `${currentToolName()} ${(filename.split('.').pop() || '').toUpperCase()}`.trim())
   const a = document.createElement('a')
   a.href = URL.createObjectURL(blob)
   a.download = filename
