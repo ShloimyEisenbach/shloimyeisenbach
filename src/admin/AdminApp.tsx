@@ -5,7 +5,8 @@ import { initSupabase, sb } from '@/lib/supabase'
 import { useTheme } from '@/lib/theme'
 import { useMeta } from '@/lib/meta'
 import { cn } from '@/lib/utils'
-import { IconMoon, IconSun } from '@/components/Icons'
+import { IconMenu, IconMoon, IconSun, IconExternal } from '@/components/Icons'
+import { useLocation } from 'react-router-dom'
 import { ToastProvider } from './ui'
 import { Dashboard } from './Dashboard'
 import { ContentList, ContentEditor } from './Content'
@@ -102,9 +103,11 @@ function Layout({ email }: { email: string }) {
   const { theme, toggle } = useTheme()
   const nav = useNavigate()
   const [open, setOpen] = useState(false)
+  const loc = useLocation()
+  const section = [...NAV].reverse().find(([, p]) => loc.pathname === p || (p !== '/admin' && loc.pathname.startsWith(p)))?.[0] ?? 'Admin'
   return (
     <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
-      <aside className={cn('fixed inset-y-0 left-0 z-40 w-[240px] border-r hairline bg-[var(--bg)] p-4 transition-transform md:sticky md:top-0 md:h-screen md:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
+      <aside className={cn('fixed inset-y-0 left-0 z-40 w-[270px] overflow-y-auto border-r hairline bg-[var(--bg)] p-4 pb-40 transition-transform md:w-[240px] md:sticky md:top-0 md:h-screen md:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <Link to="/admin" className="block px-3 py-2 text-lg font-[650] tracking-[-0.03em]">Shloimy <span className="muted font-[450]">Admin</span></Link>
         <nav className="mt-4 grid gap-0.5" onClick={() => setOpen(false)}>
           {NAV.map(([l, p]) => <NavLink key={p} to={p} end={p === '/admin'} className={({ isActive }) => cn('rounded-xl px-3 py-2 text-[15px] transition-colors', isActive ? 'bg-[var(--surface-2)] font-medium' : 'muted hover:text-[var(--fg)]')}>{l}</NavLink>)}
@@ -120,10 +123,12 @@ function Layout({ email }: { email: string }) {
       </aside>
       {open && <div className="fixed inset-0 z-30 bg-black/40 md:hidden" onClick={() => setOpen(false)} />}
       <div className="min-w-0">
-        <div className="sticky top-0 z-20 flex items-center gap-3 border-b hairline bg-[var(--bg)]/80 px-4 py-3 backdrop-blur md:hidden">
-          <button className="btn btn-ghost btn-sm" onClick={() => setOpen(true)}>Menu</button><span className="font-medium">Admin</span>
+        <div className="sticky top-0 z-20 flex items-center gap-2 border-b hairline bg-[var(--bg)]/85 px-3 py-2.5 backdrop-blur md:hidden">
+          <button className="btn-icon" onClick={() => setOpen(true)} aria-label="Open menu"><IconMenu /></button>
+          <span className="min-w-0 flex-1 truncate text-center text-[15px] font-[620]">{section}</span>
+          <a href="/" target="_blank" className="btn-icon" aria-label="View site"><IconExternal /></a>
         </div>
-        <main className="mx-auto max-w-6xl px-5 py-8 md:px-10 md:py-10">
+        <main className="mx-auto max-w-6xl px-4 py-6 pb-28 sm:px-5 md:px-10 md:py-10 md:pb-10">
           <Routes>
             <Route index element={<Dashboard />} />
             <Route path="content/:type" element={<ContentList />} />

@@ -18,7 +18,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   return (
     <ToastCtx.Provider value={push}>
       {children}
-      <div className="fixed bottom-5 right-5 z-[300] grid gap-2" aria-live="polite">
+      <div className="fixed inset-x-4 bottom-24 z-[300] grid justify-items-center gap-2 sm:inset-x-auto sm:bottom-5 sm:right-5 sm:justify-items-end" aria-live="polite">
         <AnimatePresence>{t.map((x) => (
           <motion.div key={x.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className={cn('max-w-sm rounded-2xl px-4 py-3 text-sm font-medium shadow-xl', x.kind === 'error' ? 'bg-red-600 text-white' : 'bg-[var(--fg)] text-[var(--bg)]')} role={x.kind === 'error' ? 'alert' : 'status'}>{x.msg}</motion.div>
         ))}</AnimatePresence>
@@ -83,11 +83,11 @@ export function Modal({ open, onClose, title, children, wide }: { open: boolean;
   return (
     <AnimatePresence>
       {open && (
-        <motion.div className="fixed inset-0 z-[200] grid place-items-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+        <motion.div className="fixed inset-0 z-[200] grid items-end p-0 sm:place-items-center sm:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-          <motion.div role="dialog" aria-modal aria-label={title} className={cn('relative flex max-h-[90vh] w-full flex-col overflow-hidden rounded-[24px] bg-[var(--bg)] shadow-2xl ring-1 ring-[var(--line)]', wide ? 'max-w-5xl' : 'max-w-lg')} initial={{ scale: 0.97, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.97 }}>
+          <motion.div role="dialog" aria-modal aria-label={title} className={cn('relative flex max-h-[92svh] w-full flex-col overflow-hidden rounded-t-[24px] bg-[var(--bg)] sm:rounded-[24px] shadow-2xl ring-1 ring-[var(--line)]', wide ? 'max-w-5xl' : 'max-w-lg')} initial={{ scale: 0.97, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.97 }}>
             <div className="flex items-center justify-between border-b hairline px-6 py-4"><h2 className="font-[620] tracking-[-0.02em]">{title}</h2><button className="btn-icon" onClick={onClose} aria-label="Close"><IconClose /></button></div>
-            <div className="overflow-y-auto p-6" data-lenis-prevent>{children}</div>
+            <div className="overflow-y-auto p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6" data-lenis-prevent>{children}</div>
           </motion.div>
         </motion.div>
       )}

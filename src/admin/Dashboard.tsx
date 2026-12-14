@@ -31,10 +31,10 @@ export function Dashboard() {
   const cards: [string, number, string][] = [['Published', s.published, '/admin/content/article'], ['Drafts', s.drafts, '/admin/content/article'], ['Scheduled', s.scheduled, '/admin/content/article'], ['New messages', s.messages_new, '/admin/inbox']]
   return (
     <div className="grid gap-8">
-      <div><h1 className="text-3xl font-[640] tracking-[-0.04em]">Dashboard</h1><p className="muted">Everything runs on free plans. The numbers below show how much room is left.</p></div>
+      <div><h1 className="hidden text-3xl font-[640] tracking-[-0.04em] md:block">Dashboard</h1><p className="muted">Everything runs on free plans. The numbers below show how much room is left.</p></div>
       {warnings.map((w) => <div key={w} role="alert" className="rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]">{w}</div>)}
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        {cards.map(([l, n, to]) => <Link key={l} to={to} className="tile rounded-2xl p-5 hover:bg-[var(--surface-2)]"><div className="text-sm muted">{l}</div><div className="mt-1 text-4xl font-[640] tracking-[-0.04em] tabular-nums">{n}</div></Link>)}
+      <div className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        {cards.map(([l, n, to]) => <Link key={l} to={to} className="tile rounded-2xl p-4 hover:bg-[var(--surface-2)] sm:p-5"><div className="text-sm muted">{l}</div><div className="mt-1 text-3xl sm:text-4xl font-[640] tracking-[-0.04em] tabular-nums">{n}</div></Link>)}
       </div>
       <div className="grid gap-4 md:grid-cols-2">
         <Meter label={`Media storage (${s.media_count} files)`} used={s.media_bytes} limit={FREE.storage} />
@@ -48,7 +48,7 @@ export function Dashboard() {
             {s.usage_30d.length === 0 && <li className="text-sm muted">No visits counted yet. Counting starts once the site is live.</li>}
             {s.usage_30d.map((u) => {
               const max = s.usage_30d[0].count
-              return <li key={u.kind + u.key} className="grid grid-cols-[140px_1fr_50px] items-center gap-3 text-sm"><span className="truncate">{u.kind === 'tool' ? toolBySlug(u.key)?.title || u.key : u.key}</span><span className="h-1.5 rounded-full bg-[var(--surface-2)]"><span className="block h-full rounded-full bg-[var(--fg)]" style={{ width: `${(u.count / max) * 100}%` }} /></span><span className="text-right tabular-nums muted">{u.count}</span></li>
+              return <li key={u.kind + u.key} className="grid grid-cols-[110px_1fr_44px] items-center sm:grid-cols-[140px_1fr_50px] gap-3 text-sm"><span className="truncate">{u.kind === 'tool' ? toolBySlug(u.key)?.title || u.key : u.key}</span><span className="h-1.5 rounded-full bg-[var(--surface-2)]"><span className="block h-full rounded-full bg-[var(--fg)]" style={{ width: `${(u.count / max) * 100}%` }} /></span><span className="text-right tabular-nums muted">{u.count}</span></li>
             })}
           </ul>
         </section>

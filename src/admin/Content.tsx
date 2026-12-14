@@ -39,7 +39,7 @@ export function ContentList() {
   }
   const canDrag = !q && status === 'all'
   const row = (i: ContentItem) => (
-    <div className="tile flex items-center gap-4 rounded-xl px-4 py-3">
+    <div className="tile flex items-center gap-2.5 rounded-xl px-3 py-3 sm:gap-4 sm:px-4">
       <Link to={`/admin/content/${type}/${i.id}`} className="min-w-0 flex-1">
         <div className="truncate font-medium">{i.title}{i.featured && <span className="ml-2 text-xs muted">★ featured</span>}</div>
         <div className="truncate text-sm muted">{i.subtype ? (meta.subtypes?.find((s) => s[0] === i.subtype)?.[1] ?? i.subtype) + ' · ' : ''}{i.published_at ? formatDate(i.published_at, { month: 'short', day: 'numeric', year: 'numeric' }) : 'Not published'}{i.visibility !== 'public' ? ` · ${i.visibility}` : ''}</div>
@@ -120,7 +120,7 @@ export function ContentEditor() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link to={`/admin/content/${type}`} className="text-sm muted hover:text-[var(--fg)]">{meta.label}</Link>
-        <div className="flex flex-wrap gap-2">
+        <div className="admin-actions fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t hairline bg-[var(--bg)]/92 p-3 backdrop-blur-xl md:static md:z-auto md:flex-wrap md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none [&>*]:flex-1 md:[&>*]:flex-none">
           <button className="btn btn-ghost btn-sm" onClick={() => setPreview(true)}>Preview</button>
           {item.id && item.status !== 'draft' && <a className="btn btn-ghost btn-sm" href={liveUrl} target="_blank" rel="noreferrer">View live</a>}
           <button className="btn btn-ghost btn-sm" disabled={saving} onClick={() => save(item.status === 'draft' ? undefined : 'draft')}>{item.status === 'draft' ? 'Save draft' : 'Unpublish'}</button>

@@ -30,8 +30,8 @@ export function ProjectList() {
       </div>
       {!items ? <p className="muted">Loading…</p> : !items.length ? <p className="tile rounded-2xl p-10 text-center muted">No projects yet.</p> : (
         <SortableList items={items} onReorder={reorder} render={(p) => (
-          <div className="tile flex items-center gap-4 rounded-xl px-4 py-3">
-            {p.cover_url ? <img src={imageUrl(p.cover_url, 200)!} referrerPolicy="no-referrer" alt="" className="h-10 w-14 rounded-md object-cover" /> : <div className="h-10 w-14 rounded-md bg-[var(--surface-2)]" />}
+          <div className="tile flex items-center gap-2.5 rounded-xl px-3 py-3 sm:gap-4 sm:px-4">
+            {p.cover_url ? <img src={imageUrl(p.cover_url, 200)!} referrerPolicy="no-referrer" alt="" className="hidden h-10 w-14 rounded-md object-cover sm:block" /> : <div className="hidden h-10 w-14 rounded-md bg-[var(--surface-2)] sm:block" />}
             <Link to={`/admin/projects/${p.id}`} className="min-w-0 flex-1"><div className="truncate font-medium">{p.title}{p.featured && <span className="ml-2 text-xs muted">★ featured</span>}</div><div className="truncate text-sm muted">{p.kind} · {p.status_label}</div></Link>
             <StatusBadge status={p.status} at={p.published_at} />
             <button className="btn-icon" onClick={() => remove(p)} aria-label={`Delete ${p.title}`}><IconTrash /></button>
@@ -75,7 +75,7 @@ export function ProjectEditor() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link to="/admin/projects" className="text-sm muted hover:text-[var(--fg)]">Projects</Link>
-        <div className="flex gap-2">
+        <div className="admin-actions fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t hairline bg-[var(--bg)]/92 p-3 backdrop-blur-xl md:static md:z-auto md:flex-wrap md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none [&>*]:flex-1 md:[&>*]:flex-none">
           {p.id && p.status !== 'draft' && <a className="btn btn-ghost btn-sm" href={`/projects/${p.slug}`} target="_blank" rel="noreferrer">View live</a>}
           <button className="btn btn-ghost btn-sm" disabled={saving} onClick={() => save(p.status === 'draft' ? undefined : 'draft')}>{p.status === 'draft' ? 'Save draft' : 'Unpublish'}</button>
           <button className="btn btn-primary btn-sm" disabled={saving} onClick={() => save(p.status === 'scheduled' ? undefined : 'publish')}>{p.status === 'published' ? 'Update' : p.status === 'scheduled' ? 'Save schedule' : 'Publish'}</button>

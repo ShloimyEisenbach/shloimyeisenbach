@@ -43,8 +43,8 @@ export function ToolsAdmin() {
     <div className="grid gap-12">
       <div><h1 className="text-3xl font-[640] tracking-[-0.04em]">Toolbox</h1><p className="muted">Turn tools on or off, feature them, rename them and set daily limits. Drag to reorder.</p></div>
       <SortableList items={rows} onReorder={reorder} render={(r) => (
-        <div className="tile flex flex-wrap items-center gap-4 rounded-xl px-4 py-3">
-          <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(r)}>
+        <div className="tile flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl px-3 py-3 sm:px-4">
+          <button className="min-w-0 basis-full text-left sm:basis-auto sm:flex-1" onClick={() => setEdit(r)}>
             <div className="font-medium">{r.title || name(r.slug)}</div>
             <div className="text-sm muted">{CATEGORY_LABELS[(r.category as ToolCategory) || TOOLS.find((t) => t.slug === r.slug)!.category]}{r.daily_limit ? ` · ${r.daily_limit}/day per device` : ''}</div>
           </button>

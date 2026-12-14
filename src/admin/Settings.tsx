@@ -30,7 +30,7 @@ export function SettingsAdmin() {
   return (
     <div className="grid gap-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="text-3xl font-[640] tracking-[-0.04em]">Site settings</h1><p className="muted">Your name, biography, links, navigation and colors.</p></div>
+        <div className="min-w-0"><h1 className="text-3xl font-[640] tracking-[-0.04em]">Site settings</h1><p className="muted">Your name, biography, links, navigation and colors.</p></div>
         <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
       </div>
       <section className="grid gap-5 md:grid-cols-2">
@@ -51,19 +51,19 @@ export function SettingsAdmin() {
       <section>
         <div className="mb-3 flex items-center justify-between"><h2 className="text-lg font-[620]">Social links</h2><button className="btn btn-ghost btn-sm" onClick={() => set('socials', [...s.socials, { label: '', url: 'https://' }])}>Add link</button></div>
         <SortableList items={socials} onReorder={(n) => set('socials', n.map(({ id: _i, ...x }) => x as SocialLink))} render={(l) => (
-          <div className="flex gap-2">
-            <input className="input !w-40" placeholder="Label" value={l.label} onChange={(e) => set('socials', s.socials.map((x, i) => (String(i) === l.id ? { ...x, label: e.target.value } : x)))} />
-            <input className="input" placeholder="https:// or mailto:" value={l.url} onChange={(e) => set('socials', s.socials.map((x, i) => (String(i) === l.id ? { ...x, url: e.target.value } : x)))} />
-            <button className="btn-icon shrink-0" onClick={() => set('socials', s.socials.filter((_, i) => String(i) !== l.id))} aria-label="Remove link"><IconTrash /></button>
+          <div className="grid grid-cols-[1fr_auto] gap-2 sm:flex">
+            <input className="input sm:!w-40" placeholder="Label" value={l.label} onChange={(e) => set('socials', s.socials.map((x, i) => (String(i) === l.id ? { ...x, label: e.target.value } : x)))} />
+            <input className="input col-start-1 row-start-2 sm:col-auto sm:row-auto" placeholder="https:// or mailto:" value={l.url} onChange={(e) => set('socials', s.socials.map((x, i) => (String(i) === l.id ? { ...x, url: e.target.value } : x)))} />
+            <button className="btn-icon shrink-0 self-center" onClick={() => set('socials', s.socials.filter((_, i) => String(i) !== l.id))} aria-label="Remove link"><IconTrash /></button>
           </div>
         )} />
       </section>
       <section>
         <h2 className="mb-1 text-lg font-[620]">Navigation</h2><p className="mb-3 text-sm muted">Drag to reorder the menu. Switch off items to hide them (the pages still work by link).</p>
         <SortableList items={nav} onReorder={(n) => set('nav', n.map(({ id: _i, ...x }) => x as NavItem))} render={(n) => (
-          <div className="tile flex items-center gap-3 rounded-xl px-3 py-2">
-            <input className="input !h-9 !w-44" value={n.label} onChange={(e) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, label: e.target.value } : x)))} aria-label="Menu label" />
-            <span className="flex-1 text-sm muted">{n.path}</span>
+          <div className="tile flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2">
+            <input className="input !h-9 min-w-0 flex-1 sm:!w-44 sm:flex-none" value={n.label} onChange={(e) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, label: e.target.value } : x)))} aria-label="Menu label" />
+            <span className="order-3 basis-full text-xs muted sm:order-none sm:basis-auto sm:flex-1 sm:text-sm">{n.path}</span>
             <Toggle checked={n.enabled} onChange={(v) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, enabled: v } : x)))} label="Show" />
           </div>
         )} />
@@ -77,7 +77,7 @@ export function SettingsAdmin() {
             <Field label="Link"><input className="input" value={s.announcement.link} onChange={(e) => set('announcement', { ...s.announcement, link: e.target.value })} /></Field>
           </div>
         </div>
-        <Field label="Accent color" hint="Used for highlights. Silver keeps the original look."><div className="flex gap-2"><input type="color" className="input !w-16" value={s.accent} onChange={(e) => set('accent', e.target.value)} /><input className="input" value={s.accent} onChange={(e) => set('accent', e.target.value)} /></div></Field>
+        <Field label="Accent color" hint="Used for highlights. Silver keeps the original look."><div className="flex gap-2"><input type="color" className="input !w-16 shrink-0" value={s.accent} onChange={(e) => set('accent', e.target.value)} /><input className="input" value={s.accent} onChange={(e) => set('accent', e.target.value)} /></div></Field>
         <Field label="Media storage limit (MB)" hint="Uploads are refused above this. The free plan includes 1024 MB."><input type="number" min={50} max={1000} className="input" value={s.media_quota_mb ?? 800} onChange={(e) => set('media_quota_mb', Math.min(1000, Math.max(50, Number(e.target.value))))} /></Field>
       </section>
       <div><button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button></div>
