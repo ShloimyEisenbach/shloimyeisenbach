@@ -28,7 +28,7 @@ export function useMediaRatio(media: string | null | undefined, embed: string | 
  * A player that takes the real shape of the video (vertical, square or wide), fills the space it
  * can without cropping, and sits on a soft blurred backdrop made from its own poster frame.
  */
-export function MediaPlayer({ media, embed, title, kind, aspect, maxHeight = '82svh', className }: { media?: string | null; embed?: string | null; title: string; kind?: string | null; aspect?: string | null; maxHeight?: string; className?: string }) {
+export function MediaPlayer({ media, embed, title, kind, aspect, maxHeight = '82svh', className, onShape }: { media?: string | null; embed?: string | null; title: string; kind?: string | null; aspect?: string | null; maxHeight?: string; className?: string; onShape?: (ratio: number) => void }) {
   const driveLink = isDrive(media) ? media : isDrive(embed) ? embed : null
   const external = toEmbedUrl(embed && !isDrive(embed) ? embed : null)
   const iframeSrc = external ?? (driveLink ? drivePreview(driveLink) : null)
@@ -42,14 +42,13 @@ export function MediaPlayer({ media, embed, title, kind, aspect, maxHeight = '82
   const poster = driveLink ? imageUrl(driveLink, 1000) : null
   const [loaded, setLoaded] = useState(false)
   useEffect(() => { setStreamFailed(false); setLoaded(false); setRatio(null) }, [media, embed])
+  useEffect(() => { onShape?.(shape) }, [shape])
   if (kind === 'music' && external) return <iframe src={external} title={title} className={cn('h-40 w-full rounded-[24px]', className)} allow="autoplay; encrypted-media" loading="lazy" />
   if (kind === 'document' && iframeSrc) return <iframe src={iframeSrc} title={title} className={cn('h-[82svh] w-full rounded-[24px] bg-white', className)} allow="fullscreen" loading="lazy" />
   if (!stream && !iframeSrc) return null
-  const vertical = shape < 0.9
   return (
-    <div className={cn('relative isolate grid place-items-center overflow-hidden bg-black sm:rounded-[28px]', vertical && 'sm:py-8', className)}>
-      {poster && <div aria-hidden className="absolute inset-0 -z-10 scale-125 bg-cover bg-center opacity-60 blur-3xl saturate-150" style={{ backgroundImage: `url("${poster}")` }} />}
-      <div className={cn('relative w-full overflow-hidden bg-black shadow-[0_40px_120px_-30px_rgb(0_0_0/0.8)]', vertical && 'sm:rounded-[22px]')}
+    <div className={cn('relative grid place-items-center bg-black sm:place-items-start sm:bg-transparent', className)}>
+      <div className="relative w-full overflow-hidden bg-black sm:rounded-[24px] sm:shadow-[0_30px_80px_-30px_rgb(0_0_0/0.55)]"
         style={{ aspectRatio: String(shape), width: `min(100%, calc(${maxHeight} * ${shape}))` }}>
         {stream ? (
           <video

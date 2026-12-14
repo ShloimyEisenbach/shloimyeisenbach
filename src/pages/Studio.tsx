@@ -65,6 +65,7 @@ export function StudioItem() {
   const c = bundle.content.find((x) => x.type === 'creative' && x.slug === slug)
   useMeta(c?.seo_title || c?.title, c?.seo_description || c?.excerpt, c?.cover_url)
   const [lb, setLb] = useState<number | null>(null)
+  const [shape, setShape] = useState(16 / 9)
   if (!c) return ready ? <NotFound /> : <div className="min-h-screen" />
   const imageType = ['photo', 'ai-art', 'design'].includes(c.subtype || '')
   const playable = !!toEmbedUrl(c.embed_url) || (!imageType && isDrive(c.media_url)) || /\.(mp4|webm|mov)(\?|$)/i.test(c.media_url || '')
@@ -73,9 +74,9 @@ export function StudioItem() {
   return (
     <article className="wrap pt-36">
       <Link to="/studio" className="text-sm muted hover:text-[var(--fg)]">Creative Studio</Link>
-      <div className="mt-6 grid gap-12 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
-        <div className={playable ? '-mx-[clamp(1.25rem,4vw,3rem)] sm:mx-0' : 'overflow-hidden rounded-[28px]'}>
-          {playable ? <MediaPlayer media={c.media_url} embed={c.embed_url} title={c.title} kind={c.subtype} aspect={c.media_aspect} />
+      <div className={`mt-6 grid gap-12 ${playable && shape < 0.9 ? 'lg:grid-cols-[auto_minmax(0,1fr)] lg:gap-16' : 'lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]'}`}>
+        <div className={playable ? `-mx-[clamp(1.25rem,4vw,3rem)] sm:mx-0 ${shape < 0.9 ? 'lg:w-[var(--mw)]' : ''}` : 'overflow-hidden rounded-[28px]'} style={{ '--mw': `calc(82svh * ${shape})` } as React.CSSProperties}>
+          {playable ? <MediaPlayer media={c.media_url} embed={c.embed_url} title={c.title} kind={c.subtype} aspect={c.media_aspect} onShape={setShape} />
             : isDoc && !isDrive(c.media_url) ? <iframe src={c.media_url!} title={c.title} className="h-[80vh] w-full bg-white" />
             : <button className="block w-full" onClick={() => setLb(0)} aria-label="View full screen"><Cover src={c.media_url || c.cover_url} seed={c.slug} alt={c.title} className="max-h-[85vh] object-contain" /></button>}
           {isAudio && <audio src={c.media_url!} controls className="mt-4 w-full" />}
