@@ -24,6 +24,7 @@ export interface ContentItem {
   media_url: string | null
   embed_url: string | null
   story: string | null
+  media_aspect?: string | null
   updated_at?: string
 }
 
@@ -49,6 +50,7 @@ export interface Project {
   sort_order: number
   seo_title: string | null
   seo_description: string | null
+  media_aspect?: string | null
   updated_at?: string
 }
 

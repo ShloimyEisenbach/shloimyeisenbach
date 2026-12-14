@@ -40,8 +40,8 @@ export default function Studio() {
               {list.map((c, i) => (
                 <motion.figure layout key={c.id} initial={{ opacity: 0, scale: 0.96 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.5 }} className="group relative mb-4 break-inside-avoid overflow-hidden rounded-[22px]">
                   <Link to={`/studio/${c.slug}`} className="block">
-                    <div className={c.cover_url || isDrive(c.media_url) ? '' : ASPECTS[i % ASPECTS.length]}><Cover src={c.cover_url || (c.subtype === 'photo' || c.subtype === 'ai-art' || c.subtype === 'design' || isDrive(c.media_url) ? c.media_url : null)} seed={c.slug} alt={c.title} className="transition-transform duration-[1.2s] group-hover:scale-[1.04]" /></div>
-                    {(c.subtype === 'video' || /youtu|vimeo/.test(c.embed_url || '')) && <span aria-hidden className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md ring-1 ring-white/30 transition-transform duration-500 group-hover:scale-110"><IconPlay width={22} height={22} /></span>}
+                    <div className={c.cover_url || isDrive(c.media_url) || isDrive(c.embed_url) ? '' : ASPECTS[i % ASPECTS.length]}><Cover src={c.cover_url || (c.subtype === 'photo' || c.subtype === 'ai-art' || c.subtype === 'design' || isDrive(c.media_url) ? c.media_url : isDrive(c.embed_url) ? c.embed_url : null)} seed={c.slug} alt={c.title} className="transition-transform duration-[1.2s] group-hover:scale-[1.04]" /></div>
+                    {(c.subtype === 'video' || /youtu|vimeo|drive\.google/.test(c.embed_url || '')) && <span aria-hidden className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md ring-1 ring-white/30 transition-transform duration-500 group-hover:scale-110"><IconPlay width={22} height={22} /></span>}
                     <figcaption className="absolute inset-x-0 bottom-0 translate-y-2 bg-gradient-to-t from-black/75 to-transparent p-5 pt-14 text-white opacity-0 transition-all duration-500 group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:opacity-100">
                       <div className="text-[13px] text-white/70">{CREATIVE_TYPES[c.subtype || 'other']}</div>
                       <div className="font-[590]">{c.title}</div>
@@ -54,7 +54,7 @@ export default function Studio() {
           </motion.div>
         )}
       </section>
-      <Lightbox items={list.map((c) => ({ src: c.media_url || c.cover_url, embed: c.embed_url, title: c.title, caption: c.excerpt, type: c.subtype || undefined }))} index={lb} onIndex={setLb} />
+      <Lightbox items={list.map((c) => ({ src: c.media_url || c.cover_url, embed: c.embed_url, title: c.title, caption: c.excerpt, type: c.subtype || undefined, aspect: c.media_aspect }))} index={lb} onIndex={setLb} />
     </>
   )
 }
@@ -75,7 +75,7 @@ export function StudioItem() {
       <Link to="/studio" className="text-sm muted hover:text-[var(--fg)]">Creative Studio</Link>
       <div className="mt-6 grid gap-12 lg:grid-cols-[minmax(0,8fr)_minmax(0,4fr)]">
         <div className={playable ? '-mx-[clamp(1.25rem,4vw,3rem)] sm:mx-0' : 'overflow-hidden rounded-[28px]'}>
-          {playable ? <MediaPlayer media={c.media_url} embed={c.embed_url} title={c.title} kind={c.subtype} />
+          {playable ? <MediaPlayer media={c.media_url} embed={c.embed_url} title={c.title} kind={c.subtype} aspect={c.media_aspect} />
             : isDoc && !isDrive(c.media_url) ? <iframe src={c.media_url!} title={c.title} className="h-[80vh] w-full bg-white" />
             : <button className="block w-full" onClick={() => setLb(0)} aria-label="View full screen"><Cover src={c.media_url || c.cover_url} seed={c.slug} alt={c.title} className="max-h-[85vh] object-contain" /></button>}
           {isAudio && <audio src={c.media_url!} controls className="mt-4 w-full" />}

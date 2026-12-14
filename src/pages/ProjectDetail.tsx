@@ -11,6 +11,7 @@ import { formatDate } from '@/lib/utils'
 import NotFound from './NotFound'
 import { ShareBar } from '@/components/ShareBar'
 import { imageUrl } from '@/lib/drive'
+import { MediaPlayer } from '@/components/MediaPlayer'
 
 export default function ProjectDetail() {
   const { slug } = useParams()
@@ -49,7 +50,7 @@ export default function ProjectDetail() {
           </aside>
         )}
       </div>
-      {video && <div className="wrap mt-20"><iframe src={video} title={`${p.title} video`} className="aspect-video w-full rounded-[28px]" allow="accelerometer; encrypted-media; picture-in-picture; fullscreen" loading="lazy" /></div>}
+      {video && <div className="wrap mt-20"><div className="-mx-[clamp(1.25rem,4vw,3rem)] sm:mx-0"><MediaPlayer embed={p.video_url} title={`${p.title} video`} aspect={p.media_aspect} /></div></div>}
       {p.gallery.length > 0 && (
         <div className="wrap mt-20 columns-1 gap-4 sm:columns-2 lg:columns-3">
           {p.gallery.map((g, i) => <button key={g} onClick={() => setLb(i)} className="mb-4 block w-full overflow-hidden rounded-[20px]"><img src={imageUrl(g, 1600)!} referrerPolicy="no-referrer" alt={`${p.title} image ${i + 1}`} loading="lazy" className="w-full transition-transform duration-700 hover:scale-[1.03]" /></button>)}

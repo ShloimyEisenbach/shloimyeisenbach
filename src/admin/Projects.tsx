@@ -69,7 +69,7 @@ export function ProjectEditor() {
       const res = id === 'new' ? await must(db().from('projects').insert(row).select().single()) : await must(db().from('projects').update(row).eq('id', id).select().single())
       setP(res as Project); toast(status === 'draft' ? 'Draft saved' : 'Saved — live within two minutes')
       if (id === 'new') nav(`/admin/projects/${(res as Project).id}`, { replace: true })
-    } catch (e) { toast((e as Error).message.includes('duplicate') ? 'That URL slug is taken.' : (e as Error).message, 'error') } finally { setSaving(false) }
+    } catch (e) { const m = (e as Error).message; toast(m.includes('duplicate') ? 'That URL slug is taken.' : m.includes('media_aspect') ? 'One-time update needed: run supabase/migrations/0002_media_aspect.sql in the Supabase SQL Editor, then save again.' : m, 'error') } finally { setSaving(false) }
   }
   return (
     <div>
@@ -113,7 +113,12 @@ export function ProjectEditor() {
           <Field label="Type"><select className="input" value={p.kind} onChange={(e) => set('kind', e.target.value as Project['kind'])}><option value="app">Application</option><option value="website">Website</option><option value="business">Business</option><option value="experiment">Experiment</option><option value="technology">Technology</option></select></Field>
           <Field label="Project status"><select className="input" value={p.status_label} onChange={(e) => set('status_label', e.target.value as Project['status_label'])}><option value="idea">Idea</option><option value="in-progress">In progress</option><option value="live">Live</option><option value="paused">Paused</option><option value="archived">Archived</option></select></Field>
           <MediaField label="Cover image" value={p.cover_url} onChange={(v) => set('cover_url', v)} />
-          <Field label="Video (YouTube or Vimeo link)"><input className="input" value={p.video_url || ''} onChange={(e) => set('video_url', e.target.value || null)} placeholder="https://" /></Field>
+          <Field label="Video (YouTube, Vimeo or Google Drive link)"><input className="input" value={p.video_url || ''} onChange={(e) => set('video_url', e.target.value || null)} placeholder="https://" /></Field>
+<Field label="Video shape" hint="Auto reads it from the video. Pick one if it looks wrong.">
+            <select className="input" value={p.media_aspect || 'auto'} onChange={(e) => set('media_aspect', e.target.value)}>
+              <option value="auto">Auto</option><option value="9:16">Vertical (9:16) — phone, Reels, Shorts</option><option value="4:5">Portrait (4:5)</option><option value="1:1">Square (1:1)</option><option value="16:9">Wide (16:9)</option>
+            </select>
+          </Field>
           <Field label="Technologies"><TagInput value={p.technologies} onChange={(v) => set('technologies', v)} /></Field>
           <Field label="Launch date"><input type="date" className="input" value={p.launch_date || ''} onChange={(e) => set('launch_date', e.target.value || null)} /></Field>
           <Field label="Website"><input className="input" value={p.external_url || ''} onChange={(e) => set('external_url', e.target.value || null)} placeholder="https://" /></Field>

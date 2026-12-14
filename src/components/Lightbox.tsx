@@ -5,7 +5,7 @@ import { toEmbedUrl } from '@/lib/sanitize'
 import { imageUrl, isDrive } from '@/lib/drive'
 import { MediaPlayer } from './MediaPlayer'
 
-export interface LightboxItem { src?: string | null; embed?: string | null; title: string; caption?: string; type?: string }
+export interface LightboxItem { src?: string | null; embed?: string | null; title: string; caption?: string; type?: string; aspect?: string | null }
 
 export function Lightbox({ items, index, onIndex }: { items: LightboxItem[]; index: number | null; onIndex: (i: number | null) => void }) {
   useEffect(() => {
@@ -38,7 +38,7 @@ export function Lightbox({ items, index, onIndex }: { items: LightboxItem[]; ind
           </div>
           <div className="relative flex flex-1 items-center justify-center px-4 pb-6" onClick={(e) => e.target === e.currentTarget && onIndex(null)}>
             <motion.div key={index} initial={{ opacity: 0, scale: 0.97 }} animate={{ opacity: 1, scale: 1 }} transition={{ duration: 0.35 }} className="flex max-h-full w-full max-w-6xl items-center justify-center">
-              {embed ? <MediaPlayer media={it.src} embed={it.embed} title={it.title} kind={it.type} maxHeight="78svh" className="w-full !bg-transparent" />
+              {embed ? <MediaPlayer media={it.src} embed={it.embed} title={it.title} kind={it.type} aspect={it.aspect} maxHeight="78svh" className="w-full !bg-transparent" />
                 : isVideo ? <video src={it.src!} controls autoPlay className="max-h-[80vh] rounded-2xl" />
                 : isAudio ? <audio src={it.src!} controls autoPlay className="w-full max-w-lg" />
                 : isDoc ? <iframe src={it.src!} title={it.title} className="h-[80vh] w-full rounded-2xl bg-white" />

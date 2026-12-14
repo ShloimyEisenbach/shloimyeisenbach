@@ -4,18 +4,23 @@ import { toEmbedUrl } from '@/lib/sanitize'
 import { cn } from '@/lib/utils'
 
 /** Reads a video's shape from its thumbnail so vertical clips get a vertical player. */
-export function useMediaRatio(media: string | null | undefined, embed: string | null | undefined, fallback = 16 / 9) {
+const FIXED: Record<string, number> = { '9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 }
+
+export function useMediaRatio(media: string | null | undefined, embed: string | null | undefined, aspect?: string | null, fallback = 16 / 9) {
   const shorts = /youtube\.com\/shorts\//.test(embed || '') || /youtube\.com\/shorts\//.test(media || '')
-  const [ratio, setRatio] = useState<number>(shorts ? 9 / 16 : fallback)
+  const fixed = aspect && FIXED[aspect]
+  const [ratio, setRatio] = useState<number>(fixed || (shorts ? 9 / 16 : fallback))
   useEffect(() => {
+    if (fixed) { setRatio(fixed); return }
     if (shorts) { setRatio(9 / 16); return }
-    const src = isDrive(media) ? imageUrl(media, 400) : null
+    const drive = isDrive(media) ? media : isDrive(embed) ? embed : null
+    const src = drive ? imageUrl(drive, 400) : null
     if (!src) return
     const img = new Image()
     img.referrerPolicy = 'no-referrer'
     img.onload = () => { if (img.naturalWidth && img.naturalHeight) setRatio(img.naturalWidth / img.naturalHeight) }
     img.src = src
-  }, [media, embed, shorts])
+  }, [media, embed, shorts, fixed])
   return ratio
 }
 
@@ -23,11 +28,11 @@ export function useMediaRatio(media: string | null | undefined, embed: string | 
  * A player that takes the real shape of the video (vertical, square or wide), fills the space it
  * can without cropping, and sits on a soft blurred backdrop made from its own poster frame.
  */
-export function MediaPlayer({ media, embed, title, kind, maxHeight = '82svh', className }: { media?: string | null; embed?: string | null; title: string; kind?: string | null; maxHeight?: string; className?: string }) {
+export function MediaPlayer({ media, embed, title, kind, aspect, maxHeight = '82svh', className }: { media?: string | null; embed?: string | null; title: string; kind?: string | null; aspect?: string | null; maxHeight?: string; className?: string }) {
   const src = toEmbedUrl(embed) ?? (isDrive(media) ? drivePreview(media) : null)
   const direct = !src && media && /\.(mp4|webm|mov)(\?|$)/i.test(media) ? media : null
-  const ratio = useMediaRatio(media, embed)
-  const poster = isDrive(media) ? imageUrl(media, 800) : null
+  const ratio = useMediaRatio(media, embed, aspect)
+  const poster = isDrive(media) ? imageUrl(media, 800) : isDrive(embed) ? imageUrl(embed, 800) : null
   const [loaded, setLoaded] = useState(false)
   if (kind === 'music' && src && !isDrive(media)) return <iframe src={src} title={title} className={cn('h-40 w-full rounded-[24px]', className)} allow="autoplay; encrypted-media" loading="lazy" />
   if (kind === 'document' && src) return <iframe src={src} title={title} className={cn('h-[82svh] w-full rounded-[24px] bg-white', className)} allow="fullscreen" loading="lazy" />
