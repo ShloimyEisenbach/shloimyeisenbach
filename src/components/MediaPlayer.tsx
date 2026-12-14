@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { drivePreview, imageUrl, isDrive } from '@/lib/drive'
+import { drivePreview, driveStream, imageUrl, isDrive } from '@/lib/drive'
 import { toEmbedUrl } from '@/lib/sanitize'
 import { cn } from '@/lib/utils'
 
@@ -29,25 +29,48 @@ export function useMediaRatio(media: string | null | undefined, embed: string | 
  * can without cropping, and sits on a soft blurred backdrop made from its own poster frame.
  */
 export function MediaPlayer({ media, embed, title, kind, aspect, maxHeight = '82svh', className }: { media?: string | null; embed?: string | null; title: string; kind?: string | null; aspect?: string | null; maxHeight?: string; className?: string }) {
-  const src = toEmbedUrl(embed) ?? (isDrive(media) ? drivePreview(media) : null)
-  const direct = !src && media && /\.(mp4|webm|mov)(\?|$)/i.test(media) ? media : null
-  const ratio = useMediaRatio(media, embed, aspect)
-  const poster = isDrive(media) ? imageUrl(media, 800) : isDrive(embed) ? imageUrl(embed, 800) : null
+  const driveLink = isDrive(media) ? media : isDrive(embed) ? embed : null
+  const external = toEmbedUrl(embed && !isDrive(embed) ? embed : null)
+  const iframeSrc = external ?? (driveLink ? drivePreview(driveLink) : null)
+  const fileUrl = !external && media && /\.(mp4|webm|mov|m4v)(\?|$)/i.test(media) ? media : null
+  // Drive videos play in the site's own player; if Google refuses the stream, fall back to Drive's player.
+  const [streamFailed, setStreamFailed] = useState(false)
+  const stream = fileUrl ?? (driveLink && kind !== 'document' && kind !== 'music' && !streamFailed ? driveStream(driveLink) : null)
+  const [ratio, setRatio] = useState<number | null>(null)
+  const guessed = useMediaRatio(media, embed, aspect)
+  const shape = (aspect && aspect !== 'auto' ? null : ratio) ?? guessed
+  const poster = driveLink ? imageUrl(driveLink, 1000) : null
   const [loaded, setLoaded] = useState(false)
-  if (kind === 'music' && src && !isDrive(media)) return <iframe src={src} title={title} className={cn('h-40 w-full rounded-[24px]', className)} allow="autoplay; encrypted-media" loading="lazy" />
-  if (kind === 'document' && src) return <iframe src={src} title={title} className={cn('h-[82svh] w-full rounded-[24px] bg-white', className)} allow="fullscreen" loading="lazy" />
-  if (!src && !direct) return null
-  const vertical = ratio < 0.9
+  useEffect(() => { setStreamFailed(false); setLoaded(false); setRatio(null) }, [media, embed])
+  if (kind === 'music' && external) return <iframe src={external} title={title} className={cn('h-40 w-full rounded-[24px]', className)} allow="autoplay; encrypted-media" loading="lazy" />
+  if (kind === 'document' && iframeSrc) return <iframe src={iframeSrc} title={title} className={cn('h-[82svh] w-full rounded-[24px] bg-white', className)} allow="fullscreen" loading="lazy" />
+  if (!stream && !iframeSrc) return null
+  const vertical = shape < 0.9
   return (
-    <div className={cn('relative isolate grid place-items-center overflow-hidden rounded-[28px] bg-black', vertical ? 'py-0 sm:py-8' : '', className)}>
+    <div className={cn('relative isolate grid place-items-center overflow-hidden bg-black sm:rounded-[28px]', vertical && 'sm:py-8', className)}>
       {poster && <div aria-hidden className="absolute inset-0 -z-10 scale-125 bg-cover bg-center opacity-60 blur-3xl saturate-150" style={{ backgroundImage: `url("${poster}")` }} />}
       <div className={cn('relative w-full overflow-hidden bg-black shadow-[0_40px_120px_-30px_rgb(0_0_0/0.8)]', vertical && 'sm:rounded-[22px]')}
-        style={{ aspectRatio: String(ratio), width: `min(100%, calc(${maxHeight} * ${ratio}))` }}>
-        {poster && !loaded && <img src={poster} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />}
-        {!loaded && <div aria-hidden className="absolute inset-0 grid place-items-center"><div className="h-10 w-10 animate-spin rounded-full border-2 border-white/25 border-t-white" /></div>}
-        {direct
-          ? <video src={direct} controls playsInline className="absolute inset-0 h-full w-full bg-black object-contain" onLoadedMetadata={() => setLoaded(true)} />
-          : <iframe src={src!} title={title} className="absolute inset-0 h-full w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen onLoad={() => setLoaded(true)} />}
+        style={{ aspectRatio: String(shape), width: `min(100%, calc(${maxHeight} * ${shape}))` }}>
+        {stream ? (
+          <video
+            key={stream}
+            src={stream}
+            poster={poster ?? undefined}
+            controls
+            playsInline
+            preload="metadata"
+            controlsList="nodownload"
+            className="absolute inset-0 h-full w-full bg-black object-contain"
+            onLoadedMetadata={(e) => { const v = e.currentTarget; if (v.videoWidth && v.videoHeight) setRatio(v.videoWidth / v.videoHeight); setLoaded(true) }}
+            onError={() => { if (driveLink && !fileUrl) setStreamFailed(true) }}
+          />
+        ) : (
+          <>
+            {poster && !loaded && <img src={poster} alt="" referrerPolicy="no-referrer" className="absolute inset-0 h-full w-full object-cover" />}
+            {!loaded && <div aria-hidden className="absolute inset-0 grid place-items-center"><div className="h-10 w-10 animate-spin rounded-full border-2 border-white/25 border-t-white" /></div>}
+            <iframe src={iframeSrc!} title={title} className="absolute inset-0 h-full w-full" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen onLoad={() => setLoaded(true)} />
+          </>
+        )}
       </div>
     </div>
   )

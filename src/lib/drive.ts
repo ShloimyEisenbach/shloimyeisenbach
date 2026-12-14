@@ -28,3 +28,9 @@ export function drivePreview(url: string | null | undefined): string | null {
   const id = driveId(url)
   return id ? `https://drive.google.com/file/d/${id}/preview` : null
 }
+
+/** Direct file stream for a publicly shared Drive file, so the site can use its own video player. */
+export function driveStream(url: string | null | undefined): string | null {
+  const id = driveId(url)
+  return id ? `https://drive.usercontent.google.com/download?id=${id}&export=download` : null
+}
