@@ -15,6 +15,8 @@ export interface ToolDef {
   category: ToolCategory
   keywords: string[]
   glyph: string
+  /** Date the tool was added (shows on What’s new) */
+  added?: string
   component: LazyExoticComponent<ComponentType>
 }
 
@@ -34,6 +36,7 @@ export const TOOLS: ToolDef[] = [
   { slug: 'image-studio', title: 'Image Studio', description: 'Resize, compress, crop, rotate, convert and watermark images on your device.', category: 'creative', keywords: ['resize', 'compress', 'webp', 'jpeg', 'png', 'watermark', 'crop'], glyph: '◩', component: L(() => import('./image-studio/ImageStudio')) },
   { slug: 'pdf-studio', title: 'PDF Studio', description: 'Merge, split, reorder, rotate and extract PDF pages, or turn images into a PDF.', category: 'creative', keywords: ['merge', 'split', 'pdf', 'combine', 'pages'], glyph: '⎘', component: L(() => import('./pdf-studio/PdfStudio')) },
   { slug: 'memory-timeline', title: 'Memory Timeline', description: 'Lay out memories and milestones in order and print them.', category: 'creative', keywords: ['history', 'family', 'milestones', 'anniversary'], glyph: '┆', component: L(() => import('./memory-timeline/MemoryTimeline')) },
+  { slug: 'invoice', title: 'Invoice & Receipt Maker', description: 'Make a professional invoice, receipt or quote with your logo, tax and totals, and download it as a PDF.', category: 'productivity', keywords: ['invoice', 'receipt', 'quote', 'estimate', 'bill', 'pdf', 'business'], glyph: '§', added: '2026-12-15', component: L(() => import('./invoice/Invoice')) },
   { slug: 'qr', title: 'QR Code Studio', description: 'QR codes for links, text, Wi-Fi and contacts, in your colors.', category: 'productivity', keywords: ['qr', 'wifi', 'link', 'vcard'], glyph: '▣', component: L(() => import('./qr/QrStudio')) },
   { slug: 'business-card', title: 'Digital Business Card', description: 'A contact card with a QR code and a vCard file people can save.', category: 'productivity', keywords: ['vcard', 'contact', 'card'], glyph: '▭', component: L(() => import('./business-card/BusinessCard')) },
   { slug: 'decision', title: 'Decision Maker', description: 'Score options against weighted criteria and see which one wins.', category: 'productivity', keywords: ['compare', 'pros cons', 'choose', 'matrix'], glyph: '⚖', component: L(() => import('./decision/Decision')) },

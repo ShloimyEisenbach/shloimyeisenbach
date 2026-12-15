@@ -1,3 +1,4 @@
+import { Engagement } from '@/components/Engage'
 import { motion, AnimatePresence } from 'motion/react'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
@@ -91,6 +92,7 @@ export function StudioItem() {
           <div className="mt-8"><ShareBar title={c.title} /></div>
         </div>
       </div>
+      <div className="mx-auto mt-16 max-w-[920px]"><Engagement target={`creative:${c.id}`} comments={bundle.settings.comments_enabled !== false} /></div>
       <Lightbox items={[{ src: imageType ? c.media_url || c.cover_url : c.cover_url, title: c.title, type: 'image' }]} index={lb} onIndex={setLb} />
     </article>
   )

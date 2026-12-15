@@ -15,9 +15,9 @@ window.addEventListener('vite:preloadError', (e) => {
     if (Date.now() - last > 30000) { sessionStorage.setItem('se:reloaded', String(Date.now())); e.preventDefault(); location.reload() }
   } catch { location.reload() }
 })
-// A sign-in link from an email (invite, password reset) that landed anywhere but the account page:
+// A sign-in link (invite, confirmation, password reset) that fell back to the homepage:
 // send it to the account page, where it finishes signing in.
-if (!location.pathname.startsWith('/account') && !location.pathname.startsWith('/admin') && /(^#|&)(access_token|error_description)=/.test(location.hash)) {
+if (location.pathname === '/' && /(^#|&)(access_token|error_description)=/.test(location.hash)) {
   history.replaceState(history.state, '', '/account' + location.hash)
 }
 

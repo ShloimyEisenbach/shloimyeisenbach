@@ -1,3 +1,4 @@
+import { Engagement } from '@/components/Engage'
 import { Link, useParams } from 'react-router-dom'
 import { Empty, PageHeader } from '@/components/Blocks'
 import { Cover } from '@/components/Cover'
@@ -55,6 +56,7 @@ export function LabItem() {
       {embed && <iframe src={embed} title={c.title} className="mt-12 aspect-video w-full rounded-[28px]" allow="fullscreen" loading="lazy" />}
       {c.body_html && <div className="prose-se mt-12" dangerouslySetInnerHTML={{ __html: sanitizeHtml(c.body_html) }} />}
       {c.story && <div className="tile mt-12 rounded-[22px] p-7"><h2 className="h3">Behind the creation</h2><p className="mt-3 font-serif leading-relaxed muted">{c.story}</p></div>}
+      <div className="mt-16"><Engagement target={`lab:${c.id}`} comments={bundle.settings.comments_enabled !== false} /></div>
     </article>
   )
 }

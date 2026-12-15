@@ -98,6 +98,12 @@ export interface SiteSettings {
   card: { enabled: boolean; title: string; company: string; phone: string; whatsapp: string; email: string; website: string; address: string }
   /** Visitors can sign in with Google to save what they make in the tools */
   accounts_enabled?: boolean
+  /** Comments on articles, projects and creative work (signed-in visitors) */
+  comments_enabled?: boolean
+  /** Star reviews on tools */
+  reviews_enabled?: boolean
+  /** New comments wait for approval */
+  comments_hold?: boolean
 }
 
 export interface ToolConfig {

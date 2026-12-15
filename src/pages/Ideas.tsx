@@ -1,3 +1,4 @@
+import { Engagement } from '@/components/Engage'
 import { useMemo, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { motion, useScroll, useSpring } from 'motion/react'
@@ -63,6 +64,7 @@ export function Article() {
         <div className="prose-se" dangerouslySetInnerHTML={{ __html: sanitizeHtml(a.body_html) }} />
       </div>
       {a.tags.length > 0 && <div className="wrap mt-12 max-w-[920px]"><ul className="flex flex-wrap gap-2">{a.tags.map((t) => <li key={t} className="chip">{t}</li>)}</ul></div>}
+      <div className="wrap mt-16 max-w-[920px]"><Engagement target={`article:${a.id}`} comments={bundle.settings.comments_enabled !== false} /></div>
       {related.length > 0 && (
         <aside className="wrap mt-24 max-w-[920px]"><h2 className="h3 mb-2">Keep reading</h2><div className="border-b hairline">{related.map((r) => <ArticleRow key={r.id} a={r} />)}</div></aside>
       )}

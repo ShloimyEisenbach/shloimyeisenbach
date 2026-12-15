@@ -50,7 +50,7 @@ export function visitorClient() {
   client ??= supabaseConfig().then(async (c) => {
     if (!c) return null
     const x = createClient(c.url, c.key, {
-      auth: { storageKey: 'se-visitor-auth', storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+      auth: { storageKey: 'se-visitor-auth', storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'implicit' },
     })
     if (fromEmail) await x.auth.setSession(fromEmail).catch(() => {})
     return x
@@ -168,4 +168,18 @@ export const authStep = {
   get: () => { try { return sessionStorage.getItem('se:auth-step') as 'invite' | 'recovery' | null } catch { return null } },
   clear: () => { try { sessionStorage.removeItem('se:auth-step') } catch { /* */ } },
   error: () => { try { const e = sessionStorage.getItem('se:auth-error'); sessionStorage.removeItem('se:auth-error'); return e } catch { return null } },
+}
+
+/** Create an account with email; Supabase emails a confirmation link that opens /account. */
+export async function signUpWithEmail(p: { email: string; password: string; name: string; phone: string; captchaToken?: string }) {
+  const c = await visitorClient()
+  if (!c) throw new Error('Sign-up isn’t available right now.')
+  const { data, error } = await c.auth.signUp({
+    email: p.email, password: p.password,
+    options: { emailRedirectTo: location.origin + '/account' + location.search, captchaToken: p.captchaToken, data: { full_name: p.name, phone: p.phone, has_password: true } },
+  })
+  if (error) throw new Error(/registered|exists/i.test(error.message) ? 'There’s already an account with that email. Sign in instead.' : /weak|at least/i.test(error.message) ? 'Choose a longer password (at least 8 characters).' : /captcha/i.test(error.message) ? 'The “are you human” check failed. Try again.' : /not allowed|disabled/i.test(error.message) ? 'New sign-ups are closed right now.' : error.message)
+  // Supabase hides existing emails: an empty identities list means the email is taken
+  if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error('There’s already an account with that email. Sign in instead.')
+  return { confirmed: !!data.session }
 }

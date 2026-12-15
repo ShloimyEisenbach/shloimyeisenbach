@@ -74,6 +74,13 @@ export function SettingsAdmin() {
           <Toggle checked={!!s.accounts_enabled} onChange={(v) => set('accounts_enabled', v)} label="Let visitors “Continue with Google” to save their work in the tools" />
           <p className="text-sm muted">Turn this on only after Google sign-in is set up in Supabase. Each person sees only their own saved items; you can’t see them either.</p>
         </div>
+        <div className="tile grid gap-3 rounded-2xl p-5 md:col-span-2">
+          <h2 className="text-lg font-[620]">Comments & reviews</h2>
+          <Toggle checked={s.comments_enabled !== false} onChange={(v) => set('comments_enabled', v)} label="Comments on articles, projects and creative work" />
+          <Toggle checked={s.reviews_enabled !== false} onChange={(v) => set('reviews_enabled', v)} label="Star reviews on tools" />
+          <Toggle checked={!!s.comments_hold} onChange={(v) => set('comments_hold', v)} label="Hold new comments and reviews until I approve them" />
+          <p className="text-sm muted">Only signed-in visitors can post. Manage everything under Comments.</p>
+        </div>
         <div className="tile grid gap-4 rounded-2xl p-5 md:col-span-2">
           <h2 className="text-lg font-[620]">Announcement bar</h2>
           <Toggle checked={s.announcement.enabled} onChange={(v) => set('announcement', { ...s.announcement, enabled: v })} label="Show at the top of the homepage" />

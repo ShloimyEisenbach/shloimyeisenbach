@@ -1,3 +1,4 @@
+import { Engagement } from '@/components/Engage'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { projectStatus } from '@/components/Blocks'
@@ -56,6 +57,7 @@ export default function ProjectDetail() {
           {p.gallery.map((g, i) => <button key={g} onClick={() => setLb(i)} className="mb-4 block w-full overflow-hidden rounded-[20px]"><img src={imageUrl(g, 1600)!} referrerPolicy="no-referrer" alt={`${p.title} image ${i + 1}`} loading="lazy" className="w-full transition-transform duration-700 hover:scale-[1.03]" /></button>)}
         </div>
       )}
+      <div className="wrap mt-20 max-w-[920px]"><Engagement target={`project:${p.id}`} comments={bundle.settings.comments_enabled !== false} /></div>
       <Lightbox items={p.gallery.map((src) => ({ src, title: p.title, type: 'image' }))} index={lb} onIndex={setLb} />
     </article>
   )

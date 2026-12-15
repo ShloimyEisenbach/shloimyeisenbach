@@ -20,11 +20,13 @@ import { Inbox } from './Inbox'
 import { ImportVideos } from './ImportVideos'
 import { Visitors } from './Visitors'
 import { Users } from './Users'
+import { CommentsAdmin } from './CommentsAdmin'
+import { Security } from './Security'
 import { setNoTrack } from '@/lib/analytics'
 import { LinksCard } from './LinksCard'
 
 const NAV: [string, string][] = [
-  ['Dashboard', '/admin'], ['Visitors', '/admin/visitors'], ['Users', '/admin/users'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
+  ['Dashboard', '/admin'], ['Visitors', '/admin/visitors'], ['Users', '/admin/users'], ['Comments', '/admin/comments'], ['Security', '/admin/security'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
   ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Inbox', '/admin/inbox'],
 ]
 
@@ -56,16 +58,23 @@ function SetupNeeded() {
 function Gate() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [admin, setAdmin] = useState<boolean | null>(null)
+  const [needCode, setNeedCode] = useState<boolean | null>(null)
   useEffect(() => {
     sb().auth.getSession().then(({ data }) => setSession(data.session))
     const { data: sub } = sb().auth.onAuthStateChange((_e, s) => setSession(s))
     return () => sub.subscription.unsubscribe()
   }, [])
   useEffect(() => {
-    if (!session) { setAdmin(null); return }
-    sb().rpc('is_admin').then(({ data }) => { setAdmin(Boolean(data)); if (data) setNoTrack(true) })
+    if (!session) { setAdmin(null); setNeedCode(null); return }
+    // Login code turned on: ask for it before anything else
+    sb().auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
+      const need = data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2'
+      setNeedCode(need)
+      if (!need) sb().rpc('is_admin').then(({ data: a }) => { setAdmin(Boolean(a)); if (a) setNoTrack(true) })
+    })
   }, [session])
-  if (session === undefined || (session && admin === null)) return <div className="grid min-h-screen place-items-center muted">Checking access…</div>
+  if (session && needCode) return <CodeStep />
+  if (session === undefined || (session && (needCode === null || admin === null))) return <div className="grid min-h-screen place-items-center muted">Checking access…</div>
   if (!session) return <Login />
   if (!admin) return (
     <div className="wrap grid min-h-screen place-items-center text-center">
@@ -73,6 +82,33 @@ function Gate() {
     </div>
   )
   return <Layout email={session.user.email || ''} />
+}
+
+function CodeStep() {
+  const [code, setCode] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setErr(''); setBusy(true)
+    const { data } = await sb().auth.mfa.listFactors()
+    const f = data?.totp.find((x) => x.status === 'verified')
+    if (!f) { setBusy(false); return setErr('No authenticator found. Sign out and try again.') }
+    const { error } = await sb().auth.mfa.challengeAndVerify({ factorId: f.id, code })
+    setBusy(false)
+    if (error) { setErr('That code didn’t match. Try the newest code in your app.'); setCode('') }
+  }
+  return (
+    <div className="grid min-h-screen place-items-center px-5">
+      <form onSubmit={submit} className="w-full max-w-sm">
+        <div className="display chrome-text text-5xl">Code</div>
+        <p className="mt-2 muted">Enter the 6-digit code from your authenticator app.</p>
+        <input className="input mt-8 text-center font-mono text-2xl tracking-[0.4em]" inputMode="numeric" autoComplete="one-time-code" autoFocus maxLength={6} placeholder="000000" value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} aria-label="6-digit code" />
+        {err && <p role="alert" className="mt-3 text-sm text-red-500">{err}</p>}
+        <button className="btn btn-primary mt-4 w-full" disabled={busy || code.length !== 6}>{busy ? 'Checking…' : 'Continue'}</button>
+        <button type="button" className="mt-3 w-full text-sm underline muted" onClick={() => sb().auth.signOut()}>Sign out</button>
+      </form>
+    </div>
+  )
 }
 
 function Login() {
@@ -155,6 +191,8 @@ function Layout({ email }: { email: string }) {
             <Route path="import" element={<ImportVideos />} />
             <Route path="visitors" element={<Visitors />} />
             <Route path="users" element={<Users />} />
+            <Route path="comments" element={<CommentsAdmin />} />
+            <Route path="security" element={<Security />} />
             <Route path="links" element={<LinksCard />} />
           </Routes>
         </main>

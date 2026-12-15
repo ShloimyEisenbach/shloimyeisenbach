@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/Blocks'
 import { IconGoogle, IconTrash } from '@/components/Icons'
-import { authStep, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signOut, updateProfile, useVisitor, type SavedItem } from '@/lib/account'
+import { authStep, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signUpWithEmail, signOut, updateProfile, useVisitor, type SavedItem } from '@/lib/account'
 import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 import type { User } from '@supabase/supabase-js'
 import { useMeta } from '@/lib/meta'
@@ -38,6 +38,40 @@ function EmailSignIn() {
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-sm muted' : 'text-sm text-red-500'}>{msg.text}</p>}
       <button className="btn btn-ghost w-full" disabled={busy}>{busy ? 'One moment…' : mode === 'signin' ? 'Sign in with email' : 'Email me a link'}</button>
       <button type="button" className="w-fit text-sm underline muted" onClick={() => { setMode(mode === 'signin' ? 'forgot' : 'signin'); setMsg(null) }}>{mode === 'signin' ? 'Forgot your password?' : 'Back to sign in'}</button>
+    </form>
+  )
+}
+
+function CreateAccount() {
+  const [f, setF] = useState({ name: '', phone: '', email: '', password: '' })
+  const [msg, setMsg] = useState<{ ok?: boolean; text: string } | null>(null)
+  const [busy, setBusy] = useState(false)
+  const [need, setNeed] = useState(false)
+  const [token, setToken] = useState('')
+  const check = useRef<BotCheckHandle>(null)
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
+  const submit = async (e: React.FormEvent) => {
+    e.preventDefault(); setMsg(null)
+    if (f.name.trim().length < 2) return setMsg({ text: 'Enter your name.' })
+    if (!PHONE.test(f.phone.trim())) return setMsg({ text: 'Enter a valid phone number.' })
+    if (f.password.length < 8) return setMsg({ text: 'Choose a password of at least 8 characters.' })
+    if (need && !token) return setMsg({ text: 'Complete the “are you human” check first.' })
+    setBusy(true)
+    try {
+      const r = await signUpWithEmail({ email: f.email.trim(), password: f.password, name: f.name.trim(), phone: f.phone.trim(), captchaToken: token || undefined })
+      if (!r.confirmed) setMsg({ ok: true, text: `Almost done! We emailed ${f.email.trim()}. Tap the link in that email to confirm your account.` })
+    } catch (err) { setMsg({ text: (err as Error).message }); check.current?.reset() } finally { setBusy(false) }
+  }
+  if (msg?.ok) return <p role="status" className="rounded-2xl bg-green-500/10 p-4 text-[15px]">{msg.text}</p>
+  return (
+    <form onSubmit={submit} className="grid gap-3">
+      <label className="field">Full name<input className="input" autoComplete="name" required value={f.name} onChange={set('name')} maxLength={80} /></label>
+      <label className="field">Phone number<input className="input" type="tel" autoComplete="tel" required placeholder="(732) 555-0123" value={f.phone} onChange={set('phone')} maxLength={20} /></label>
+      <label className="field">Email<input className="input" type="email" autoComplete="email" required value={f.email} onChange={set('email')} /></label>
+      <label className="field">Password<input className="input" type="password" autoComplete="new-password" required minLength={8} value={f.password} onChange={set('password')} /><span className="text-xs muted">At least 8 characters.</span></label>
+      <BotCheck ref={check} action="visitor-signup" onState={(r, t) => { setNeed(r); setToken(t) }} />
+      {msg && <p role="alert" className="text-sm text-red-500">{msg.text}</p>}
+      <button className="btn btn-primary w-full" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
     </form>
   )
 }
@@ -90,6 +124,16 @@ export default function Account() {
   const [msg, setMsg] = useState('')
   const [remember, setRemember] = useState(rememberMe.get())
   // Read after sign-in finishes: the email link is processed when the sign-in client starts
+  const [mode, setMode] = useState<'signin' | 'create'>('signin')
+  const [params] = useSearchParams()
+  const next = params.get('next')
+  // Came here to comment or review: go back once signed in with details complete
+  useEffect(() => {
+    if (!user || !next || !/^\/(?!\/)/.test(next)) return
+    const m = user.user_metadata as { full_name?: string; name?: string; phone?: string; has_password?: boolean }
+    const done = (m.full_name || m.name) && m.phone && !(user.app_metadata?.provider === 'email' && !m.has_password)
+    if (done && !authStep.get()) nav(next, { replace: true })
+  }, [user, next])
   const [stepDone, setStepDone] = useState(false)
   const step = ready && !stepDone ? authStep.get() : null
   const [linkErr, setLinkErr] = useState<string | null>(null)
@@ -103,7 +147,7 @@ export default function Account() {
 
   if (!user) return (
     <>
-      <PageHeader title="Your account" lede="Sign in to save what you make in the tools and open it again on any phone or computer." />
+      <PageHeader title="Your account" lede="Sign in or create a free account to comment, review tools and save what you make in the tools." />
       <section className="wrap max-w-xl pb-24">
         <div className="tile grid gap-4 rounded-[24px] p-6 sm:p-8">
           {linkErr && <p role="alert" className="text-sm text-red-500">{linkErr}</p>}
@@ -112,7 +156,10 @@ export default function Account() {
             {msg && <p role="alert" className="text-sm text-red-500">{msg}</p>}
             <div className="flex items-center gap-3 text-xs muted"><span className="h-px flex-1 bg-[var(--line)]" />or<span className="h-px flex-1 bg-[var(--line)]" /></div>
           </>}
-          <EmailSignIn />
+          <div className="grid grid-cols-2 rounded-full bg-[var(--surface-2)] p-1 text-sm" role="tablist">
+            {(['signin', 'create'] as const).map((m) => <button key={m} role="tab" aria-selected={mode === m} onClick={() => setMode(m)} className={`rounded-full py-2 font-medium transition ${mode === m ? 'bg-[var(--bg)] shadow-sm' : 'muted'}`}>{m === 'signin' ? 'Sign in' : 'Create account'}</button>)}
+          </div>
+          {mode === 'signin' ? <EmailSignIn /> : <CreateAccount />}
           <p className="text-sm muted">Only you can see what you save. You don’t need an account to use any tool. <Link to="/privacy" className="underline">Privacy</Link></p>
         </div>
       </section>

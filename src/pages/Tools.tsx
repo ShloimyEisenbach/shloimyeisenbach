@@ -4,6 +4,7 @@ import { motion } from 'motion/react'
 import { enabledTools } from '@/lib/catalog'
 import { useMeta } from '@/lib/meta'
 import { SaveBar } from '@/components/SaveBar'
+import { Comments } from '@/components/Engage'
 import { useSite } from '@/lib/site'
 import { tab, recentTools } from '@/lib/storage'
 import { logEvent, track } from '@/lib/analytics'
@@ -144,6 +145,7 @@ export function ToolPage() {
           </ToolBoundary>
         )}
       </div>
+      {bundle.settings.reviews_enabled !== false && !blocked && <div className="wrap mt-20 max-w-[920px]"><Comments target={`tool:${tool.slug}`} kind="review" /></div>}
     </div>
   )
 }
