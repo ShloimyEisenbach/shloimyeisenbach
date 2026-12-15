@@ -183,3 +183,11 @@ export async function signUpWithEmail(p: { email: string; password: string; name
   if (data.user && Array.isArray(data.user.identities) && data.user.identities.length === 0) throw new Error('There’s already an account with that email. Sign in instead.')
   return { confirmed: !!data.session }
 }
+
+/** Finishes "Sign in with Google" from Google's own button (no redirect through the database address). */
+export async function signInWithGoogleIdToken(token: string, nonce: string) {
+  const c = await visitorClient()
+  if (!c) throw new Error('Sign-in isn’t available right now.')
+  const { error } = await c.auth.signInWithIdToken({ provider: 'google', token, nonce })
+  if (error) throw new Error(/not enabled/i.test(error.message) ? 'Google sign-in isn’t switched on yet.' : error.message)
+}

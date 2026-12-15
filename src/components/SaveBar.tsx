@@ -1,8 +1,9 @@
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { activeTool } from '@/tools/kit'
-import { saved, signInWithGoogle, useVisitor, type SavedItem } from '@/lib/account'
-import { IconGoogle, IconTrash } from './Icons'
+import { saved, useVisitor, type SavedItem } from '@/lib/account'
+import { IconTrash } from './Icons'
+import { GoogleButton } from './GoogleButton'
 import { logEvent } from '@/lib/analytics'
 
 const guessName = (s: object | undefined, fallback: string) => {
@@ -46,7 +47,7 @@ export function SaveBar({ slug, title }: { slug: string; title: string }) {
   if (!user) return (
     <div className="tile flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
       <p className="text-[15px] muted">Sign in to save this and open it again on any device.</p>
-      <button className="btn btn-ghost btn-sm" onClick={() => signInWithGoogle().catch((e) => setMsg(e.message))}><IconGoogle />Continue with Google</button>
+      <div className="flex flex-wrap items-center gap-2"><div className="w-56"><GoogleButton size="medium" onError={setMsg} /></div><Link to="/account" className="text-sm underline muted">or use email</Link></div>
       {msg && <p role="alert" className="w-full text-sm text-red-500">{msg}</p>}
     </div>
   )

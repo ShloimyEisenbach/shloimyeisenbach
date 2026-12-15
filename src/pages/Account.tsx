@@ -3,6 +3,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/Blocks'
 import { IconGoogle, IconTrash } from '@/components/Icons'
 import { authStep, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signUpWithEmail, signOut, updateProfile, useVisitor, type SavedItem } from '@/lib/account'
+import { GoogleButton } from '@/components/GoogleButton'
 import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 import type { User } from '@supabase/supabase-js'
 import { useMeta } from '@/lib/meta'
@@ -152,7 +153,7 @@ export default function Account() {
         <div className="tile grid gap-4 rounded-[24px] p-6 sm:p-8">
           {linkErr && <p role="alert" className="text-sm text-red-500">{linkErr}</p>}
           {bundle.settings.accounts_enabled && <>
-            <button className="btn btn-primary w-full" onClick={() => signInWithGoogle().catch((e) => setMsg(e.message))}><IconGoogle />Continue with Google</button>
+            <GoogleButton onError={setMsg} />
             {msg && <p role="alert" className="text-sm text-red-500">{msg}</p>}
             <div className="flex items-center gap-3 text-xs muted"><span className="h-px flex-1 bg-[var(--line)]" />or<span className="h-px flex-1 bg-[var(--line)]" /></div>
           </>}
