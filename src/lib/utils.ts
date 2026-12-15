@@ -27,3 +27,11 @@ export const randInt = (max: number) => crypto.getRandomValues(new Uint32Array(1
 
 export const prefersReducedMotion = () =>
   typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
+/** Only allow normal link types (web, email, phone, WhatsApp, same-site). Anything else, like javascript:, becomes '#'. */
+export function safeHref(u: string | null | undefined): string {
+  const s = String(u ?? '').trim()
+  if (/^\/(?!\/|\\)/.test(s)) return s
+  if (/^(https?:|mailto:|tel:|sms:|whatsapp:)/i.test(s)) return s
+  return '#'
+}

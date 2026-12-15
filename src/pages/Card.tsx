@@ -6,7 +6,7 @@ import { IconDownload, IconShare, IconWhatsApp, IconQr } from '@/components/Icon
 import { downloadText } from '@/lib/download'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
-import { cn } from '@/lib/utils'
+import { cn, safeHref } from '@/lib/utils'
 import NotFound from './NotFound'
 import { logEvent } from '@/lib/analytics'
 
@@ -53,12 +53,12 @@ export default function Card() {
         <dl className="mt-7 grid gap-2.5 text-[15px]">
           {c.phone && <div className="flex justify-between gap-4"><dt className="muted">Phone</dt><dd><a href={`tel:${digits(c.phone)}`}>{c.phone}</a></dd></div>}
           {c.email && <div className="flex justify-between gap-4"><dt className="muted">Email</dt><dd className="truncate"><a href={`mailto:${c.email}`}>{c.email}</a></dd></div>}
-          {c.website && <div className="flex justify-between gap-4"><dt className="muted">Web</dt><dd className="truncate"><a href={c.website} target="_blank" rel="noopener noreferrer">{c.website.replace(/^https?:\/\//, '')}</a></dd></div>}
+          {c.website && <div className="flex justify-between gap-4"><dt className="muted">Web</dt><dd className="truncate"><a href={safeHref(c.website)} target="_blank" rel="noopener noreferrer">{c.website.replace(/^https?:\/\//, '')}</a></dd></div>}
           {c.address && <div className="flex justify-between gap-4"><dt className="muted">Location</dt><dd className="text-right">{c.address}</dd></div>}
         </dl>
         <button className="btn btn-primary mt-7 w-full !h-12 !text-[16px]" onClick={() => downloadText(vcf, `${s.name.replace(/\s+/g, '-')}.vcf`, 'text/vcard')}><IconDownload width={18} />Save contact</button>
         {actions.length > 0 && <div className={cn('mt-3 grid gap-2', actions.length >= 4 ? 'grid-cols-4' : actions.length === 3 ? 'grid-cols-3' : 'grid-cols-2')}>
-          {actions.map((a) => <a key={a.label} onClick={() => logEvent('link', a.label)} href={a.href} target={a.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="btn btn-ghost !h-11 !px-2 !text-[14px]">{a.icon}{a.label}</a>)}
+          {actions.map((a) => <a key={a.label} onClick={() => logEvent('link', a.label)} href={safeHref(a.href)} target={a.href.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="btn btn-ghost !h-11 !px-2 !text-[14px]">{a.icon}{a.label}</a>)}
         </div>}
         <div className="mt-3 grid grid-cols-2 gap-2">
           <button className="btn btn-ghost !h-11 !text-[14px]" onClick={share}><IconShare width={16} />{copied ? 'Link copied' : 'Share'}</button>
