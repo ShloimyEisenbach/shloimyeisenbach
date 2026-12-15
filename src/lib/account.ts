@@ -160,7 +160,7 @@ export async function sendPasswordLink(email: string, captchaToken?: string) {
 export async function updateProfile(p: { name?: string; phone?: string; password?: string }) {
   const c = await visitorClient()
   if (!c) throw new Error('This isn’t available right now.')
-  const { error } = await c.auth.updateUser({ ...(p.password ? { password: p.password } : {}), ...(p.name || p.phone ? { data: { ...(p.name ? { full_name: p.name } : {}), ...(p.phone ? { phone: p.phone } : {}) } } : {}) })
+  const { error } = await c.auth.updateUser({ ...(p.password ? { password: p.password } : {}), ...(p.name || p.phone || p.password ? { data: { ...(p.name ? { full_name: p.name } : {}), ...(p.phone ? { phone: p.phone } : {}), ...(p.password ? { has_password: true } : {}) } } : {}) })
   if (error) throw new Error(/should be different/i.test(error.message) ? 'Choose a password you haven’t used here before.' : /weak|at least/i.test(error.message) ? 'Choose a longer password (at least 8 characters).' : error.message)
 }
 

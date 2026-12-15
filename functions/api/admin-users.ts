@@ -50,7 +50,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     const email = String(body.email || '').trim().toLowerCase()
     if (!EMAIL.test(email)) return json({ error: 'Enter a valid email address.' }, 400)
     const redirect_to = `${site}/account`  // the page asks invited people to finish signing up
-    const sent = await fetch(`${url}/auth/v1/invite`, { method: 'POST', headers: S, body: JSON.stringify({ email, redirect_to }) })
+    // Supabase reads the return address for invites from the query string
+    const sent = await fetch(`${url}/auth/v1/invite?redirect_to=${encodeURIComponent(redirect_to)}`, { method: 'POST', headers: S, body: JSON.stringify({ email }) })
     if (sent.ok) return json({ ok: true, emailed: true })
     // Email limit reached or already a user: hand back a link the owner can send himself
     const link = await fetch(`${url}/auth/v1/admin/generate_link`, { method: 'POST', headers: S, body: JSON.stringify({ type: 'magiclink', email, redirect_to }) })

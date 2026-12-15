@@ -44,13 +44,14 @@ function EmailSignIn() {
 
 /** Shown after an invite link (name, phone, password), a password-reset link, or when details are missing. */
 function FinishSignUp({ user, step, onDone }: { user: User; step: 'invite' | 'recovery' | 'details'; onDone: () => void }) {
-  const meta = user.user_metadata as { full_name?: string; name?: string; phone?: string }
+  const meta = user.user_metadata as { full_name?: string; name?: string; phone?: string; has_password?: boolean }
   const [name, setName] = useState(meta.full_name || meta.name || '')
   const [phone, setPhone] = useState(meta.phone || '')
   const [password, setPassword] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
-  const needPassword = step !== 'details'
+  // Email accounts (invited people) also need a password to sign in again; Google accounts don't
+  const needPassword = step !== 'details' || (user.app_metadata?.provider === 'email' && !meta.has_password)
   const needDetails = step !== 'recovery'
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('')
@@ -120,7 +121,8 @@ export default function Account() {
 
   const meta = user.user_metadata as { full_name?: string; name?: string; avatar_url?: string; phone?: string }
   if (step === 'invite' || step === 'recovery') return <FinishSignUp user={user} step={step} onDone={() => setStepDone(true)} />
-  if (!(meta.full_name || meta.name) || !meta.phone) return <FinishSignUp user={user} step="details" onDone={() => location.reload()} />
+  const noPassword = user.app_metadata?.provider === 'email' && !(meta as { has_password?: boolean }).has_password
+  if (!(meta.full_name || meta.name) || !meta.phone || noPassword) return <FinishSignUp user={user} step="details" onDone={() => location.reload()} />
   const groups = new Map<string, Omit<SavedItem, 'data'>[]>()
   items?.forEach((it) => groups.set(it.tool, [...(groups.get(it.tool) ?? []), it]))
   const title = (slug: string) => (TOOL_TITLES as Record<string, string>)[slug] ?? slug
