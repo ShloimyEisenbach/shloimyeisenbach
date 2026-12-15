@@ -39,7 +39,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (sr.ok) for (const r of (await sr.json()) as { user_id: string }[]) counts.set(r.user_id, (counts.get(r.user_id) || 0) + 1)
     // Only what the owner needs to manage accounts. Saved items are counted, never shown.
     return json({ users: all.map((u) => ({
-      id: u.id, email: u.email ?? '', name: (u.user_metadata?.full_name || u.user_metadata?.name || '') as string,
+      id: u.id, email: u.email ?? '', name: (u.user_metadata?.full_name || u.user_metadata?.name || '') as string, phone: (u.user_metadata?.phone || '') as string,
       avatar: (u.user_metadata?.avatar_url || '') as string, provider: u.app_metadata?.providers?.join(', ') || u.app_metadata?.provider || 'email',
       created_at: u.created_at, last_sign_in_at: u.last_sign_in_at ?? null, banned_until: u.banned_until ?? null,
       invited: !!u.invited_at && !u.last_sign_in_at, admin: ad.has(u.id), saved: counts.get(u.id) || 0,
@@ -49,7 +49,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (body.action === 'invite') {
     const email = String(body.email || '').trim().toLowerCase()
     if (!EMAIL.test(email)) return json({ error: 'Enter a valid email address.' }, 400)
-    const redirect_to = `${site}/account`
+    const redirect_to = `${site}/account`  // the page asks invited people to finish signing up
     const sent = await fetch(`${url}/auth/v1/invite`, { method: 'POST', headers: S, body: JSON.stringify({ email, redirect_to }) })
     if (sent.ok) return json({ ok: true, emailed: true })
     // Email limit reached or already a user: hand back a link the owner can send himself

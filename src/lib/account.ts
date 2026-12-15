@@ -30,9 +30,31 @@ const storage = {
 
 let client: Promise<SupabaseClient | null> | null = null
 export function visitorClient() {
-  client ??= supabaseConfig().then((c) => c && createClient(c.url, c.key, {
-    auth: { storageKey: 'se-visitor-auth', storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
-  }))
+  // Links from emails (invites, sign-in links) arrive as #access_token=…; Google sign-in arrives as ?code=….
+  // Take email-link tokens out of the address bar first, then sign in with them.
+  let fromEmail: { access_token: string; refresh_token: string } | null = null
+  try {
+    const h = new URLSearchParams(location.hash.slice(1))
+    const at = h.get('access_token'), rt = h.get('refresh_token')
+    if (at && rt) {
+      fromEmail = { access_token: at, refresh_token: rt }
+      // Invite → finish sign-up; password reset → choose a new password
+      const kind = h.get('type')
+      if (kind === 'invite' || kind === 'recovery') sessionStorage.setItem('se:auth-step', kind)
+      history.replaceState(history.state, '', location.pathname + location.search)
+    } else if (h.get('error_description')) {
+      sessionStorage.setItem('se:auth-error', h.get('error_code') === 'otp_expired' ? 'That link has expired or was already used. Ask for a new one.' : h.get('error_description')!)
+      history.replaceState(history.state, '', location.pathname + location.search)
+    }
+  } catch { /* */ }
+  client ??= supabaseConfig().then(async (c) => {
+    if (!c) return null
+    const x = createClient(c.url, c.key, {
+      auth: { storageKey: 'se-visitor-auth', storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+    })
+    if (fromEmail) await x.auth.setSession(fromEmail).catch(() => {})
+    return x
+  })
   return client
 }
 
@@ -116,4 +138,34 @@ export const saved = {
     if (error) throw new Error(error.message)
     await x.auth.signOut({ scope: 'local' })
   },
+}
+
+/** Email + password sign-in for invited visitors. */
+export async function signInWithEmail(email: string, password: string, captchaToken?: string) {
+  const c = await visitorClient()
+  if (!c) throw new Error('Sign-in isn’t available right now.')
+  const { error } = await c.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined })
+  if (error) throw new Error(/invalid/i.test(error.message) ? 'Email or password is incorrect.' : /captcha/i.test(error.message) ? 'The “are you human” check failed. Try again.' : error.message)
+}
+
+/** Emails a link to choose a new password. */
+export async function sendPasswordLink(email: string, captchaToken?: string) {
+  const c = await visitorClient()
+  if (!c) throw new Error('This isn’t available right now.')
+  const { error } = await c.auth.resetPasswordForEmail(email, { redirectTo: location.origin + '/account', captchaToken })
+  if (error) throw new Error(error.message)
+}
+
+/** Saves the visitor's name and/or password (finishing an invite, or resetting a password). */
+export async function updateProfile(p: { name?: string; phone?: string; password?: string }) {
+  const c = await visitorClient()
+  if (!c) throw new Error('This isn’t available right now.')
+  const { error } = await c.auth.updateUser({ ...(p.password ? { password: p.password } : {}), ...(p.name || p.phone ? { data: { ...(p.name ? { full_name: p.name } : {}), ...(p.phone ? { phone: p.phone } : {}) } } : {}) })
+  if (error) throw new Error(/should be different/i.test(error.message) ? 'Choose a password you haven’t used here before.' : /weak|at least/i.test(error.message) ? 'Choose a longer password (at least 8 characters).' : error.message)
+}
+
+export const authStep = {
+  get: () => { try { return sessionStorage.getItem('se:auth-step') as 'invite' | 'recovery' | null } catch { return null } },
+  clear: () => { try { sessionStorage.removeItem('se:auth-step') } catch { /* */ } },
+  error: () => { try { const e = sessionStorage.getItem('se:auth-error'); sessionStorage.removeItem('se:auth-error'); return e } catch { return null } },
 }
