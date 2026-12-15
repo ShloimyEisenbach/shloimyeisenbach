@@ -33,8 +33,11 @@ create index if not exists visit_events_at_idx on public.visit_events (at desc);
 
 alter table public.visits enable row level security;
 alter table public.visit_events enable row level security;
+drop policy if exists "admin read visits" on public.visits;
 create policy "admin read visits" on public.visits for select to authenticated using (public.is_admin());
+drop policy if exists "admin delete visits" on public.visits;
 create policy "admin delete visits" on public.visits for delete to authenticated using (public.is_admin());
+drop policy if exists "admin read visit events" on public.visit_events;
 create policy "admin read visit events" on public.visit_events for select to authenticated using (public.is_admin());
 
 -- Called only by the Cloudflare Worker (service role). Location and device are set once per visit.
