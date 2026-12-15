@@ -3,9 +3,8 @@ import { PageHeader } from '@/components/Blocks'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import { logEvent } from '@/lib/analytics'
+import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 
-const TURNSTILE = import.meta.env.VITE_TURNSTILE_SITE_KEY as string | undefined
-declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void } } }
 
 type State = { kind: 'idle' | 'sending' | 'sent' | 'error'; message?: string }
 
@@ -16,18 +15,8 @@ export default function Contact() {
   const [state, setState] = useState<State>({ kind: 'idle' })
   const [token, setToken] = useState('')
   const started = useRef(Date.now())
-  const box = useRef<HTMLDivElement>(null)
-  const widget = useRef<string>()
-
-  useEffect(() => {
-    if (!TURNSTILE) return
-    const render = () => { if (box.current && window.turnstile && !widget.current) widget.current = window.turnstile.render(box.current, { sitekey: TURNSTILE, callback: setToken, theme: 'auto' }) }
-    if (window.turnstile) { render(); return }
-    const sc = document.createElement('script')
-    sc.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
-    sc.async = true; sc.onload = render
-    document.head.appendChild(sc)
-  }, [])
+  const [needCheck, setNeedCheck] = useState(false)
+  const check = useRef<BotCheckHandle>(null)
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
@@ -37,7 +26,7 @@ export default function Contact() {
       message: String(f.get('message') || '').trim(), website: String(f.get('website') || ''), elapsed: Date.now() - started.current, token,
     }
     if (payload.message.length < 10) return setState({ kind: 'error', message: 'Write a little more — at least 10 characters.' })
-    if (TURNSTILE && !token) return setState({ kind: 'error', message: 'Complete the verification check above the button.' })
+    if (needCheck && !token) return setState({ kind: 'error', message: 'Complete the verification check above the button.' })
     setState({ kind: 'sending' })
     try {
       const r = await fetch('/api/contact', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) })
@@ -48,7 +37,7 @@ export default function Contact() {
       e.currentTarget?.reset()
     } catch (err) {
       setState({ kind: 'error', message: (err as Error).message + (s.email_public ? ` You can also email ${s.email_public}.` : '') })
-      if (widget.current) window.turnstile?.reset(widget.current)
+      check.current?.reset()
     }
   }
 
@@ -73,7 +62,7 @@ export default function Contact() {
             </label>
             <label className="field">Message<textarea name="message" required minLength={10} maxLength={5000} rows={7} className="input" /></label>
             <label aria-hidden className="absolute left-[-9999px]">Leave empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
-            {TURNSTILE && <div ref={box} />}
+            <BotCheck ref={check} action="contact" onState={(req, t) => { setNeedCheck(req); setToken(t) }} />
             {state.kind === 'error' && <p role="alert" className="text-[15px] text-red-500">{state.message}</p>}
             <div><button className="btn btn-primary" disabled={state.kind === 'sending'}>{state.kind === 'sending' ? 'Sending…' : 'Send message'}</button></div>
           </form>

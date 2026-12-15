@@ -1,5 +1,6 @@
+import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 import type { Session } from '@supabase/supabase-js'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, NavLink, Route, Routes, useNavigate } from 'react-router-dom'
 import { initSupabase, sb } from '@/lib/supabase'
 import { useTheme } from '@/lib/theme'
@@ -75,6 +76,9 @@ function Gate() {
 }
 
 function Login() {
+  const [captcha, setCaptcha] = useState('')
+  const [needCheck, setNeedCheck] = useState(false)
+  const check = useRef<BotCheckHandle>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [err, setErr] = useState('')
@@ -83,10 +87,11 @@ function Login() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (attempts >= 5) { setErr('Too many attempts. Wait a minute and try again.'); setTimeout(() => setAttempts(0), 60000); return }
+    if (needCheck && !captcha) { setErr('Complete the “are you human” check first.'); return }
     setBusy(true); setErr('')
-    const { error } = await sb().auth.signInWithPassword({ email, password })
+    const { error } = await sb().auth.signInWithPassword({ email, password, options: captcha ? { captchaToken: captcha } : undefined })
     setBusy(false)
-    if (error) { setAttempts((a) => a + 1); setErr('Email or password is incorrect.') }
+    if (error) { setAttempts((a) => a + 1); setErr(/captcha/i.test(error.message) ? 'The “are you human” check failed. Try again.' : 'Email or password is incorrect.'); check.current?.reset() }
   }
   return (
     <div className="grid min-h-screen place-items-center px-5">
@@ -96,6 +101,7 @@ function Login() {
         <div className="mt-8 grid gap-4">
           <label className="field">Email<input className="input" type="email" autoComplete="username" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
           <label className="field">Password<input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          <BotCheck ref={check} action="admin-login" onState={(req, t) => { setNeedCheck(req); setCaptcha(t) }} />
           {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
         </div>

@@ -5,6 +5,7 @@ export interface Env {
   VITE_SUPABASE_ANON_KEY?: string
   SUPABASE_SERVICE_ROLE_KEY?: string
   TURNSTILE_SECRET_KEY?: string
+  TURNSTILE_SITE_KEY?: string
   SITE_URL?: string
   GOOGLE_CLIENT_ID?: string
   ASSETS: { fetch: typeof fetch }
@@ -67,4 +68,17 @@ export function withSecurity(res: Response) {
   const r = new Response(res.body, res)
   for (const [k, v] of Object.entries(SECURITY_HEADERS)) r.headers.set(k, v)
   return r
+}
+
+/** Cloudflare Turnstile check. Passes when the bot check isn't set up (no secret key). */
+export async function verifyHuman(env: Env, token: unknown, ip: string | null): Promise<boolean> {
+  if (!env.TURNSTILE_SECRET_KEY) return true
+  if (typeof token !== 'string' || !token || token.length > 4096) return false
+  const fd = new FormData()
+  fd.append('secret', env.TURNSTILE_SECRET_KEY)
+  fd.append('response', token)
+  if (ip) fd.append('remoteip', ip)
+  const v = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: fd })
+    .then((r) => r.json() as Promise<{ success: boolean }>).catch(() => ({ success: false }))
+  return v.success === true
 }

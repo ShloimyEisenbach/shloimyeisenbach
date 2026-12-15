@@ -1,4 +1,4 @@
-import { authHeaders, json, sha256, supaUrl, type Env } from '../_lib'
+import { authHeaders, json, sha256, supaUrl, type Env, verifyHuman } from '../_lib'
 
 const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/
 
@@ -19,14 +19,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   if (message.length < 10) return json({ error: 'Write at least 10 characters.' }, 400)
   if ((message.match(/https?:\/\//g) || []).length > 3) return json({ error: 'Too many links in the message.' }, 400)
 
-  if (env.TURNSTILE_SECRET_KEY) {
-    const fd = new FormData()
-    fd.append('secret', env.TURNSTILE_SECRET_KEY)
-    fd.append('response', String(body.token || ''))
-    fd.append('remoteip', request.headers.get('cf-connecting-ip') || '')
-    const v = await fetch('https://challenges.cloudflare.com/turnstile/v0/siteverify', { method: 'POST', body: fd }).then((r) => r.json() as Promise<{ success: boolean }>).catch(() => ({ success: false }))
-    if (!v.success) return json({ error: 'Verification failed. Refresh the page and try again.' }, 400)
-  }
+  if (!(await verifyHuman(env, body.token, request.headers.get('cf-connecting-ip')))) return json({ error: 'The “are you human” check didn’t pass. Refresh the page and try again.' }, 400)
   const url = supaUrl(env), key = env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return json({ error: 'The message service isn’t set up yet.' }, 503)
   const ipHash = await sha256((request.headers.get('cf-connecting-ip') || 'unknown') + '|' + key.slice(-16))
