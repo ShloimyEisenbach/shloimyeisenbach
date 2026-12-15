@@ -45,9 +45,12 @@ export function SaveBar({ slug, title }: { slug: string; title: string }) {
 
   if (!ready) return null
   if (!user) return (
-    <div className="tile flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
+    <div className="tile grid gap-3 rounded-2xl px-4 py-3 sm:flex sm:items-center sm:justify-between">
       <p className="text-[15px] muted">Sign in to save this and open it again on any device.</p>
-      <div className="flex flex-wrap items-center gap-2"><div className="w-56"><GoogleButton size="medium" onError={setMsg} /></div><Link to="/account" className="text-sm underline muted">or use email</Link></div>
+      <div className="flex shrink-0 items-center gap-3">
+        <div className="w-full min-w-0 sm:w-[240px]"><GoogleButton size="medium" onError={setMsg} /></div>
+        <Link to="/account" className="shrink-0 whitespace-nowrap text-sm underline muted">or use email</Link>
+      </div>
       {msg && <p role="alert" className="w-full text-sm text-red-500">{msg}</p>}
     </div>
   )

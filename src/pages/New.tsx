@@ -28,7 +28,7 @@ export default function WhatsNew() {
   return (
     <>
       <PageHeader title="What’s new" lede="The latest articles, projects, creative work and free tools, newest first." />
-      <section className="wrap max-w-[920px] pb-24">
+      <section className="wrap pb-24"><div className="max-w-[920px]">
         {entries.length === 0 ? <p className="muted">Nothing new yet.</p> : (
           <ol className="relative grid gap-4 border-l hairline pl-6">
             {entries.map((e) => {
@@ -52,7 +52,7 @@ export default function WhatsNew() {
             })}
           </ol>
         )}
-      </section>
+      </div></section>
     </>
   )
 }

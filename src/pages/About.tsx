@@ -26,7 +26,9 @@ export default function About() {
             {lists.filter(([, l]) => l.length).map(([title, list]) => (
               <Reveal key={title}>
                 <h2 className="h3">{title}</h2>
-                <ul className="mt-5 flex flex-wrap gap-2">{list.map((x) => <li key={x} className="chip !h-9 !text-[15px] !text-[var(--fg)]">{x}</li>)}</ul>
+                {title === 'Along the way'
+                  ? <ul className="mt-5 grid gap-3">{list.map((x) => <li key={x} className="flex gap-3 text-[16px] leading-snug"><span aria-hidden className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fg)]" />{x}</li>)}</ul>
+                  : <ul className="mt-5 flex flex-wrap gap-2">{list.map((x) => <li key={x} className="chip !h-auto min-h-9 !py-1.5 !text-[15px] !text-[var(--fg)]">{x}</li>)}</ul>}
               </Reveal>
             ))}
             {s.socials.length > 0 && (

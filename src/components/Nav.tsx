@@ -45,8 +45,8 @@ export function Nav() {
             </ul>
             <div className="flex items-center gap-1.5">
               <button className="btn-icon" onClick={() => window.dispatchEvent(new Event('se:command'))} aria-label="Search (Ctrl K)"><IconSearch /></button>
-              <DiscoveryButton />
-              {bundle.settings.accounts_enabled && <Link to="/account" className="btn-icon" aria-label="Your account"><IconUser /></Link>}
+              <span className="hidden sm:contents"><DiscoveryButton /></span>
+              {bundle.settings.accounts_enabled && <span className="hidden sm:contents"><Link to="/account" className="btn-icon" aria-label="Your account"><IconUser /></Link></span>}
               <button className="btn-icon" onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>{theme === 'dark' ? <IconSun /> : <IconMoon />}</button>
               <button className="btn-icon lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Close menu' : 'Open menu'}>{open ? <IconClose /> : <IconMenu />}</button>
             </div>
@@ -63,6 +63,10 @@ export function Nav() {
                 </motion.li>
               ))}
             </ul>
+            <motion.div className="wrap mt-8 flex flex-wrap gap-3 sm:hidden" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.5 }}>
+              <span onClickCapture={() => setOpen(false)}><DiscoveryButton variant="button" /></span>
+              {bundle.settings.accounts_enabled && <Link to="/account" className="btn btn-ghost btn-sm" onClick={() => setOpen(false)}><IconUser width={16} />Your account</Link>}
+            </motion.div>
           </motion.div>
         )}
       </AnimatePresence>

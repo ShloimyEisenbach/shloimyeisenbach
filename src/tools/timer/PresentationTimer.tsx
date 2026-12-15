@@ -61,12 +61,12 @@ export default function PresentationTimer() {
         <p className="text-xs muted">Keyboard: Space starts and pauses, R restarts.</p>
       </>}
     >
-      <div ref={fs.ref} className={cn('relative flex flex-col items-center justify-center transition-colors duration-700', bg, fs.on ? 'fixed inset-0 z-[150]' : 'aspect-video rounded-[28px]')}>
+      <div ref={fs.ref} className={cn('relative flex flex-col items-center justify-center transition-colors duration-700', bg, fs.on ? 'fixed inset-0 z-[150]' : 'min-h-[320px] rounded-[28px] py-12 sm:aspect-video')}>
         {c.label && <div className="absolute top-[8%] text-[clamp(1rem,2.5vw,2rem)] opacity-70">{c.label}</div>}
         <div className="font-[640] tabular-nums leading-none tracking-[-0.05em]" style={{ fontSize: fs.on ? '28vw' : 'clamp(4rem,14vw,11rem)' }} role="timer" aria-live="off">{left < 0 ? '+' : ''}{mm}:{String(ss).padStart(2, '0')}</div>
         <div className="mt-4 h-1.5 w-[60%] overflow-hidden rounded-full bg-current/20"><div className="h-full rounded-full bg-current transition-[width] duration-200" style={{ width: `${Math.min(100, (elapsed / Math.max(1, total)) * 100)}%` }} /></div>
         {state === 'over' && <div className="mt-4 text-xl font-medium">Time’s up</div>}
-        <div className="absolute bottom-[7%] flex gap-3">
+        <div className={cn('flex gap-3', fs.on ? 'absolute bottom-[7%]' : 'mt-8')}>
           <button className="flex h-14 items-center gap-2 rounded-full bg-current/15 px-7 text-lg font-medium backdrop-blur" onClick={() => setRunning((r) => !r)} aria-label={running ? 'Pause' : 'Start'}>{running ? <><IconPause />Pause</> : <><IconPlay />{elapsed ? 'Resume' : 'Start'}</>}</button>
           <button className="h-14 rounded-full bg-current/15 px-6 text-lg font-medium backdrop-blur" onClick={restart}>Restart</button>
         </div>

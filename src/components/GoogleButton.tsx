@@ -36,16 +36,17 @@ export function GoogleButton({ onError, size = 'large' }: { onError?: (m: string
         client_id: id, nonce: await sha256hex(raw), use_fedcm_for_button: true, ux_mode: 'popup',
         callback: (r: { credential?: string }) => { if (r.credential) signInWithGoogleIdToken(r.credential, raw).catch((e) => onError?.((e as Error).message)) },
       })
-      gid()!.renderButton(box.current, { type: 'standard', theme: document.documentElement.classList.contains('dark') ? 'filled_black' : 'outline', size, text: 'continue_with', shape: 'pill', width: Math.min(400, box.current.offsetWidth || 320) })
+      gid()!.renderButton(box.current, { type: 'standard', theme: document.documentElement.dataset.theme !== 'light' ? 'filled_black' : 'outline', size, text: 'continue_with', shape: 'pill', width: Math.round(Math.max(200, Math.min(400, box.current.getBoundingClientRect().width || box.current.parentElement?.getBoundingClientRect().width || 280))) })
       setMode('gis')
     })()
     return () => { alive = false }
   }, [])
   return (
     <>
-      <div ref={box} className={mode === 'gis' ? 'flex min-h-[44px] justify-center' : 'hidden'} />
+      {/* Kept in the layout while loading so Google can measure the space it has */}
+      <div ref={box} className={mode === 'gis' ? 'flex min-h-[44px] w-full max-w-[400px] justify-center overflow-hidden rounded-full' : mode === 'loading' ? 'pointer-events-none h-0 w-full max-w-[400px] overflow-hidden opacity-0' : 'hidden'} />
       {mode === 'fallback' && <button className="btn btn-ghost w-full" onClick={() => signInWithGoogle().catch((e) => onError?.(e.message))}><IconGoogle />Continue with Google</button>}
-      {mode === 'loading' && <div className="h-11" aria-hidden />}
+      {mode === 'loading' && <div className="h-11 w-full" aria-hidden />}
     </>
   )
 }

@@ -1,4 +1,4 @@
-import { useRef } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { ExportButtons, Group, L, ResetButton, Seg, ToolLayout, useBusy, useToolState } from '../kit'
 import { IconPlus, IconTrash } from '@/components/Icons'
 import { exportNodePdf, exportNodePng, readFileAsDataUrl } from '@/lib/download'
@@ -28,6 +28,14 @@ const TITLES: Record<Kind, string> = { invoice: 'Invoice', receipt: 'Receipt', q
 export default function Invoice() {
   const { state: c, set, patch, reset } = useToolState<Cfg>('invoice', DEFAULTS)
   const page = useRef<HTMLDivElement>(null)
+  // Shrink the letter-size page to fit narrow screens (the download stays full size)
+  const fit = useRef<HTMLDivElement>(null)
+  const [scale, setScale] = useState(1)
+  useEffect(() => {
+    const el = fit.current; if (!el) return
+    const ro = new ResizeObserver(() => setScale(Math.min(1, el.clientWidth / 816)))
+    ro.observe(el); return () => ro.disconnect()
+  }, [])
   const { busy, run } = useBusy()
   const money = (n: number) => { try { return n.toLocaleString('en-US', { style: 'currency', currency: c.currency }) } catch { return n.toFixed(2) } }
   const num = (v: string) => Math.max(0, Number(v.replace(/[^\d.]/g, '')) || 0)
@@ -95,7 +103,8 @@ export default function Invoice() {
         <p className="text-xs muted">Made on your device. Nothing is sent anywhere.</p>
       </>}
     >
-      <div className="overflow-x-auto">
+      <div ref={fit} className="w-full" style={{ height: 1056 * scale }}>
+        <div style={{ transform: `scale(${scale})`, transformOrigin: 'top left', width: 816 }} className={scale === 1 ? 'mx-auto' : ''}>
         <div ref={page} className="print-area relative mx-auto flex h-[1056px] w-[816px] shrink-0 flex-col bg-white p-14 text-[13px] leading-relaxed text-neutral-800 shadow-[0_20px_60px_-20px_rgb(0_0_0/0.3)]" style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
           <div className="flex items-start justify-between gap-8">
             <div>
@@ -137,6 +146,7 @@ export default function Invoice() {
           {c.kind === 'receipt' && <div className="pointer-events-none absolute right-16 top-[300px] rotate-[-12deg] rounded-xl border-4 px-5 py-1 text-4xl font-black tracking-widest opacity-25" style={{ borderColor: c.accent, color: c.accent }}>PAID</div>}
 
           {c.notes && <div className="mt-auto border-t border-neutral-200 pt-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Notes</div><div className="mt-1 whitespace-pre-line text-neutral-600">{c.notes}</div></div>}
+        </div>
         </div>
       </div>
     </ToolLayout>

@@ -42,7 +42,7 @@ export const BotCheck = forwardRef<BotCheckHandle, { onState: (required: boolean
       try { await loadScript() } catch { if (alive) setFailed(true); return }
       if (!alive || !box.current || id.current) return
       id.current = window.turnstile!.render(box.current, {
-        sitekey: key, action, theme: document.documentElement.classList.contains('dark') ? 'dark' : 'light', size: 'flexible',
+        sitekey: key, action, theme: document.documentElement.dataset.theme !== 'light' ? 'dark' : 'light', size: 'flexible',
         callback: (t: string) => onState(true, t), 'expired-callback': () => onState(true, ''), 'error-callback': () => onState(true, ''),
       })
     })

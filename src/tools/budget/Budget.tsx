@@ -45,7 +45,19 @@ export default function Budget() {
         <div className="h-3 overflow-hidden rounded-full bg-[var(--surface-2)]" aria-label="Spent of budget"><div className="flex h-full"><div className="bg-[var(--fg)]" style={{ width: `${Math.min(100, (paid / Math.max(1, c.total)) * 100)}%` }} /><div className="bg-[var(--fg)] opacity-40" style={{ width: `${Math.min(100, (owed / Math.max(1, c.total)) * 100)}%` }} /></div></div>
         <p className="text-sm muted">{fmt(owed)} still owed to vendors · estimates total {fmt(est)}</p>
         <div className="tile overflow-x-auto rounded-[22px]">
-          <table className="w-full min-w-[820px] text-sm">
+          {/* Phones: one card per expense, every field full width */}
+          <ul className="grid gap-3 p-3 md:hidden">
+            {c.items.map((x) => (
+              <li key={x.id} className="grid grid-cols-2 gap-2 rounded-2xl border hairline p-3">
+                <label className="field col-span-2 text-xs">Category<div className="flex gap-2"><input className="input !h-10 min-w-0 flex-1" list="cats" value={x.cat} onChange={(e) => upd(x.id, { cat: e.target.value })} /><button className="btn-icon shrink-0 no-print" aria-label="Delete expense" onClick={() => set('items', c.items.filter((y) => y.id !== x.id))}><IconTrash /></button></div></label>
+                <label className="field text-xs">Item<input className="input !h-10" value={x.name} onChange={(e) => upd(x.id, { name: e.target.value })} /></label>
+                <label className="field text-xs">Vendor<input className="input !h-10" value={x.vendor} onChange={(e) => upd(x.id, { vendor: e.target.value })} /></label>
+                {([['est', 'Estimated'], ['actual', 'Actual'], ['paid', 'Paid']] as const).map(([k, l]) => <label key={k} className="field text-xs">{l}<input className="input !h-10 tabular-nums" inputMode="decimal" value={x[k] || ''} placeholder="0" onChange={(e) => upd(x.id, { [k]: num(e.target.value) })} /></label>)}
+                <label className="field text-xs">Due date<input type="date" className="input !h-10" value={x.due} onChange={(e) => upd(x.id, { due: e.target.value })} /></label>
+              </li>
+            ))}
+          </ul>
+          <table className="hidden w-full min-w-[820px] text-sm md:table">
             <thead><tr className="text-left muted">{['Category', 'Item', 'Vendor', 'Estimated', 'Actual', 'Paid', 'Due date', ''].map((h) => <th key={h} className="p-3 font-medium">{h}</th>)}</tr></thead>
             <tbody>
               {c.items.map((x) => (

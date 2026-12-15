@@ -80,6 +80,10 @@ html.lenis, html.lenis body { height: auto; }
   select.input { appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%), linear-gradient(135deg, var(--muted) 50%, transparent 50%); background-position: calc(100% - 18px) 50%, calc(100% - 13px) 50%; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 2rem; }
   .input:focus { outline: none; border-color: var(--fg); background: var(--bg); }
   input[type="color"].input { padding: .3rem; cursor: pointer; }
+  /* Date and time pickers have a built-in minimum width on phones; let them shrink to their column */
+  input[type="date"].input, input[type="time"].input, input[type="datetime-local"].input, input[type="month"].input { min-width: 0; max-width: 100%; display: flex; align-items: center; padding-inline: .65rem; font-size: .9rem; }
+  input[type="date"].input::-webkit-calendar-picker-indicator, input[type="time"].input::-webkit-calendar-picker-indicator { margin-inline-start: 2px; padding: 0; flex-shrink: 0; }
+  input[type="date"].input::-webkit-date-and-time-value, input[type="time"].input::-webkit-date-and-time-value { text-align: left; }
   input[type="range"] { accent-color: var(--fg); width: 100%; }
   .chip { display: inline-flex; align-items: center; height: 2rem; padding-inline: .85rem; border-radius: 999px; font-size: .82rem; font-weight: 520; background: var(--surface-2); color: var(--muted); transition: all .2s; }
   .chip[aria-pressed="true"], .chip.active { background: var(--fg); color: var(--bg); }
