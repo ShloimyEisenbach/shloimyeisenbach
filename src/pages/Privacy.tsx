@@ -21,6 +21,7 @@ const SECTIONS: [string, string[]][] = [
   ['If you sign in', [
     'Signing in is optional. If you choose “Continue with Google”, your name, email address and profile picture from Google are stored, together with anything you choose to save.',
     'Only you can see what you save. The site owner can’t see it either.',
+    'While you’re signed in, the visits described above (pages, tools used, approximate city) are linked to your account, so the site owner can see your activity. They’re still never linked to anything you saved.',
     'Your sign-in lasts only until you close the tab, unless you choose “Keep me signed in on this device”.',
     'You can delete any saved item, or your whole account and everything in it, at any time from your account page.',
   ]],

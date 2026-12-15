@@ -24,7 +24,7 @@ export function track(kind: 'tool' | 'page', key: string) {
   else fetch('/api/track', { method: 'POST', body, headers: { 'content-type': 'application/json' }, keepalive: true }).catch(() => {})
 }
 
-type Kind = 'page' | 'tool' | 'download' | 'share' | 'play' | 'link' | 'contact'
+type Kind = 'page' | 'tool' | 'download' | 'share' | 'play' | 'link' | 'contact' | 'save'
 interface Ev { k: Kind; p: string; l?: string }
 
 function optedOut() {
@@ -35,6 +35,15 @@ function optedOut() {
     const n = navigator as Navigator & { globalPrivacyControl?: boolean }
     return n.doNotTrack === '1' || n.globalPrivacyControl === true
   } catch { return true }
+}
+
+/** A signed-in visitor's token (checked by the server), so their visits show on their account in the admin. */
+function visitorToken(): string | null {
+  try {
+    const raw = sessionStorage.getItem('se-visitor-auth') ?? localStorage.getItem('se-visitor-auth')
+    const s = raw ? (JSON.parse(raw) as { access_token?: string; expires_at?: number }) : null
+    return s?.access_token && (!s.expires_at || s.expires_at * 1000 > Date.now()) ? s.access_token : null
+  } catch { return null }
 }
 
 function visitId() {
@@ -54,6 +63,7 @@ function flush(beacon = false) {
   if (!queue.length) return
   const v = visitId(); if (!v) { queue = []; return }
   const payload: Record<string, unknown> = { v, e: queue.splice(0, 25) }
+  const t = visitorToken(); if (t) payload.t = t
   if (first) {
     first = false
     payload.r = document.referrer || ''

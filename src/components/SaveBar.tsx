@@ -3,6 +3,7 @@ import { useSearchParams, Link } from 'react-router-dom'
 import { activeTool } from '@/tools/kit'
 import { saved, signInWithGoogle, useVisitor, type SavedItem } from '@/lib/account'
 import { IconGoogle, IconTrash } from './Icons'
+import { logEvent } from '@/lib/analytics'
 
 const guessName = (s: object | undefined, fallback: string) => {
   const o = (s ?? {}) as Record<string, unknown>
@@ -57,7 +58,7 @@ export function SaveBar({ slug, title }: { slug: string; title: string }) {
     try {
       const n = (name || guessName(data, title)).trim()
       const id = await saved.save({ id: asNew ? undefined : current?.id, tool: slug, name: n, data })
-      setCurrent({ id, name: n }); setName(n); setMsg('Saved to your account'); refresh()
+      setCurrent({ id, name: n }); setName(n); setMsg('Saved to your account'); refresh(); logEvent('save', title)
     } catch (e) { setMsg((e as Error).message) } finally { setBusy(false) }
   }
 

@@ -6,7 +6,7 @@ import { isNoTrack, setNoTrack } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 
 interface Ev { at: string; kind: string; path: string | null; label: string | null }
-interface Visit { id: string; started_at: string; last_seen: string; country: string | null; region: string | null; city: string | null; source: string | null; device: string | null; browser: string | null; os: string | null; landing: string | null; pages: number; actions: number; events: Ev[] }
+interface Visit { user_email?: string | null; id: string; started_at: string; last_seen: string; country: string | null; region: string | null; city: string | null; source: string | null; device: string | null; browser: string | null; os: string | null; landing: string | null; pages: number; actions: number; events: Ev[] }
 interface Report {
   live: number; live_pages: { path: string; n: number }[]; visits: number; pageviews: number; downloads: number; avg_pages: number | null
   by_day: { d: string; n: number }[]; pages: { path: string; n: number; visitors: number }[]; countries: { country: string; n: number }[]
@@ -14,21 +14,21 @@ interface Report {
   actions: { kind: string; what: string; n: number }[]; exits: { path: string; n: number }[]; recent: Visit[]
 }
 
-const flag = (cc?: string | null) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌐')
-const countryName = (cc: string) => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || cc } catch { return cc } }
-const ago = (iso: string) => {
+export const flag = (cc?: string | null) => (cc && /^[A-Z]{2}$/.test(cc) ? String.fromCodePoint(...[...cc].map((c) => 0x1f1a5 + c.charCodeAt(0))) : '🌐')
+export const countryName = (cc: string) => { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(cc) || cc } catch { return cc } }
+export const ago = (iso: string) => {
   const s = (Date.now() - new Date(iso).getTime()) / 1000
   if (s < 60) return 'just now'; if (s < 3600) return `${Math.floor(s / 60)} min ago`; if (s < 86400) return `${Math.floor(s / 3600)} h ago`
   return new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
-const pageName = (p: string | null) => {
+export const pageName = (p: string | null) => {
   if (!p || p === '/') return 'Home'
   const [, a, b] = p.split('/')
   const names: Record<string, string> = { tools: 'Tools', projects: 'Projects', studio: 'Studio', ideas: 'Ideas', lab: 'Lab', about: 'About', contact: 'Contact', now: 'Now', timeline: 'Timeline', universe: 'Universe', links: 'Links page', card: 'Contact card', privacy: 'Privacy' }
   return b ? `${names[a] ?? a} › ${decodeURIComponent(b).replace(/-/g, ' ')}` : names[a] ?? p
 }
-const ACTION: Record<string, string> = { tool: 'Opened tool', download: 'Downloaded', share: 'Shared', play: 'Played video', link: 'Tapped link', contact: 'Sent a message', search: 'Searched' }
-const DEVICE: Record<string, string> = { mobile: 'Phone', tablet: 'Tablet', desktop: 'Computer' }
+export const ACTION: Record<string, string> = { save: 'Saved to account', tool: 'Opened tool', download: 'Downloaded', share: 'Shared', play: 'Played video', link: 'Tapped link', contact: 'Sent a message', search: 'Searched' }
+export const DEVICE: Record<string, string> = { mobile: 'Phone', tablet: 'Tablet', desktop: 'Computer' }
 
 function Bars({ rows, label, value, max }: { rows: unknown[]; label: (r: never) => React.ReactNode; value: (r: never) => number; max?: number }) {
   const m = max ?? Math.max(1, ...rows.map((r) => value(r as never)))
@@ -120,7 +120,7 @@ export function Visitors() {
                 <button className="flex w-full items-center gap-3 px-4 py-3 text-left" onClick={() => setOpen(open === v.id ? null : v.id)} aria-expanded={open === v.id}>
                   <span className="text-2xl leading-none">{flag(v.country)}</span>
                   <span className="min-w-0 flex-1">
-                    <span className="block truncate font-medium">{[v.city, v.region, v.country && countryName(v.country)].filter(Boolean).join(', ') || 'Unknown location'}</span>
+                    <span className="block truncate font-medium">{v.user_email && <span className="mr-1.5 rounded-full bg-[var(--fg)] px-2 py-0.5 text-xs text-[var(--bg)]">{v.user_email}</span>}{[v.city, v.region, v.country && countryName(v.country)].filter(Boolean).join(', ') || 'Unknown location'}</span>
                     <span className="block truncate text-sm muted">{DEVICE[v.device ?? ''] ?? 'Device'} · {v.browser} on {v.os} · from {v.source || 'Direct'} · {v.pages} page{v.pages === 1 ? '' : 's'}{v.actions ? ` · ${v.actions} action${v.actions === 1 ? '' : 's'}` : ''}</span>
                   </span>
                   <span className="shrink-0 text-right text-sm muted">{live ? <span className="font-medium text-green-500">● Here now</span> : ago(v.last_seen)}<span className="block text-xs">{mins} min</span></span>
