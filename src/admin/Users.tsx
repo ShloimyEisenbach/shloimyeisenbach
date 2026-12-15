@@ -49,7 +49,7 @@ function ActivityView({ u, onClose }: { u: U; onClose: () => void }) {
   )
 }
 
-interface U { id: string; email: string; name: string; avatar: string; provider: string; created_at: string; last_sign_in_at: string | null; banned_until: string | null; invited: boolean; admin: boolean; saved: number }
+interface U { id: string; email: string; name: string; phone?: string; avatar: string; provider: string; created_at: string; last_sign_in_at: string | null; banned_until: string | null; invited: boolean; admin: boolean; saved: number }
 
 async function call<T = { ok: true }>(body: object): Promise<T> {
   const { data } = await sb().auth.getSession()
@@ -111,7 +111,7 @@ export function Users() {
     if (filter === 'banned' && s !== 'Banned') return false
     if (filter === 'invited' && s !== 'Invited') return false
     const t = q.trim().toLowerCase()
-    return !t || u.email.toLowerCase().includes(t) || u.name.toLowerCase().includes(t)
+    return !t || u.email.toLowerCase().includes(t) || u.name.toLowerCase().includes(t) || (u.phone ?? '').replace(/\D/g, '').includes(t.replace(/\D/g, '') || '§')
   }), [users, q, filter])
 
   if (err) return (
@@ -145,7 +145,7 @@ export function Users() {
       </form>
 
       <div className="flex flex-wrap items-center gap-2">
-        <input className="input !h-10 min-w-0 flex-1 basis-48" placeholder="Search name or email" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
+        <input className="input !h-10 min-w-0 flex-1 basis-48" placeholder="Search name, email or phone" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search users" />
         <select className="input !h-10 !w-auto" value={filter} onChange={(e) => setFilter(e.target.value as typeof filter)} aria-label="Show">
           <option value="all">Everyone{users ? ` (${users.length})` : ''}</option><option value="active">Active</option><option value="paused">Paused</option><option value="banned">Banned</option><option value="invited">Invited</option>
         </select>
@@ -161,7 +161,7 @@ export function Users() {
               <li key={u.id} className={cn('tile grid gap-3 rounded-2xl p-4', busy === u.id && 'opacity-60')}>
                 <div className="flex min-w-0 items-center gap-3">
                   {u.avatar ? <img src={u.avatar} alt="" referrerPolicy="no-referrer" className="h-10 w-10 shrink-0 rounded-full" /> : <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-[var(--surface-2)] font-[600]">{(u.name || u.email || '?')[0].toUpperCase()}</span>}
-                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{u.name || u.email}</div><div className="truncate text-sm muted">{u.name ? u.email : ''}</div></div>
+                  <div className="min-w-0 flex-1"><div className="truncate font-medium">{u.name || u.email}</div><div className="truncate text-sm muted">{u.name ? u.email : ''}{u.phone ? <> · <a className="underline" href={`tel:${u.phone.replace(/[^\d+]/g, '')}`}>{u.phone}</a></> : ''}</div></div>
                   <span className={cn('shrink-0 rounded-full px-2.5 py-1 text-xs font-medium', st.tone)}>{st.label}</span>
                 </div>
                 {pr && (
