@@ -30,9 +30,22 @@ const storage = {
 
 let client: Promise<SupabaseClient | null> | null = null
 export function visitorClient() {
-  client ??= supabaseConfig().then((c) => c && createClient(c.url, c.key, {
-    auth: { storageKey: 'se-visitor-auth', storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
-  }))
+  // Links from emails (invites, sign-in links) arrive as #access_token=…; Google sign-in arrives as ?code=….
+  // Take email-link tokens out of the address bar first, then sign in with them.
+  let fromEmail: { access_token: string; refresh_token: string } | null = null
+  try {
+    const h = new URLSearchParams(location.hash.slice(1))
+    const at = h.get('access_token'), rt = h.get('refresh_token')
+    if (at && rt) { fromEmail = { access_token: at, refresh_token: rt }; history.replaceState(history.state, '', location.pathname + location.search) }
+  } catch { /* */ }
+  client ??= supabaseConfig().then(async (c) => {
+    if (!c) return null
+    const x = createClient(c.url, c.key, {
+      auth: { storageKey: 'se-visitor-auth', storage, persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: 'pkce' },
+    })
+    if (fromEmail) await x.auth.setSession(fromEmail).catch(() => {})
+    return x
+  })
   return client
 }
 
