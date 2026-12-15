@@ -9,6 +9,15 @@ import { downloadBlob, dataUrlToBlob } from '@/lib/download'
 import { currentToolName, logEvent } from '@/lib/analytics'
 
 /** Tool state that survives reloads in this tab only (gone when the tab closes), can be loaded from a share link (#d=…) and reset to defaults. */
+/** The tool open on the page, so its work can be saved to / opened from a visitor's account. */
+type Active = { key: string; get: () => object; set: (s: object) => void }
+let active: Active | null = null
+const activeListeners = new Set<() => void>()
+export const activeTool = {
+  get: () => active,
+  subscribe(f: () => void) { activeListeners.add(f); return () => { activeListeners.delete(f) } },
+}
+
 export function useToolState<T extends object>(key: string, defaults: T, opts: { fromHash?: boolean } = {}) {
   const [state, setState] = useState<T>(() => {
     if (opts.fromHash) { const h = readHashData<Partial<T>>(); if (h) return { ...defaults, ...h } }
@@ -19,6 +28,12 @@ export function useToolState<T extends object>(key: string, defaults: T, opts: {
   const set = useCallback(<K extends keyof T>(k: K, v: T[K]) => setState((s) => ({ ...s, [k]: v })), [])
   const patch = useCallback((p: Partial<T>) => setState((s) => ({ ...s, ...p })), [])
   const reset = useCallback(() => { setState(defaults); tab.remove('tool:' + key); if (location.hash) history.replaceState(null, '', location.pathname) }, [key])
+  const latest = useRef(state); latest.current = state
+  useEffect(() => {
+    const me: Active = { key, get: () => latest.current, set: (s) => setState({ ...defaults, ...(s as Partial<T>) }) }
+    active = me; activeListeners.forEach((f) => f())
+    return () => { if (active === me) { active = null; activeListeners.forEach((f) => f()) } }
+  }, [key])
   return { state, set, patch, reset, setState, fromLink: fromLink.current }
 }
 

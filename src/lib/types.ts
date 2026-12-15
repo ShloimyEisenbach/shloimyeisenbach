@@ -96,6 +96,8 @@ export interface SiteSettings {
   portrait_url: string | null
   links_page: { enabled: boolean; title: string; bio: string; links: { label: string; url: string; highlight?: boolean }[] }
   card: { enabled: boolean; title: string; company: string; phone: string; whatsapp: string; email: string; website: string; address: string }
+  /** Visitors can sign in with Google to save what they make in the tools */
+  accounts_enabled?: boolean
 }
 
 export interface ToolConfig {

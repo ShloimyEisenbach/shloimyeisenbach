@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { enabledTools } from '@/lib/catalog'
 import { useMeta } from '@/lib/meta'
+import { SaveBar } from '@/components/SaveBar'
 import { useSite } from '@/lib/site'
 import { tab, recentTools } from '@/lib/storage'
 import { logEvent, track } from '@/lib/analytics'
@@ -130,6 +131,7 @@ export function ToolPage() {
         </div>
         <span className="text-sm muted">Free · runs on your device</span>
       </div>
+      {bundle.settings.accounts_enabled && !blocked && <div className="wrap mb-4"><SaveBar slug={tool.slug} title={tool.title} /></div>}
       {tool.instructions && <div className="wrap mb-6"><p className="tile rounded-2xl px-5 py-3 text-[15px] muted">{tool.instructions}</p></div>}
       <div className={cn('wrap')}>
         {blocked ? (

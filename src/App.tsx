@@ -25,6 +25,7 @@ const Tools = lazy(() => import('@/pages/Tools'))
 const ToolPage = lazy(() => import('@/pages/Tools').then((m) => ({ default: m.ToolPage })))
 const Universe = lazy(() => import('@/pages/Universe'))
 const Privacy = lazy(() => import('@/pages/Privacy'))
+const Account = lazy(() => import('@/pages/Account'))
 const Links = lazy(() => import('@/pages/Links'))
 const Card = lazy(() => import('@/pages/Card'))
 const Admin = lazy(() => import('@/admin/AdminApp'))
@@ -71,6 +72,7 @@ function PublicSite() {
               <Route path="/tools/:slug" element={<ToolPage />} />
               <Route path="/universe" element={<Universe />} />
               <Route path="/privacy" element={<Privacy />} />
+              <Route path="/account" element={<Account />} />
               <Route path="/links" element={<Links />} />
               <Route path="/card" element={<Card />} />
               <Route path="*" element={<NotFound />} />

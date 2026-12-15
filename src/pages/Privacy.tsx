@@ -18,6 +18,12 @@ const SECTIONS: [string, string[]][] = [
     'Your countdowns, invitations, lists and photos stay only in the browser tab you made them in, and are erased when you close it. Someone using the same device afterwards can’t see them.',
     'A share link carries your countdown or card inside the link itself, so only people you send the link to can open it. The details are never sent to this site.',
   ]],
+  ['If you sign in', [
+    'Signing in is optional. If you choose “Continue with Google”, your name, email address and profile picture from Google are stored, together with anything you choose to save.',
+    'Only you can see what you save. The site owner can’t see it either.',
+    'Your sign-in lasts only until you close the tab, unless you choose “Keep me signed in on this device”.',
+    'You can delete any saved item, or your whole account and everything in it, at any time from your account page.',
+  ]],
   ['How long it is kept', ['Visit records are deleted automatically after 90 days. Only the site owner can see them.']],
   ['How to opt out', ['Turn on “Do Not Track” or Global Privacy Control in your browser and none of your visits are counted.']],
   ['Messages', ['If you send a message through the contact form, the name, email and message you enter are stored so they can be answered, and are never shared or sold.']],

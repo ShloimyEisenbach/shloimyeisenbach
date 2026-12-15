@@ -4,7 +4,7 @@ import { Link, NavLink, useLocation } from 'react-router-dom'
 import { useSite } from '@/lib/site'
 import { useTheme } from '@/lib/theme'
 import { cn } from '@/lib/utils'
-import { IconClose, IconMenu, IconMoon, IconSearch, IconSun } from './Icons'
+import { IconClose, IconMenu, IconMoon, IconSearch, IconUser, IconSun } from './Icons'
 import { DiscoveryButton } from './Discovery'
 
 export function Nav() {
@@ -46,6 +46,7 @@ export function Nav() {
             <div className="flex items-center gap-1.5">
               <button className="btn-icon" onClick={() => window.dispatchEvent(new Event('se:command'))} aria-label="Search (Ctrl K)"><IconSearch /></button>
               <DiscoveryButton />
+              {bundle.settings.accounts_enabled && <Link to="/account" className="btn-icon" aria-label="Your account"><IconUser /></Link>}
               <button className="btn-icon" onClick={toggle} aria-label={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}>{theme === 'dark' ? <IconSun /> : <IconMoon />}</button>
               <button className="btn-icon lg:hidden" onClick={() => setOpen((o) => !o)} aria-expanded={open} aria-label={open ? 'Close menu' : 'Open menu'}>{open ? <IconClose /> : <IconMenu />}</button>
             </div>
