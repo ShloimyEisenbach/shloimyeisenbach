@@ -56,7 +56,7 @@ export default function PartyGame() {
           ))}
           <button className="btn btn-ghost btn-sm" onClick={() => set('teams', [...g.teams, `Team ${g.teams.length + 1}`])}><IconPlus width={16} />Add team</button>
         </Group>
-        <p className="text-sm muted">Questions save automatically on this device. Use “Save game file” to keep a copy or move it to another computer.</p>
+        <p className="text-sm muted">Questions are kept while this tab is open, then erased. Use “Save game file” to keep a copy.</p>
         <CopySettings data={g} />
       </>}
     >

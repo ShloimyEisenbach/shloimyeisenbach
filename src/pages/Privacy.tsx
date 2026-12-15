@@ -12,7 +12,11 @@ const SECTIONS: [string, string[]][] = [
     'Your name, email address or any account details. Visits are anonymous.',
     'Your IP address. It is used only for the location lookup and is never saved.',
     'Cookies or tracking across other websites. A random id lives in your browser tab only until you close it.',
-    'Anything you type into the tools. They run entirely in your browser.',
+    'Anything you type or add in the tools. They run entirely in your browser, and nothing you make is ever sent to the site.',
+  ]],
+  ['What you make in the tools', [
+    'Your countdowns, invitations, lists and photos stay only in the browser tab you made them in, and are erased when you close it. Someone using the same device afterwards can’t see them.',
+    'A share link carries your countdown or card inside the link itself, so only people you send the link to can open it. The details are never sent to this site.',
   ]],
   ['How long it is kept', ['Visit records are deleted automatically after 90 days. Only the site owner can see them.']],
   ['How to opt out', ['Turn on “Do Not Track” or Global Privacy Control in your browser and none of your visits are counted.']],

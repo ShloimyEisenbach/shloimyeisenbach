@@ -1,10 +1,10 @@
 import { useEffect, useState } from 'react'
-import { idb, type SavedProject } from '@/lib/storage'
+import { projects as idb, type SavedProject } from '@/lib/storage'
 import { uid } from '@/lib/utils'
 import { Group } from './kit'
 import { IconTrash } from '@/components/Icons'
 
-/** Save / open named projects in IndexedDB (stays on this device). */
+/** Save / open named projects for this tab only (gone when the tab closes). */
 export function ProjectShelf<T>({ tool, current, onOpen, defaultName }: { tool: string; current: T; onOpen: (d: T) => void; defaultName: string }) {
   const [list, setList] = useState<SavedProject<T>[]>([])
   const [id, setId] = useState<string | null>(null)
@@ -17,12 +17,13 @@ export function ProjectShelf<T>({ tool, current, onOpen, defaultName }: { tool: 
     if (!name) return
     const pid = asNew || !existing ? uid() : existing.id
     await idb.put({ id: pid, tool, name, updated: Date.now(), data: current })
-    setId(pid); setMsg('Saved on this device'); setTimeout(() => setMsg(''), 1800); load()
+    setId(pid); setMsg('Saved until you close this tab'); setTimeout(() => setMsg(''), 1800); load()
   }
   return (
     <Group title="Saved projects">
       <div className="flex gap-2"><button className="btn btn-ghost btn-sm flex-1" onClick={() => save()}>{id ? 'Save' : 'Save project'}</button>{id && <button className="btn btn-ghost btn-sm" onClick={() => save(true)}>Save as new</button>}</div>
       {msg && <p className="text-xs muted" role="status">{msg}</p>}
+      <p className="text-xs muted">For privacy, saved projects disappear when you close this tab. Download a copy to keep it.</p>
       {list.length > 0 && <ul className="grid gap-1">{list.map((p) => (
         <li key={p.id} className="flex items-center gap-2 text-sm">
           <button className="min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left hover:bg-[var(--surface-2)]" onClick={() => { onOpen(p.data); setId(p.id) }}>{p.name}<span className="ml-2 text-xs muted">{new Date(p.updated).toLocaleDateString()}</span></button>

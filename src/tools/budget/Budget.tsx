@@ -32,7 +32,7 @@ export default function Budget() {
         <div className="grid gap-2 text-sm">
           {cats.map((cat) => { const items = c.items.filter((x) => x.cat === cat); const s = items.reduce((a, x) => a + cost(x), 0); return <div key={cat} className="flex justify-between"><span>{cat}</span><span className="tabular-nums muted">{fmt(s)} · {act ? Math.round((s / act) * 100) : 0}%</span></div> })}
         </div>
-        <p className="text-xs muted">Saved automatically on this device. Cost uses the actual amount when you’ve entered one, otherwise the estimate.</p>
+        <p className="text-xs muted">Kept while this tab is open, then erased. Nothing is saved on the device or sent anywhere. Cost uses the actual amount when you’ve entered one, otherwise the estimate.</p>
       </>}
     >
       <div className="print-area grid gap-5">

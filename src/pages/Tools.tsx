@@ -4,7 +4,7 @@ import { motion } from 'motion/react'
 import { enabledTools } from '@/lib/catalog'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
-import { local, recentTools } from '@/lib/storage'
+import { tab, recentTools } from '@/lib/storage'
 import { logEvent, track } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
 import { CATEGORY_LABELS, type ToolCategory } from '@/tools/registry'
@@ -99,7 +99,7 @@ class ToolBoundary extends Component<{ children: ReactNode }, { err: Error | nul
 
 function usageToday(slug: string) {
   const day = new Date().toISOString().slice(0, 10)
-  const u = local.get<{ day: string; n: number }>('use:' + slug, { day, n: 0 })
+  const u = tab.get<{ day: string; n: number }>('use:' + slug, { day, n: 0 })
   return u.day === day ? u : { day, n: 0 }
 }
 
@@ -116,7 +116,7 @@ export function ToolPage() {
     logEvent('tool', tool.title)
     const u = usageToday(tool.slug)
     if (tool.dailyLimit && u.n >= tool.dailyLimit) setBlocked(true)
-    else local.set('use:' + tool.slug, { day: u.day, n: u.n + 1 })
+    else tab.set('use:' + tool.slug, { day: u.day, n: u.n + 1 })
   }, [tool?.slug])
   if (!tool) return <NotFound />
   const C = tool.component

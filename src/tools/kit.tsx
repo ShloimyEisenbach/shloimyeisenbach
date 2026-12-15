@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
-import { local } from '@/lib/storage'
+import { tab } from '@/lib/storage'
 import { readHashData, shareUrl, whatsappUrl, MAX_SHARE_URL } from '@/lib/share'
 import { cn } from '@/lib/utils'
 import { IconClose, IconDownload, IconExpand, IconQr, IconReset, IconShare, IconWhatsApp } from '@/components/Icons'
@@ -8,17 +8,17 @@ import { QrImage, useQrDataUrl } from '@/components/Qr'
 import { downloadBlob, dataUrlToBlob } from '@/lib/download'
 import { currentToolName, logEvent } from '@/lib/analytics'
 
-/** Tool state that survives reloads (localStorage), can be loaded from a share link (#d=…) and reset to defaults. */
+/** Tool state that survives reloads in this tab only (gone when the tab closes), can be loaded from a share link (#d=…) and reset to defaults. */
 export function useToolState<T extends object>(key: string, defaults: T, opts: { fromHash?: boolean } = {}) {
   const [state, setState] = useState<T>(() => {
     if (opts.fromHash) { const h = readHashData<Partial<T>>(); if (h) return { ...defaults, ...h } }
-    return { ...defaults, ...local.get<Partial<T>>('tool:' + key, {}) }
+    return { ...defaults, ...tab.get<Partial<T>>('tool:' + key, {}) }
   })
   const fromLink = useRef(opts.fromHash ? Boolean(readHashData()) : false)
-  useEffect(() => { const t = setTimeout(() => local.set('tool:' + key, state), 250); return () => clearTimeout(t) }, [key, state])
+  useEffect(() => { const t = setTimeout(() => tab.set('tool:' + key, state), 250); return () => clearTimeout(t) }, [key, state])
   const set = useCallback(<K extends keyof T>(k: K, v: T[K]) => setState((s) => ({ ...s, [k]: v })), [])
   const patch = useCallback((p: Partial<T>) => setState((s) => ({ ...s, ...p })), [])
-  const reset = useCallback(() => { setState(defaults); local.remove('tool:' + key); if (location.hash) history.replaceState(null, '', location.pathname) }, [key])
+  const reset = useCallback(() => { setState(defaults); tab.remove('tool:' + key); if (location.hash) history.replaceState(null, '', location.pathname) }, [key])
   return { state, set, patch, reset, setState, fromLink: fromLink.current }
 }
 
