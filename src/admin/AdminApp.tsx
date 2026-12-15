@@ -18,11 +18,12 @@ import { ToolsAdmin } from './ToolsAdmin'
 import { Inbox } from './Inbox'
 import { ImportVideos } from './ImportVideos'
 import { Visitors } from './Visitors'
+import { Users } from './Users'
 import { setNoTrack } from '@/lib/analytics'
 import { LinksCard } from './LinksCard'
 
 const NAV: [string, string][] = [
-  ['Dashboard', '/admin'], ['Visitors', '/admin/visitors'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
+  ['Dashboard', '/admin'], ['Visitors', '/admin/visitors'], ['Users', '/admin/users'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
   ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Inbox', '/admin/inbox'],
 ]
 
@@ -147,6 +148,7 @@ function Layout({ email }: { email: string }) {
             <Route path="inbox" element={<Inbox />} />
             <Route path="import" element={<ImportVideos />} />
             <Route path="visitors" element={<Visitors />} />
+            <Route path="users" element={<Users />} />
             <Route path="links" element={<LinksCard />} />
           </Routes>
         </main>
