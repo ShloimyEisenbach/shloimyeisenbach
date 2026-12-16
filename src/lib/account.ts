@@ -85,7 +85,7 @@ export function useVisitor() {
       if (new URLSearchParams(location.search).has('code')) {
         const u = new URL(location.href); u.searchParams.delete('code'); history.replaceState(history.state, '', u.pathname + u.search + u.hash)
       }
-      const { data: sub } = c.auth.onAuthStateChange((_e, s) => { if (alive) setState({ ready: true, user: s?.user ?? null }) })
+      const { data: sub } = c.auth.onAuthStateChange((_e, s) => { if (alive) setState({ ready: true, user: s?.user ?? null }); dispatchEvent(new Event('se:auth')) })
       off = () => sub.subscription.unsubscribe()
     })
     return () => { alive = false; off() }

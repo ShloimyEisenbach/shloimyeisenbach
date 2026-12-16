@@ -90,3 +90,12 @@ if (typeof document !== 'undefined') {
 
 export const setNoTrack = (on: boolean) => { try { on ? localStorage.setItem('se:notrack', '1') : localStorage.removeItem('se:notrack') } catch { /* */ } }
 export const isNoTrack = () => { try { return localStorage.getItem('se:notrack') === '1' } catch { return false } }
+
+/** True when a visitor sign-in is stored for this tab or device (cheap check, no sign-in library needed). */
+export function hasVisitorSession() {
+  try {
+    const raw = sessionStorage.getItem('se-visitor-auth') ?? localStorage.getItem('se-visitor-auth')
+    const s = raw ? (JSON.parse(raw) as { expires_at?: number; refresh_token?: string }) : null
+    return !!s?.refresh_token
+  } catch { return false }
+}

@@ -148,7 +148,7 @@ export default function Account() {
 
   if (!user) return (
     <>
-      <PageHeader title="Your account" lede="Sign in or create a free account to comment, review tools and save what you make in the tools." />
+      <PageHeader title="Sign in" lede="Sign in or create a free account to comment, review tools and save what you make in the tools." />
       <section className="wrap max-w-xl pb-24">
         <div className="tile grid gap-4 rounded-[24px] p-6 sm:p-8">
           {linkErr && <p role="alert" className="text-sm text-red-500">{linkErr}</p>}

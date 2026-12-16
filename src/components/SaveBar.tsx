@@ -3,7 +3,6 @@ import { useSearchParams, Link } from 'react-router-dom'
 import { activeTool } from '@/tools/kit'
 import { saved, useVisitor, type SavedItem } from '@/lib/account'
 import { IconTrash } from './Icons'
-import { GoogleButton } from './GoogleButton'
 import { logEvent } from '@/lib/analytics'
 
 const guessName = (s: object | undefined, fallback: string) => {
@@ -45,13 +44,9 @@ export function SaveBar({ slug, title }: { slug: string; title: string }) {
 
   if (!ready) return null
   if (!user) return (
-    <div className="tile grid gap-3 rounded-2xl px-4 py-3 sm:flex sm:items-center sm:justify-between">
+    <div className="tile flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3">
       <p className="text-[15px] muted">Sign in to save this and open it again on any device.</p>
-      <div className="flex shrink-0 items-center gap-3">
-        <div className="w-full min-w-0 sm:w-[240px]"><GoogleButton size="medium" onError={setMsg} /></div>
-        <Link to="/account" className="shrink-0 whitespace-nowrap text-sm underline muted">or use email</Link>
-      </div>
-      {msg && <p role="alert" className="w-full text-sm text-red-500">{msg}</p>}
+      <Link to={`/account?next=${encodeURIComponent(location.pathname)}`} className="btn btn-primary btn-sm shrink-0">Sign in</Link>
     </div>
   )
 
