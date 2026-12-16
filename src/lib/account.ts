@@ -145,7 +145,7 @@ export async function signInWithEmail(email: string, password: string, captchaTo
   const c = await visitorClient()
   if (!c) throw new Error('Sign-in isn’t available right now.')
   const { error } = await c.auth.signInWithPassword({ email, password, options: captchaToken ? { captchaToken } : undefined })
-  if (error) throw new Error(/invalid/i.test(error.message) ? 'Email or password is incorrect.' : /captcha/i.test(error.message) ? 'The “are you human” check failed. Try again.' : error.message)
+  if (error) throw new Error(/not confirmed/i.test(error.message) ? 'NOT_CONFIRMED' : /invalid/i.test(error.message) ? 'Email or password is incorrect.' : /captcha/i.test(error.message) ? 'The “are you human” check failed. Try again.' : error.message)
 }
 
 /** Emails a link to choose a new password. */
@@ -190,4 +190,12 @@ export async function signInWithGoogleIdToken(token: string, nonce: string) {
   if (!c) throw new Error('Sign-in isn’t available right now.')
   const { error } = await c.auth.signInWithIdToken({ provider: 'google', token, nonce })
   if (error) throw new Error(/not enabled/i.test(error.message) ? 'Google sign-in isn’t switched on yet.' : error.message)
+}
+
+/** Sends the account confirmation email again. */
+export async function resendConfirmation(email: string, captchaToken?: string) {
+  const c = await visitorClient()
+  if (!c) throw new Error('This isn’t available right now.')
+  const { error } = await c.auth.resend({ type: 'signup', email, options: { emailRedirectTo: location.origin + '/account' + location.search, captchaToken } })
+  if (error) throw new Error(/rate|seconds/i.test(error.message) ? 'Please wait a minute before asking for another email.' : error.message)
 }

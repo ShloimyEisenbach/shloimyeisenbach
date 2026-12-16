@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/Blocks'
 import { IconGoogle, IconTrash } from '@/components/Icons'
-import { authStep, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signUpWithEmail, signOut, updateProfile, useVisitor, type SavedItem } from '@/lib/account'
+import { authStep, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signUpWithEmail, resendConfirmation, signOut, updateProfile, useVisitor, type SavedItem } from '@/lib/account'
 import { GoogleButton } from '@/components/GoogleButton'
 import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 import type { User } from '@supabase/supabase-js'
@@ -17,6 +17,7 @@ function EmailSignIn() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [mode, setMode] = useState<'signin' | 'forgot'>('signin')
+  const [unconfirmed, setUnconfirmed] = useState(false)
   const [msg, setMsg] = useState<{ ok?: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const [need, setNeed] = useState(false)
@@ -29,7 +30,17 @@ function EmailSignIn() {
     try {
       if (mode === 'signin') await signInWithEmail(email.trim(), password, token || undefined)
       else { await sendPasswordLink(email.trim(), token || undefined); setMsg({ ok: true, text: `If ${email.trim()} has an account, a link to choose a new password is on its way.` }) }
-    } catch (err) { setMsg({ text: (err as Error).message }); check.current?.reset() } finally { setBusy(false) }
+    } catch (err) {
+      const m = (err as Error).message
+      if (m === 'NOT_CONFIRMED') { setUnconfirmed(true); setMsg({ text: `Please confirm your email first. Tap the link we sent to ${email.trim()} (check spam too).` }) }
+      else setMsg({ text: m })
+      check.current?.reset()
+    } finally { setBusy(false) }
+  }
+  const resend = async () => {
+    setBusy(true)
+    try { await resendConfirmation(email.trim(), token || undefined); setUnconfirmed(false); setMsg({ ok: true, text: `We sent a new confirmation link to ${email.trim()}.` }) }
+    catch (err) { setMsg({ text: (err as Error).message }) } finally { setBusy(false); check.current?.reset() }
   }
   return (
     <form onSubmit={submit} className="grid gap-3">
@@ -37,6 +48,7 @@ function EmailSignIn() {
       {mode === 'signin' && <label className="field">Password<input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
       <BotCheck ref={check} action="visitor-signin" onState={(r, t) => { setNeed(r); setToken(t) }} />
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-sm muted' : 'text-sm text-red-500'}>{msg.text}</p>}
+      {unconfirmed && <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={resend}>Resend confirmation email</button>}
       <button className="btn btn-ghost w-full" disabled={busy}>{busy ? 'One moment…' : mode === 'signin' ? 'Sign in with email' : 'Email me a link'}</button>
       <button type="button" className="w-fit text-sm underline muted" onClick={() => { setMode(mode === 'signin' ? 'forgot' : 'signin'); setMsg(null) }}>{mode === 'signin' ? 'Forgot your password?' : 'Back to sign in'}</button>
     </form>
@@ -60,7 +72,7 @@ function CreateAccount() {
     setBusy(true)
     try {
       const r = await signUpWithEmail({ email: f.email.trim(), password: f.password, name: f.name.trim(), phone: f.phone.trim(), captchaToken: token || undefined })
-      if (!r.confirmed) setMsg({ ok: true, text: `Almost done! We emailed ${f.email.trim()}. Tap the link in that email to confirm your account.` })
+      if (!r.confirmed) setMsg({ ok: true, text: `Almost done! We emailed ${f.email.trim()}. Tap the link in that email to confirm your account, then you’re signed in. Didn’t get it? Check spam, or sign in later and we’ll offer to send it again.` })
     } catch (err) { setMsg({ text: (err as Error).message }); check.current?.reset() } finally { setBusy(false) }
   }
   if (msg?.ok) return <p role="status" className="rounded-2xl bg-green-500/10 p-4 text-[15px]">{msg.text}</p>
