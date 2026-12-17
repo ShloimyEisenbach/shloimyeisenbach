@@ -70,7 +70,11 @@ function Gate() {
     sb().auth.mfa.getAuthenticatorAssuranceLevel().then(({ data }) => {
       const need = data?.nextLevel === 'aal2' && data.currentLevel !== 'aal2'
       setNeedCode(need)
-      if (!need) sb().rpc('is_admin').then(({ data: a }) => { setAdmin(Boolean(a)); if (a) setNoTrack(true) })
+      if (!need) sb().rpc('is_admin').then(({ data: a, error }) => {
+        // An error here means the sign-in is no longer valid (for example after a password change): start over
+        if (error) { try { sessionStorage.setItem('se:admin-expired', '1') } catch { /* */ } sb().auth.signOut({ scope: 'local' }); return }
+        setAdmin(Boolean(a)); if (a) setNoTrack(true)
+      })
     })
   }, [session])
   if (session && needCode) return <CodeStep />
@@ -117,7 +121,8 @@ function Login() {
   const check = useRef<BotCheckHandle>(null)
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [err, setErr] = useState('')
+  const [err, setErr] = useState(() => { try { if (sessionStorage.getItem('se:admin-expired')) return 'Your sign-in ended (for example after a password change). Sign in again.' } catch { /* */ } return '' })
+  useEffect(() => { try { sessionStorage.removeItem('se:admin-expired') } catch { /* */ } }, [])
   const [busy, setBusy] = useState(false)
   const [attempts, setAttempts] = useState(0)
   const submit = async (e: React.FormEvent) => {
