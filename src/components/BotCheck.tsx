@@ -32,7 +32,8 @@ export const BotCheck = forwardRef<BotCheckHandle, { onState: (required: boolean
   const box = useRef<HTMLDivElement>(null)
   const id = useRef<string>()
   const [failed, setFailed] = useState(false)
-  useImperativeHandle(ref, () => ({ reset: () => { if (id.current) window.turnstile?.reset(id.current); onState(true, '') } }))
+  // Only a check that is actually on screen can be reset; with no check set up, nothing is required
+  useImperativeHandle(ref, () => ({ reset: () => { if (!id.current) return; window.turnstile?.reset(id.current); onState(true, '') } }))
   useEffect(() => {
     let alive = true
     turnstileKey().then(async (key) => {
