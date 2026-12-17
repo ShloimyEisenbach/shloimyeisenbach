@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/Blocks'
 import { IconGoogle, IconTrash } from '@/components/Icons'
-import { authStep, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signUpWithEmail, resendConfirmation, signOut, updateProfile, useVisitor, type SavedItem } from '@/lib/account'
+import { authStep, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signUpWithEmail, resendConfirmation, signOut, updateProfile, needsLoginCode, verifyLoginCode, useVisitor, type SavedItem } from '@/lib/account'
 import { GoogleButton } from '@/components/GoogleButton'
 import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 import type { User } from '@supabase/supabase-js'
@@ -97,6 +97,9 @@ function FinishSignUp({ user, step, onDone }: { user: User; step: 'invite' | 're
   const [password, setPassword] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
+  const [code, setCode] = useState('')
+  const [needCode, setNeedCode] = useState(false)
+  useEffect(() => { if (step !== 'details') needsLoginCode().then(setNeedCode).catch(() => {}) }, [step])
   // Email accounts (invited people) also need a password to sign in again; Google accounts don't
   const needPassword = step !== 'details' || (user.app_metadata?.provider === 'email' && !meta.has_password)
   const needDetails = step !== 'recovery'
@@ -105,11 +108,17 @@ function FinishSignUp({ user, step, onDone }: { user: User; step: 'invite' | 're
     if (needDetails && name.trim().length < 2) return setErr('Enter your name.')
     if (needDetails && !PHONE.test(phone.trim())) return setErr('Enter a valid phone number.')
     if (needPassword && password.length < 8) return setErr('Choose a password of at least 8 characters.')
+    if (needCode && !/^\d{6}$/.test(code.trim())) return setErr('Enter the 6-digit code from your authenticator app.')
     setBusy(true)
     try {
+      if (needCode) { await verifyLoginCode(code.trim()); setNeedCode(false); setCode('') }
       await updateProfile({ ...(needDetails ? { name: name.trim(), phone: phone.trim() } : {}), ...(needPassword ? { password } : {}) })
       authStep.clear(); onDone()
-    } catch (e2) { setErr((e2 as Error).message) } finally { setBusy(false) }
+    } catch (e2) {
+      const m = (e2 as Error).message
+      if (m === 'NEED_CODE') { setNeedCode(true); setErr('This account has a login code. Enter the 6-digit code from your authenticator app, then save again.') }
+      else setErr(m)
+    } finally { setBusy(false) }
   }
   const title = step === 'invite' ? 'Finish creating your account' : step === 'recovery' ? 'Choose a new password' : 'Add your details'
   return (
@@ -120,6 +129,7 @@ function FinishSignUp({ user, step, onDone }: { user: User; step: 'invite' | 're
           {needDetails && <label className="field">Full name<input className="input" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>}
           {needDetails && <label className="field">Phone number<input className="input" type="tel" autoComplete="tel" required placeholder="(732) 555-0123" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} /></label>}
           {needPassword && <label className="field">{step === 'recovery' ? 'New password' : 'Choose a password'}<input className="input" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /><span className="text-xs muted">At least 8 characters. You’ll use it with your email to sign in.</span></label>}
+          {needCode && <label className="field">Login code<input className="input" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /><span className="text-xs muted">The 6-digit code from your authenticator app.</span></label>}
           {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : step === 'recovery' ? 'Save password' : 'Create my account'}</button>
           <p className="text-xs muted">Only you and the site owner can see your name and phone number. <Link to="/privacy" className="underline">Privacy</Link></p>

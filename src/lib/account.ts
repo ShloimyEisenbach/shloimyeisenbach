@@ -161,7 +161,26 @@ export async function updateProfile(p: { name?: string; phone?: string; password
   const c = await visitorClient()
   if (!c) throw new Error('This isn’t available right now.')
   const { error } = await c.auth.updateUser({ ...(p.password ? { password: p.password } : {}), ...(p.name || p.phone || p.password ? { data: { ...(p.name ? { full_name: p.name } : {}), ...(p.phone ? { phone: p.phone } : {}), ...(p.password ? { has_password: true } : {}) } } : {}) })
-  if (error) throw new Error(/should be different/i.test(error.message) ? 'Choose a password you haven’t used here before.' : /weak|at least/i.test(error.message) ? 'Choose a longer password (at least 8 characters).' : error.message)
+  if (error) throw new Error(/aal2/i.test(error.message) ? 'NEED_CODE' : /should be different/i.test(error.message) ? 'Choose a password you haven’t used here before.' : /weak|at least/i.test(error.message) ? 'Choose a longer password (at least 8 characters).' : error.message)
+}
+
+/** True when this account has a login code (authenticator app) that must be entered before changing the password. */
+export async function needsLoginCode() {
+  const c = await visitorClient()
+  if (!c) return false
+  const { data } = await c.auth.mfa.getAuthenticatorAssuranceLevel()
+  return !!data && data.nextLevel === 'aal2' && data.currentLevel !== 'aal2'
+}
+
+/** Checks the 6-digit code from the authenticator app for this session. */
+export async function verifyLoginCode(code: string) {
+  const c = await visitorClient()
+  if (!c) throw new Error('This isn’t available right now.')
+  const { data } = await c.auth.mfa.listFactors()
+  const f = data?.totp?.find((x) => x.status === 'verified')
+  if (!f) throw new Error('No authenticator app is set up for this account.')
+  const { error } = await c.auth.mfa.challengeAndVerify({ factorId: f.id, code })
+  if (error) throw new Error('That code didn’t work. Check your authenticator app and try again.')
 }
 
 export const authStep = {
