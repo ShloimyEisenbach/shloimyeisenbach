@@ -45,7 +45,7 @@ export function TimelineScroll({ entries, limit }: { entries?: TimelineEntry[]; 
   if (!list.length) return null
   let lastYear = ''
   return (
-    <section className="wrap">
+    <section className="wrap overflow-x-clip">
       <ol ref={ref} className="relative pb-10">
         <div aria-hidden className="absolute bottom-0 left-[7px] top-0 w-px bg-[var(--line)] md:left-1/2" />
         <motion.div aria-hidden className="absolute left-[7px] top-0 h-full w-px origin-top bg-gradient-to-b from-[var(--accent-2)] via-[var(--fg)] to-[var(--fg)] shadow-[0_0_12px_1px_var(--accent-2)] md:left-1/2" style={{ scaleY: h }} />

@@ -76,7 +76,7 @@ export function SolarSystemView({ zoom, back, className, full }: { zoom?: Motion
       <div className="absolute bottom-4 right-4 z-10 flex gap-2">
         {three && document.fullscreenEnabled && <button onClick={toggleFull} className="h-9 rounded-full bg-white/10 px-4 text-[13px] text-white/85 backdrop-blur-md ring-1 ring-white/15 hover:bg-white/20">{isFull ? 'Exit full screen' : 'Full screen'}</button>}
       </div>
-      {three && <p className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[12px] text-white/45">{full ? 'Drag to turn · tap a planet to fly there' : 'Drag to turn · scroll to zoom · tap a planet'}</p>}
+      {three && <p className="pointer-events-none absolute bottom-4 left-1/2 hidden sm:block -translate-x-1/2 whitespace-nowrap text-[12px] text-white/45">{full ? 'Drag to turn · tap a planet to fly there' : 'Drag to turn · scroll to zoom · tap a planet'}</p>}
       {flying && (
         <motion.div className="pointer-events-none absolute inset-0 grid place-items-center" initial={{ opacity: 0 }} animate={{ opacity: 1 }}>
           <span className="text-[clamp(1.4rem,3vw,2.2rem)] font-[600] tracking-[-0.03em]">Flying to {flying}…</span>

@@ -135,12 +135,12 @@ function Explorer({ tools, title, subtitle, popular, headline }: { tools: Tool[]
       </div>
       <AnimatePresence mode="wait">
         {filtering ? (
-          <motion.div key="results" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-8 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
+          <motion.div key="results" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} className="mt-8 grid grid-cols-[minmax(0,1fr)] gap-2 sm:grid-cols-2 lg:grid-cols-3">
             {results.map((t) => <ToolRow key={t.slug} t={t} />)}
             {!results.length && <p className="py-10 muted">No tool matches “{q}”. Try “pdf”, “wedding” or “qr”.</p>}
           </motion.div>
         ) : (
-          <motion.div key="shelves" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-10 grid gap-12">
+          <motion.div key="shelves" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} className="mt-10 grid grid-cols-[minmax(0,1fr)] gap-12">
             {featured.length > 0 && (
               <div>
                 <h3 className="mb-4 text-sm font-medium uppercase tracking-[0.18em] muted">Featured</h3>
@@ -156,7 +156,7 @@ function Explorer({ tools, title, subtitle, popular, headline }: { tools: Tool[]
                 </div>
               </div>
             )}
-            <div className="grid gap-12 md:grid-cols-2">
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-12 md:grid-cols-2">
               {top.length > 0 && <Shelf title="Most used this month" tools={top} ranked />}
               {recent.length > 0 && <Shelf title="Recently added" tools={recent} />}
             </div>
@@ -175,7 +175,7 @@ function Shelf({ title, tools, ranked }: { title: string; tools: Tool[]; ranked?
   return (
     <div>
       <h3 className="mb-4 text-sm font-medium uppercase tracking-[0.18em] muted">{title}</h3>
-      <ol className="grid gap-1">
+      <ol className="grid grid-cols-[minmax(0,1fr)] gap-1">
         {tools.map((t, i) => (
           <li key={t.slug}><Link to={`/tools/${t.slug}`} className="group flex items-center gap-4 rounded-2xl px-3 py-2.5 transition-colors hover:bg-[var(--surface-2)]">
             {ranked && <span className="w-6 text-right text-sm tabular-nums muted">{i + 1}</span>}

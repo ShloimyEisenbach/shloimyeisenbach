@@ -3,16 +3,16 @@ import { Link } from 'react-router-dom'
 import { ArticleRow, SectionHead } from '@/components/Blocks'
 import { Hero } from '@/components/Hero'
 import { Magnetic, RevealText, RiseIn, ScrollScale } from '@/components/motion'
-import { AboutStatement } from '@/components/home/AboutStatement'
-import { StackedProjects } from '@/components/home/StackedProjects'
-import { ToolboxSection } from '@/components/home/ToolboxSection'
-import { CreativeGallery } from '@/components/home/CreativeGallery'
 import { useMeta } from '@/lib/meta'
 import { useContentOf, useSite } from '@/lib/site'
 import type { HomeSection } from '@/lib/types'
 import { TimelineScroll } from './Timeline'
 
-// The two 3D sections load their code only when the homepage needs them
+// Everything below the hero loads in parallel after first paint; the 3D code itself loads only near its section
+const AboutStatement = lazy(() => import('@/components/home/AboutStatement').then((m) => ({ default: m.AboutStatement })))
+const StackedProjects = lazy(() => import('@/components/home/StackedProjects').then((m) => ({ default: m.StackedProjects })))
+const ToolboxSection = lazy(() => import('@/components/home/ToolboxSection').then((m) => ({ default: m.ToolboxSection })))
+const CreativeGallery = lazy(() => import('@/components/home/CreativeGallery').then((m) => ({ default: m.CreativeGallery })))
 const LaptopShowcase = lazy(() => import('@/components/home/LaptopShowcase').then((m) => ({ default: m.LaptopShowcase })))
 const UniverseSection = lazy(() => import('@/components/home/UniverseSection').then((m) => ({ default: m.UniverseSection })))
 
@@ -20,7 +20,7 @@ export default function Home() {
   const { bundle } = useSite()
   useMeta()
   const sections = [...bundle.sections].filter((s) => s.enabled).sort((a, b) => a.sort_order - b.sort_order)
-  return <>{sections.map((s) => <HomeBlock key={s.id} s={s} />)}</>
+  return <>{sections.map((s) => <Suspense key={s.id} fallback={<div className={s.key === 'universe' ? 'h-[100svh] bg-black' : 'min-h-[100svh]'} />}><HomeBlock s={s} /></Suspense>)}</>
 }
 
 function HomeBlock({ s }: { s: HomeSection }) {
@@ -40,14 +40,14 @@ function HomeBlock({ s }: { s: HomeSection }) {
       return <StackedProjects projects={ps} title={s.title} subtitle={s.subtitle} />
     }
     case 'laptop':
-      return <Suspense fallback={<div className="h-[100svh]" />}><LaptopShowcase /></Suspense>
+      return <LaptopShowcase />
     case 'tools':
       return <ToolboxSection title={s.title} subtitle={s.subtitle} />
     case 'creative':
       if (!creative.length) return null
       return <CreativeGallery items={creative.slice(0, 14)} title={s.title} subtitle={s.subtitle} />
     case 'universe':
-      return <Suspense fallback={<div className="h-[100svh] bg-black" />}><UniverseSection title={s.title} subtitle={s.subtitle} /></Suspense>
+      return <UniverseSection title={s.title} subtitle={s.subtitle} />
     case 'now': {
       if (!now.length) return null
       return (

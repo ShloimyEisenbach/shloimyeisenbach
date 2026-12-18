@@ -81,11 +81,10 @@ function CssLaptop({ p, shot }: { p: ReturnType<typeof useScroll>['scrollYProgre
   const lid = useTransform(p, [0.12, 0.5], [-90, 0])
   const enter = useTransform(p, [0, 0.18], [120, 0])
   const screenOn = useTransform(p, [0.46, 0.58], [0, 1])
-  const zoom = useTransform(p, [0.58, 1], [1, 3.2])
-  const zy = useTransform(p, [0.58, 1], ['0%', '18%'])
+  const zoom = useTransform(p, [0.58, 0.95], [1, 2.6])
   return (
     <div className="absolute inset-0 grid place-items-center [perspective:1400px]">
-      <motion.div className="relative w-[min(86vw,720px)]" style={{ y: enter, scale: zoom, translateY: zy }}>
+      <motion.div className="relative w-[min(86vw,720px)] origin-[50%_40%]" style={{ y: enter, scale: zoom }}>
         <motion.div className="relative mx-auto aspect-[16/10] w-[88%] origin-bottom rounded-t-[18px] bg-gradient-to-b from-[#d7dade] to-[#a9adb4] p-[2.2%] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.6)] [transform-style:preserve-3d]" style={{ rotateX: lid }}>
           <div className="relative h-full w-full overflow-hidden rounded-[8px] bg-black">
             <motion.div className="absolute inset-0" style={{ opacity: screenOn }}>
