@@ -40,11 +40,14 @@ export function PageTransition({ children }: { children: ReactNode }) {
   )
 }
 
+// Decided once per page load, so the homepage can wait for the intro before animating the name
+const introThisLoad = (() => { try { return !sessionStorage.getItem('se:intro') && !prefersReducedMotion() } catch { return false } })()
+/** Seconds until the first-visit intro has lifted (0 when it isn't shown). */
+export const introDelay = () => (introThisLoad && performance.now() < 4000 ? 1.75 : 0)
+
 /** First-visit intro: the name draws itself in chrome, once per session. */
 export function Loader({ name }: { name: string }) {
-  const [show, setShow] = useState(() => {
-    try { return !sessionStorage.getItem('se:intro') && !prefersReducedMotion() } catch { return false }
-  })
+  const [show, setShow] = useState(introThisLoad)
   useEffect(() => {
     if (!show) return
     sessionStorage.setItem('se:intro', '1')
