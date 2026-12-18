@@ -94,3 +94,37 @@ describe('Google Drive links', () => {
     expect(toEmbedUrl(share)).toBe('https://drive.google.com/file/d/1AbCdEfGhIjKlMnOpQrStUv/preview')
   })
 })
+
+// ── V2: appearance settings and homepage sections ──
+import { DEFAULT_APPEARANCE, mergeAppearance } from '../src/lib/appearance'
+import { withNewSections } from '../src/lib/site'
+
+describe('appearance settings', () => {
+  it('fills in defaults and keeps every planet once, in order', () => {
+    const a = mergeAppearance({ intensity: 140, universe: [{ planet: 'earth', label: 'Tools', path: '/tools', enabled: false }] })
+    expect(a.intensity).toBe(100)
+    expect(a.universe.map((p) => p.planet)).toEqual(['mercury', 'venus', 'earth', 'mars', 'jupiter', 'saturn', 'neptune'])
+    expect(a.universe[2]).toMatchObject({ label: 'Tools', enabled: false })
+    expect(a.footer_headline).toBe(DEFAULT_APPEARANCE.footer_headline)
+  })
+  it('handles missing settings', () => {
+    expect(mergeAppearance(undefined)).toEqual(DEFAULT_APPEARANCE)
+  })
+})
+
+describe('homepage sections', () => {
+  const row = (key: string, sort_order: number) => ({ id: key, key, title: key, subtitle: '', enabled: true, sort_order }) as never
+  it('inserts sections added in V2 after their neighbours, without changing saved ones', () => {
+    const out = withNewSections([row('hero', 0), row('intro', 1), row('projects', 2), row('tools', 3), row('creative', 4), row('timeline', 5), row('contact', 6)])
+    const keys = out.map((s) => s.key)
+    expect(keys.indexOf('laptop')).toBe(keys.indexOf('projects') + 1)
+    expect(keys.indexOf('universe')).toBe(keys.indexOf('creative') + 1)
+    expect(out.find((s) => s.key === 'hero')!.title).toBe('hero')
+    expect(out.map((s) => s.sort_order)).toEqual(out.map((_, i) => i))
+  })
+  it('respects sections the admin has hidden', () => {
+    const out = withNewSections([{ ...(row('laptop', 0) as object), enabled: false } as never, row('hero', 1)])
+    expect(out.filter((s) => s.key === 'laptop')).toHaveLength(1)
+    expect(out.find((s) => s.key === 'laptop')!.enabled).toBe(false)
+  })
+})

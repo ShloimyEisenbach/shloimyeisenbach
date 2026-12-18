@@ -4,6 +4,7 @@ import { formatDate } from '@/lib/utils'
 import { seedBundle } from '@/lib/seed'
 import { IconTrash } from '@/components/Icons'
 import { db, must } from './api'
+import { MediaField } from './Media'
 import { Field, Modal, SortableList, Toggle, confirmDelete, useToast } from './ui'
 
 const KINDS: TimelineEntry['kind'][] = ['milestone', 'project', 'achievement', 'life']
@@ -19,6 +20,7 @@ export function TimelineAdmin() {
     if (!edit.title.trim() || !edit.date) return toast('Add a date and a title.', 'error')
     const { id, ...row } = edit
     delete (row as Record<string, unknown>).created_at; delete (row as Record<string, unknown>).updated_at
+    if (row.media_url === undefined) delete row.media_url // database not yet updated with migration 0010
     try { id ? await must(db().from('timeline_entries').update(row).eq('id', id)) : await must(db().from('timeline_entries').insert(row)); toast('Saved'); setEdit(null); load() } catch (e) { toast((e as Error).message, 'error') }
   }
   const remove = async (t: TimelineEntry) => { if (!confirmDelete(`“${t.title}”`)) return; await must(db().from('timeline_entries').delete().eq('id', t.id)).catch((e) => toast(e.message, 'error')); load() }
@@ -49,6 +51,7 @@ export function TimelineAdmin() {
             <Field label="Title"><input className="input" value={edit.title} onChange={(e) => setEdit({ ...edit, title: e.target.value })} /></Field>
             <Field label="Description"><textarea className="input" rows={3} value={edit.description} onChange={(e) => setEdit({ ...edit, description: e.target.value })} /></Field>
             <Field label="Link (optional)" hint="A page on this site like /projects/my-app, or a full URL."><input className="input" value={edit.link || ''} onChange={(e) => setEdit({ ...edit, link: e.target.value || null })} /></Field>
+            <MediaField label="Image or video (optional)" accept="any" value={edit.media_url ?? null} onChange={(v) => setEdit({ ...edit, media_url: v })} />
             <Toggle checked={edit.status === 'published'} onChange={(v) => setEdit({ ...edit, status: v ? 'published' : 'draft' })} label="Show on the site" />
             <div className="flex justify-end gap-2"><button className="btn btn-ghost" onClick={() => setEdit(null)}>Cancel</button><button className="btn btn-primary" onClick={save}>Save entry</button></div>
           </div>
@@ -58,7 +61,7 @@ export function TimelineAdmin() {
   )
 }
 
-const SECTION_LABEL: Record<HomeSection['key'], string> = { hero: 'Hero', intro: 'Introduction', projects: 'Featured projects', creative: 'Latest creative work', tools: 'Popular tools', now: 'Current activities', timeline: 'Timeline', articles: 'Featured articles', contact: 'Contact & collaboration' }
+const SECTION_LABEL: Record<HomeSection['key'], string> = { hero: 'Hero', intro: 'About statement', projects: 'Featured projects (stacking cards)', laptop: '3D laptop showcase', universe: 'Shloimy’s Universe', creative: 'Creative studio gallery', tools: 'Free tools', now: 'Current activities', timeline: 'Timeline', articles: 'Featured articles', contact: 'Contact & collaboration' }
 
 export function HomepageAdmin() {
   const toast = useToast()
@@ -67,6 +70,11 @@ export function HomepageAdmin() {
   useEffect(() => { load() }, [])
   const init = async () => {
     try { await must(db().from('homepage_sections').insert(seedBundle.sections.map(({ id: _id, ...s }) => s))); load() } catch (e) { toast((e as Error).message, 'error') }
+  }
+  const missing = items ? seedBundle.sections.filter((s) => !items.some((i) => i.key === s.key)) : []
+  const addMissing = async () => {
+    try { await must(db().from('homepage_sections').insert(missing.map(({ id: _id, ...s }) => ({ ...s, sort_order: items!.length + s.sort_order })))); toast('Sections added — drag them where you want'); load() }
+    catch (e) { toast(`${(e as Error).message}. Run migration 0010_v2_motion.sql in Supabase first.`, 'error') }
   }
   const update = (id: string, patch: Partial<HomeSection>) => setItems((x) => x!.map((s) => (s.id === id ? { ...s, ...patch } : s)))
   const saveAll = async () => {
@@ -78,6 +86,12 @@ export function HomepageAdmin() {
         <div><h1 className="text-3xl font-[640] tracking-[-0.04em]">Homepage</h1><p className="muted">Drag sections to rearrange them, switch them off, or rename them.</p></div>
         {items?.length ? <button className="btn btn-primary" onClick={saveAll}>Save homepage</button> : null}
       </div>
+      {missing.length > 0 && items && items.length > 0 && (
+        <div className="tile mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl p-4">
+          <p className="text-sm"><b>New sections:</b> {missing.map((m) => SECTION_LABEL[m.key]).join(', ')}. They already show on the homepage; add them here to move or hide them.</p>
+          <button className="btn btn-ghost btn-sm" onClick={addMissing}>Add to the layout</button>
+        </div>
+      )}
       {!items ? <p className="muted">Loading…</p> : !items.length ? (
         <div className="tile rounded-2xl p-10 text-center"><p className="muted">The homepage is using the default layout.</p><button className="btn btn-primary mt-4" onClick={init}>Start editing the layout</button></div>
       ) : (

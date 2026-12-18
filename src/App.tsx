@@ -4,8 +4,10 @@ import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { CommandMenu, useCommandMenu } from '@/components/CommandMenu'
 import { Footer } from '@/components/Footer'
 import { Nav } from '@/components/Nav'
-import { Loader, PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
-import { SiteProvider, useSite } from '@/lib/site'
+import { PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
+import { CursorLight, ScrollVars } from '@/components/fx'
+import { UniverseReturn } from '@/components/UniverseReturn'
+import { SiteProvider } from '@/lib/site'
 import Home from '@/pages/Home'
 import NotFound from '@/pages/NotFound'
 
@@ -32,7 +34,6 @@ const Card = lazy(() => import('@/pages/Card'))
 const Admin = lazy(() => import('@/admin/AdminApp'))
 
 function PublicSite() {
-  const { bundle } = useSite()
   const cmd = useCommandMenu()
   const loc = useLocation()
   useEffect(() => { logEvent('page') }, [loc.pathname])
@@ -48,8 +49,9 @@ function PublicSite() {
           <feDisplacementMap in="SourceGraphic" in2="soft" scale="38" xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </svg>
-      <Loader name={bundle.settings.name} />
       <SmoothScroll />
+      <ScrollVars />
+      <CursorLight />
       <ScrollToTop />
       {!bare && <Nav />}
       <main id="main" className="min-h-[70vh]">
@@ -83,6 +85,7 @@ function PublicSite() {
         </PageTransition>
       </main>
       {!immersive && <Footer />}
+      {!immersive && <UniverseReturn />}
       <CommandMenu open={cmd.open} onClose={() => cmd.setOpen(false)} />
     </div>
   )

@@ -16,7 +16,8 @@ import { isDrive } from '@/lib/drive'
 import { MediaPlayer } from '@/components/MediaPlayer'
 import { IconPlay } from '@/components/Icons'
 
-export const CREATIVE_TYPES: Record<string, string> = { photo: 'Photography', 'ai-art': 'AI artwork', design: 'Graphic design', video: 'Video', music: 'Music', document: 'Documents', other: 'Other' }
+export { CREATIVE_LABELS as CREATIVE_TYPES } from '@/components/home/labels'
+import { CREATIVE_LABELS as CREATIVE_TYPES } from '@/components/home/labels'
 const ASPECTS = ['aspect-[4/5]', 'aspect-square', 'aspect-[3/4]', 'aspect-[4/3]', 'aspect-[2/3]']
 
 export default function Studio() {

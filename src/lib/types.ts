@@ -61,13 +61,15 @@ export interface TimelineEntry {
   description: string
   kind: 'milestone' | 'project' | 'achievement' | 'life'
   link: string | null
+  /** Optional image or video shown with the milestone */
+  media_url?: string | null
   status: Status
   sort_order: number
 }
 
 export interface HomeSection {
   id: string
-  key: 'hero' | 'intro' | 'projects' | 'creative' | 'tools' | 'now' | 'timeline' | 'articles' | 'contact'
+  key: 'hero' | 'intro' | 'projects' | 'laptop' | 'creative' | 'tools' | 'universe' | 'now' | 'timeline' | 'articles' | 'contact'
   title: string
   subtitle: string
   enabled: boolean
@@ -75,7 +77,7 @@ export interface HomeSection {
 }
 
 export interface SocialLink { label: string; url: string }
-export interface NavItem { label: string; path: string; enabled: boolean }
+export interface NavItem { label: string; path: string; enabled: boolean; /** main bar or the Explore menu */ group?: 'main' | 'explore' }
 
 export interface SiteSettings {
   name: string
@@ -104,6 +106,8 @@ export interface SiteSettings {
   reviews_enabled?: boolean
   /** New comments wait for approval */
   comments_hold?: boolean
+  /** Appearance & Motion (admin → Appearance & Motion) */
+  appearance?: Partial<import('./appearance').Appearance>
 }
 
 export interface ToolConfig {
@@ -135,6 +139,8 @@ export interface SiteBundle {
   sections: HomeSection[]
   tools: ToolConfig[]
   templates: ToolTemplate[]
+  /** Tool slugs ranked by real usage over the last 30 days (empty until there is enough data) */
+  popular_tools?: string[]
   generated_at: string
   source: 'live' | 'cache' | 'seed'
 }

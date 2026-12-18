@@ -15,6 +15,7 @@ import { ProjectList, ProjectEditor } from './Projects'
 import { MediaLibrary } from './Media'
 import { TimelineAdmin, HomepageAdmin } from './Structure'
 import { SettingsAdmin } from './Settings'
+import { AppearanceAdmin } from './Appearance'
 import { ToolsAdmin } from './ToolsAdmin'
 import { Inbox } from './Inbox'
 import { ImportVideos } from './ImportVideos'
@@ -27,7 +28,7 @@ import { LinksCard } from './LinksCard'
 
 const NAV: [string, string][] = [
   ['Dashboard', '/admin'], ['Visitors', '/admin/visitors'], ['Users', '/admin/users'], ['Comments', '/admin/comments'], ['Security', '/admin/security'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
-  ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Inbox', '/admin/inbox'],
+  ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Appearance & Motion', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Inbox', '/admin/inbox'],
 ]
 
 export default function AdminApp() {
@@ -190,6 +191,7 @@ function Layout({ email }: { email: string }) {
             <Route path="timeline" element={<TimelineAdmin />} />
             <Route path="media" element={<MediaLibrary />} />
             <Route path="homepage" element={<HomepageAdmin />} />
+            <Route path="appearance" element={<AppearanceAdmin />} />
             <Route path="settings" element={<SettingsAdmin />} />
             <Route path="tools" element={<ToolsAdmin />} />
             <Route path="inbox" element={<Inbox />} />

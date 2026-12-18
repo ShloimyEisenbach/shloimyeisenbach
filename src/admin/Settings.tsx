@@ -59,11 +59,14 @@ export function SettingsAdmin() {
         )} />
       </section>
       <section>
-        <h2 className="mb-1 text-lg font-[620]">Navigation</h2><p className="mb-3 text-sm muted">Drag to reorder the menu. Switch off items to hide them (the pages still work by link).</p>
+        <h2 className="mb-1 text-lg font-[620]">Navigation</h2><p className="mb-3 text-sm muted">Drag to reorder the menu. Choose whether each item sits on the main bar or in the Explore menu (Universe and What’s new are always in Explore). Switch off items to hide them (the pages still work by link).</p>
         <SortableList items={nav} onReorder={(n) => set('nav', n.map(({ id: _i, ...x }) => x as NavItem))} render={(n) => (
           <div className="tile flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2">
             <input className="input !h-9 min-w-0 flex-1 sm:!w-44 sm:flex-none" value={n.label} onChange={(e) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, label: e.target.value } : x)))} aria-label="Menu label" />
             <span className="order-3 basis-full text-xs muted sm:order-none sm:basis-auto sm:flex-1 sm:text-sm">{n.path}</span>
+            <select className="input !h-9 !w-auto" value={n.group ?? (['/projects', '/studio', '/tools', '/contact'].includes(n.path) ? 'main' : 'explore')} onChange={(e) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, group: e.target.value as 'main' | 'explore' } : x)))} aria-label="Where it shows">
+              <option value="main">Main bar</option><option value="explore">Explore menu</option>
+            </select>
             <Toggle checked={n.enabled} onChange={(v) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, enabled: v } : x)))} label="Show" />
           </div>
         )} />

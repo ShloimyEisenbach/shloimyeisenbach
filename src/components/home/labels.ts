@@ -1,0 +1,1 @@
+export const CREATIVE_LABELS: Record<string, string> = { photo: 'Photography', 'ai-art': 'AI artwork', design: 'Graphic design', video: 'Video', music: 'Music', document: 'Documents', other: 'Other' }

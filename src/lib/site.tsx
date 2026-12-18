@@ -1,9 +1,25 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { seedBundle } from './seed'
-import type { SiteBundle, SiteSettings } from './types'
+import type { HomeSection, SiteBundle, SiteSettings } from './types'
 
 const CACHE_KEY = 'se:bundle'
 const TTL = 5 * 60 * 1000
+
+/** Sections added in later versions appear (switched on) until the admin saves a layout that includes them. */
+export function withNewSections(rows: HomeSection[]): HomeSection[] {
+  if (!rows.length) return seedBundle.sections
+  const have = new Set(rows.map((r) => r.key))
+  const out = [...rows].sort((a, b) => a.sort_order - b.sort_order)
+  seedBundle.sections.forEach((s, i) => {
+    if (have.has(s.key)) return
+    // place it after the section that precedes it in the default order
+    const prev = seedBundle.sections.slice(0, i).reverse().find((p) => have.has(p.key))
+    const at = prev ? out.findIndex((r) => r.key === prev.key) + 1 : 0
+    out.splice(at, 0, { ...s, id: 'new:' + s.key })
+    have.add(s.key)
+  })
+  return out.map((r, i) => ({ ...r, sort_order: i }))
+}
 
 function normalize(raw: Partial<SiteBundle> | null, source: SiteBundle['source']): SiteBundle | null {
   if (!raw || !raw.settings) return null
@@ -14,7 +30,8 @@ function normalize(raw: Partial<SiteBundle> | null, source: SiteBundle['source']
     content: raw.content ?? [],
     projects: raw.projects ?? [],
     timeline: raw.timeline ?? [],
-    sections: raw.sections?.length ? raw.sections : seedBundle.sections,
+    sections: withNewSections(raw.sections ?? []),
+    popular_tools: Array.isArray(raw.popular_tools) ? raw.popular_tools : [],
     tools: raw.tools ?? [],
     templates: raw.templates ?? [],
     source,
@@ -63,10 +80,22 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   const [ready, setReady] = useState(false)
   const refresh = () => { loadBundle(true).then(setBundle) }
   useEffect(() => { loadBundle().then((b) => { setBundle(b); setReady(true) }) }, [])
+  // Live preview from Admin → Appearance & Motion (same-origin iframe only)
+  const [preview, setPreview] = useState<Partial<SiteSettings['appearance']> | null>(null)
+  useEffect(() => {
+    if (window.parent === window) return
+    const on = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'se:preview-appearance') { setPreview(e.data.appearance); if (/^#[0-9a-f]{3,8}$/i.test(e.data.accent || '')) document.documentElement.style.setProperty('--accent', e.data.accent) } }
+    addEventListener('message', on)
+    window.parent.postMessage({ type: 'se:preview-ready' }, location.origin)
+    return () => removeEventListener('message', on)
+  }, [])
   useEffect(() => {
     if (bundle.settings.accent) document.documentElement.style.setProperty('--accent', bundle.settings.accent)
   }, [bundle.settings.accent])
-  const v = useMemo(() => ({ bundle, ready, refresh }), [bundle, ready])
+  const accent2 = (preview?.accent_2 ?? bundle.settings.appearance?.accent_2) || ''
+  useEffect(() => { if (/^#[0-9a-f]{3,8}$/i.test(accent2)) document.documentElement.style.setProperty('--accent-2', accent2) }, [accent2])
+  const shown = useMemo(() => (preview ? { ...bundle, settings: { ...bundle.settings, appearance: preview } } : bundle), [bundle, preview])
+  const v = useMemo(() => ({ bundle: shown, ready, refresh }), [shown, ready])
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>
 }
 

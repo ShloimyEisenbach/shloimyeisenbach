@@ -1,8 +1,8 @@
-import { motion, useScroll, useSpring } from 'motion/react'
+import { motion, useReducedMotion, useScroll, useSpring, useTransform } from 'motion/react'
 import { useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { PageHeader } from '@/components/Blocks'
-import { Reveal } from '@/components/motion'
+import { imageUrl } from '@/lib/drive'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import type { TimelineEntry } from '@/lib/types'
@@ -19,10 +19,6 @@ export default function Timeline() {
   useMeta('Timeline', 'Milestones, projects and achievements, in order.')
   const [kind, setKind] = useState<TimelineEntry['kind'] | null>(null)
   const list = all.filter((e) => !kind || e.kind === kind)
-  const ref = useRef<HTMLOListElement>(null)
-  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 70%', 'end 60%'] })
-  const h = useSpring(scrollYProgress, { stiffness: 100, damping: 30 })
-  let lastYear = ''
   return (
     <>
       <PageHeader title="The story so far" lede="The moments that changed what I do next.">
@@ -31,61 +27,70 @@ export default function Timeline() {
           {(Object.keys(KIND) as TimelineEntry['kind'][]).filter((k) => all.some((e) => e.kind === k)).map((k) => <button key={k} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{KIND[k]}</button>)}
         </div>
       </PageHeader>
-      <section className="wrap">
-        <ol ref={ref} className="relative ml-2 md:ml-[200px]">
-          <div aria-hidden className="absolute bottom-0 left-0 top-0 w-px bg-[var(--line)]" />
-          <motion.div aria-hidden className="absolute left-0 top-0 w-px origin-top bg-[var(--fg)]" style={{ scaleY: h, height: '100%' }} />
-          {list.map((e) => {
-            const year = e.date.slice(0, 4)
-            const showYear = year !== lastYear
-            lastYear = year
-            return (
-              <li key={e.id} className="relative pb-16 pl-10">
-                {showYear && <div className="display chrome-text mb-4 text-[clamp(2.6rem,6vw,4.5rem)] md:absolute md:-left-[200px] md:top-[-0.15em] md:mb-0">{year}</div>}
-                <span aria-hidden className="absolute -left-[5px] top-2 h-[11px] w-[11px] rounded-full border-2 border-[var(--fg)] bg-[var(--bg)]" />
-                <Reveal>
-                  <div className="text-sm muted">{formatDate(e.date, { month: 'long', year: 'numeric' })} · {KIND[e.kind].replace(/s$/, '')}</div>
-                  <h2 className="h3 mt-1">{e.title}</h2>
-                  <p className="mt-2 max-w-xl muted">{e.description}</p>
-                  {e.link && <Link to={e.link} className="mt-3 inline-block text-sm font-medium underline underline-offset-4">Read more</Link>}
-                </Reveal>
-              </li>
-            )
-          })}
-        </ol>
-      </section>
+      <TimelineScroll entries={list} />
     </>
   )
 }
 
-/** Home page version: a draggable horizontal strip. */
-export function TimelineStrip() {
-  const list = useEntries()
-  const [active, setActive] = useState(list.length - 1)
-  const e = list[active]
+const isVideo = (u: string) => /\.(mp4|webm|mov)(\?|$)/i.test(u)
+
+/** A glowing line draws itself as you scroll; years in large type; milestones arrive from alternating sides and light up as they pass the middle of the screen. */
+export function TimelineScroll({ entries, limit }: { entries?: TimelineEntry[]; limit?: number }) {
+  const all = useEntries()
+  const list = (entries ?? all).slice(limit ? -limit : 0)
+  const ref = useRef<HTMLOListElement>(null)
+  const { scrollYProgress } = useScroll({ target: ref, offset: ['start 65%', 'end 55%'] })
+  const h = useSpring(scrollYProgress, { stiffness: 100, damping: 30 })
+  const head = useTransform(h, (v) => `${v * 100}%`)
   if (!list.length) return null
+  let lastYear = ''
   return (
-    <div className="wrap">
-      <div className="relative">
-        <div className="absolute inset-x-0 top-[13px] h-px bg-[var(--line)]" aria-hidden />
-        <ol className="relative flex justify-between gap-2 overflow-x-auto pb-2 [scrollbar-width:none]" role="tablist" aria-label="Timeline">
-          {list.map((x, i) => (
-            <li key={x.id} className="flex shrink-0 flex-col items-center">
-              <button role="tab" aria-selected={i === active} onClick={() => setActive(i)} onMouseEnter={() => setActive(i)} className="group flex flex-col items-center gap-3 px-2">
-                <span className={cn('h-[11px] w-[11px] rounded-full border-2 transition-all duration-300', i === active ? 'scale-150 border-[var(--fg)] bg-[var(--fg)]' : 'border-[var(--faint)] bg-[var(--bg)] group-hover:border-[var(--fg)]')} />
-                <span className={cn('text-sm tabular-nums transition-colors', i === active ? 'text-[var(--fg)]' : 'muted')}>{x.date.slice(0, 4)}</span>
-              </button>
-            </li>
-          ))}
-        </ol>
+    <section className="wrap">
+      <ol ref={ref} className="relative pb-10">
+        <div aria-hidden className="absolute bottom-0 left-[7px] top-0 w-px bg-[var(--line)] md:left-1/2" />
+        <motion.div aria-hidden className="absolute left-[7px] top-0 h-full w-px origin-top bg-gradient-to-b from-[var(--accent-2)] via-[var(--fg)] to-[var(--fg)] shadow-[0_0_12px_1px_var(--accent-2)] md:left-1/2" style={{ scaleY: h }} />
+        <motion.div aria-hidden className="absolute left-[7px] h-3 w-3 -translate-x-1/2 -translate-y-1/2 rounded-full bg-[var(--fg)] shadow-[0_0_20px_6px_color-mix(in_srgb,var(--accent-2)_70%,transparent)] md:left-1/2" style={{ top: head }} />
+        {list.map((e, i) => {
+          const year = e.date.slice(0, 4)
+          const showYear = year !== lastYear
+          lastYear = year
+          return <Milestone key={e.id} e={e} side={i % 2 ? 'right' : 'left'} year={showYear ? year : null} />
+        })}
+      </ol>
+    </section>
+  )
+}
+
+function Milestone({ e, side, year }: { e: TimelineEntry; side: 'left' | 'right'; year: string | null }) {
+  const ref = useRef<HTMLLIElement>(null)
+  const reduce = useReducedMotion()
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start 90%', 'end 20%'] })
+  const opacity = useTransform(p, [0, 0.3, 0.6, 1], [0.15, 1, 1, 0.38])
+  const x = useTransform(p, [0, 0.35], [side === 'left' ? -60 : 60, 0])
+  const yearScale = useTransform(p, [0, 0.4], [0.85, 1])
+  const dot = useTransform(p, [0.25, 0.4, 0.7, 0.85], [0, 1, 1, 0.3])
+  const media = e.media_url
+  return (
+    <li ref={ref} className="relative pb-20">
+      {year && <motion.div style={reduce ? undefined : { opacity, scale: yearScale }} className="display chrome-text relative z-[1] mb-10 origin-left bg-[var(--bg)] py-2 pl-10 text-[clamp(3.4rem,11vw,9rem)] leading-none md:mx-auto md:w-fit md:origin-center md:px-6 md:text-center">{year}</motion.div>}
+      <div className="relative pl-10 md:grid md:grid-cols-2 md:gap-16 md:pl-0">
+      <span aria-hidden className="absolute left-[7px] top-2 h-[13px] w-[13px] -translate-x-1/2 rounded-full border-2 border-[var(--fg)] bg-[var(--bg)] md:left-1/2">
+        <motion.span className="absolute inset-0.5 rounded-full bg-[var(--fg)] shadow-[0_0_14px_4px_var(--accent-2)]" style={{ opacity: reduce ? 1 : dot }} />
+      </span>
+      <motion.div style={reduce ? undefined : { opacity, x }} className={cn(side === 'left' ? 'md:col-start-1 md:text-right' : 'md:col-start-2')}>
+        <div className="text-sm muted">{formatDate(e.date, { month: 'long', year: 'numeric' })} · {KIND[e.kind].replace(/s$/, '')}</div>
+        <h3 className="mt-1 text-[clamp(1.4rem,2.4vw,2rem)] font-[610] leading-tight tracking-[-0.03em]">{e.title}</h3>
+        {e.description && <p className={cn('mt-2 max-w-xl muted', side === 'left' && 'md:ml-auto')}>{e.description}</p>}
+        {media && (
+          <div className={cn('mt-5 max-w-md overflow-hidden rounded-[20px] ring-1 ring-[var(--line)]', side === 'left' && 'md:ml-auto')}>
+            {isVideo(media) ? <video src={media} controls playsInline preload="metadata" className="aspect-video w-full bg-black object-cover" /> : <img src={imageUrl(media, 900)!} referrerPolicy="no-referrer" alt="" loading="lazy" decoding="async" className="aspect-[16/10] w-full object-cover" />}
+          </div>
+        )}
+        {e.link && (/^https?:/.test(e.link)
+          ? <a href={e.link} target="_blank" rel="noopener noreferrer" className="link-u mt-4 inline-block text-sm font-medium">Open link ↗</a>
+          : <Link to={e.link} className="link-u mt-4 inline-block text-sm font-medium">Read more →</Link>)}
+      </motion.div>
       </div>
-      {e && (
-        <motion.div key={e.id} initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1] }} className="mt-10 max-w-2xl">
-          <div className="text-sm muted">{formatDate(e.date, { month: 'long', year: 'numeric' })}</div>
-          <h3 className="mt-2 text-[clamp(1.6rem,3vw,2.4rem)] font-[600] tracking-[-0.035em]">{e.title}</h3>
-          <p className="mt-3 text-lg muted">{e.description}</p>
-        </motion.div>
-      )}
-    </div>
+    </li>
   )
 }

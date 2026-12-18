@@ -7,6 +7,8 @@ import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import { cn, prefersReducedMotion } from '@/lib/utils'
 import { IconClose } from '@/components/Icons'
+import { SolarSystemView } from '@/components/universe/SolarSystemView'
+import { useAppearance } from '@/lib/appearance'
 
 type Group = CatalogItem['group']
 const GROUPS: Group[] = ['Projects', 'Ideas', 'Studio', 'Lab', 'Tools']
@@ -27,9 +29,8 @@ function layout(items: CatalogItem[]): Node[] {
 
 function webglOk() { try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false } }
 
-export default function Universe() {
+function Constellation() {
   const { bundle } = useSite()
-  useMeta('Explore my universe', 'An interactive map of every project, article, creative piece and tool on this site.')
   const all = useMemo(() => buildCatalog(bundle).filter((c) => c.group !== 'Pages'), [bundle])
   const [active, setActive] = useState<Set<Group>>(new Set(GROUPS))
   const items = all.filter((i) => active.has(i.group))
@@ -182,5 +183,31 @@ function Flat({ items, selected, onSelect }: { items: CatalogItem[]; selected: C
         </g>
       ))}
     </svg>
+  )
+}
+
+/** Shloimy's Universe: the solar system (each planet a part of the site), plus the map of everything. */
+export default function Universe() {
+  const a = useAppearance()
+  useMeta(a.universe_title, 'An interactive solar system: every planet is a part of Shloimy’s world. Also a map of every project, article, creative piece and tool.')
+  const [view, setView] = useState<'solar' | 'map'>(() => (new URLSearchParams(location.search).get('view') === 'map' ? 'map' : 'solar'))
+  return (
+    <div className="on-dark relative bg-black">
+      {view === 'solar' ? (
+        <section className="relative h-[100svh] text-white">
+          <SolarSystemView back="/universe" full className="absolute inset-0" />
+          <div className="pointer-events-none absolute inset-x-0 top-24 z-10">
+            <div className="wrap">
+              <h1 className="text-[clamp(2rem,4.6vw,3.6rem)] font-[640] leading-none tracking-[-0.045em]"><span className="liquid-metal">{a.universe_title}</span></h1>
+              <p className="mt-2 max-w-sm text-white/60">{a.universe_subtitle}</p>
+            </div>
+          </div>
+        </section>
+      ) : <Constellation />}
+      <div className="absolute bottom-14 left-1/2 z-20 flex -translate-x-1/2 gap-1 rounded-full bg-white/10 p-1 text-[13px] backdrop-blur-md ring-1 ring-white/15" role="tablist" aria-label="Universe view">
+        <button role="tab" aria-selected={view === 'solar'} onClick={() => setView('solar')} className={cn('h-8 rounded-full px-4 transition', view === 'solar' ? 'bg-white text-black' : 'text-white/75')}>Solar system</button>
+        <button role="tab" aria-selected={view === 'map'} onClick={() => setView('map')} className={cn('h-8 rounded-full px-4 transition', view === 'map' ? 'bg-white text-black' : 'text-white/75')}>Everything I’ve made</button>
+      </div>
+    </div>
   )
 }
