@@ -126,14 +126,14 @@ export function VelocityMarquee({ words, className, textClassName }: { words: st
   const { scrollY } = useScroll()
   const velocity = useVelocity(scrollY)
   const smooth = useSpring(velocity, { damping: 50, stiffness: 300 })
-  const factor = useTransform(smooth, [-2000, 0, 2000], [-4, 0, 4], { clamp: false })
+  const factor = useTransform(smooth, [-2000, 0, 2000], [-1.5, 0, 1.5], { clamp: true })
   const dir = useRef(1)
   const x = useTransform(base, (v) => `${((v % 50) - 50) % 50}%`)
   useAnimationFrame((_, delta) => {
     if (reduce) return
     const f = factor.get()
     if (f < 0) dir.current = -1; else if (f > 0) dir.current = 1
-    base.set(base.get() + dir.current * -2.2 * (delta / 1000) * (1 + Math.abs(f)))
+    base.set(base.get() + dir.current * -0.9 * (delta / 1000) * (1 + Math.abs(f)))
   })
   const line = words.join('  ·  ') + '  ·  '
   return (
