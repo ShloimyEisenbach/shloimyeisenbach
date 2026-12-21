@@ -52,7 +52,7 @@ language plpgsql security definer set search_path = public as $$
 declare n int;
 begin
   insert into security_events (ip_hash, kind) values (p_hash, left(p_kind, 20));
-  select count(*) into n from security_events where ip_hash = p_hash and kind = p_kind and at > now() - make_interval(mins => p_minutes);
+  select count(*) into n from security_events where ip_hash = p_hash and kind = p_kind and at > now() - p_minutes * interval '1 minute';
   if random() < 0.02 then delete from security_events where at < now() - interval '2 days'; end if;
   if n >= p_limit then perform security_block(p_hash, p_mask, p_country, p_reason, p_path); return true; end if;
   return false;
