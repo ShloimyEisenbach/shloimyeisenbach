@@ -13,6 +13,7 @@ import { onRequestGet as youtube } from '../functions/api/youtube'
 import { onRequestPost as collect } from '../functions/api/collect'
 import { onRequestPost as adminUsers } from '../functions/api/admin-users'
 import { onRequestGet as adminClarity } from '../functions/api/admin-clarity'
+import { onRequestPost as shortCreate, openShortLink } from '../functions/api/short'
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
 import { json, type Env } from '../functions/_lib'
 
@@ -27,6 +28,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/collect': { POST: collect },
   '/api/admin/users': { POST: adminUsers },
   '/api/admin/clarity': { GET: adminClarity },
+  '/api/short': { POST: shortCreate },
   '/api/react': { GET: reactGet, POST: reactPost },
 }
 
@@ -39,6 +41,7 @@ export default {
       const h = route[request.method]
       return h ? h(context) : json({ error: 'Method not allowed' }, 405)
     }
+    if (url.pathname.startsWith('/s/') && request.method === 'GET') return openShortLink(context)
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404)
     // Detail pages: serve the app shell with real title/description/preview tags injected
     return middleware(context as never)

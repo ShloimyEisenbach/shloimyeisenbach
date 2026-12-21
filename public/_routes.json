@@ -1,5 +1,16 @@
 {
   "version": 1,
-  "include": ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studio/*", "/lab/*", "/tools/*"],
-  "exclude": ["/assets/*"]
+  "include": [
+    "/api/*",
+    "/sitemap.xml",
+    "/projects/*",
+    "/ideas/*",
+    "/studio/*",
+    "/lab/*",
+    "/tools/*",
+    "/s/*"
+  ],
+  "exclude": [
+    "/assets/*"
+  ]
 }

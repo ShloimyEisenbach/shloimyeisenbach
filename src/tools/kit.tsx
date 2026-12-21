@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
+import { createPortal } from 'react-dom'
 import { tab } from '@/lib/storage'
 import { readHashData, shareUrl, whatsappUrl, MAX_SHARE_URL } from '@/lib/share'
 import { cn } from '@/lib/utils'
@@ -90,26 +91,67 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
   )
 }
 
-/** Share a creation encoded entirely in the link. Shows copy, WhatsApp and a QR code. */
-export function ShareLink({ path, data, title, label = 'Share link' }: { path: string; data: unknown; title: string; label?: string }) {
+/** Short link (/s/abc1234) with the creation's own preview picture; falls back to the full link if that fails. */
+async function makeShortLink(target: string, title: string, description: string, node: HTMLElement | null): Promise<string | null> {
+  let image: string | undefined
+  if (node) {
+    try {
+      await document.fonts?.ready
+      await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))
+      const { toJpeg } = await import('html-to-image')
+      image = await toJpeg(node, { width: 1200, height: 630, pixelRatio: 1, quality: 0.86, cacheBust: true })
+      if (image.length > 520_000) image = await toJpeg(node, { width: 1200, height: 630, pixelRatio: 1, quality: 0.7 })
+    } catch { image = undefined }
+  }
+  try {
+    const r = await fetch('/api/short', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ target, title, description, image }) })
+    if (!r.ok) return null
+    return ((await r.json()) as { url?: string }).url ?? null
+  } catch { return null }
+}
+
+/**
+ * Share a creation. Makes a short link (shloimyeisenbach.com/s/…) whose WhatsApp preview shows `preview`
+ * (rendered at 1200×630), with the full self-contained link as a fallback. Shows copy, WhatsApp and a QR code.
+ */
+export function ShareLink({ path, data, title, label = 'Share link', description = '', preview }: { path: string; data: unknown; title: string; label?: string; description?: string; preview?: ReactNode }) {
   const [open, setOpen] = useState(false)
   const [copied, setCopied] = useState(false)
-  const url = open ? shareUrl(path, data) : ''
-  const tooLong = url.length > MAX_SHARE_URL
-  const qr = useQrDataUrl(open && !tooLong ? url : '', { size: 800, ecl: 'L' })
+  const [short, setShort] = useState<string | null | undefined>(undefined) // undefined = still making it
+  const shot = useRef<HTMLDivElement>(null)
+  const long = open ? shareUrl(path, data) : ''
+  const tooLong = long.length > MAX_SHARE_URL
+  useEffect(() => {
+    if (!open || tooLong) return
+    let alive = true
+    setShort(undefined)
+    makeShortLink(long.slice(location.origin.length), title, description, shot.current).then((u) => { if (alive) setShort(u) })
+    return () => { alive = false }
+  }, [open, long, tooLong, title, description])
+  const url = short || long
+  const ready = short !== undefined
+  const qr = useQrDataUrl(open && !tooLong && ready ? url : '', { size: 800, ecl: 'L' })
   return (
     <>
       <button className="btn btn-primary btn-sm" onClick={() => { setOpen(true); logEvent('share', `${currentToolName()} link`) }}><IconShare width={16} />{label}</button>
+      {createPortal(<>
+      {open && preview && !tooLong && (
+        <div aria-hidden className="pointer-events-none fixed left-[-20000px] top-0 h-[630px] w-[1200px] overflow-hidden">
+          <div ref={shot} className="h-[630px] w-[1200px]">{preview}</div>
+        </div>
+      )}
       <AnimatePresence>
         {open && (
           <motion.div className="fixed inset-0 z-[150] grid place-items-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
             <motion.div role="dialog" aria-modal aria-label="Share" className="relative w-full max-w-md rounded-[26px] bg-[var(--bg)] p-6 shadow-2xl ring-1 ring-[var(--line)]" initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }}>
-              <div className="flex items-start justify-between"><h2 className="text-xl font-[620] tracking-[-0.02em]">Share “{title}”</h2><button className="btn-icon" onClick={() => setOpen(false)} aria-label="Close"><IconClose /></button></div>
-              <p className="mt-2 text-sm muted">Everything is stored inside the link itself — nothing is saved on a server. Anyone with the link can see it, so don’t include private details.</p>
-              {tooLong ? <p className="mt-4 rounded-xl bg-amber-500/15 p-3 text-sm">This creation is too large to fit in a link (uploaded photos can’t be shared this way). Download it instead.</p> : (
+              <div className="flex items-start justify-between gap-3"><h2 className="min-w-0 text-xl font-[620] tracking-[-0.02em]">Share “{title}”</h2><button className="btn-icon shrink-0" onClick={() => setOpen(false)} aria-label="Close"><IconClose /></button></div>
+              <p className="mt-2 text-sm muted">{short ? 'A short link with a preview picture, so it looks good in WhatsApp and messages. Anyone with the link can see it, so don’t include private details.' : 'Everything is stored inside the link itself. Anyone with the link can see it, so don’t include private details.'}</p>
+              {tooLong ? <p className="mt-4 rounded-xl bg-amber-500/15 p-3 text-sm">This creation is too large to fit in a link (uploaded photos can’t be shared this way). Download it instead.</p> : !ready ? (
+                <p className="mt-5 flex h-11 items-center gap-3 text-sm muted" role="status"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />Making your link…</p>
+              ) : (
                 <>
-                  <div className="mt-5 flex gap-2"><input readOnly value={url} className="input !text-xs" onFocus={(e) => e.target.select()} aria-label="Share link" /><button className="btn btn-primary btn-sm !h-11 shrink-0" onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1600) }}>{copied ? 'Copied' : 'Copy'}</button></div>
+                  <div className="mt-5 flex gap-2"><input readOnly value={short ? url.replace(/^https?:\/\//, '') : url} className={cn('input', short ? '!text-[15px]' : '!text-xs')} onFocus={(e) => e.target.select()} aria-label="Share link" /><button className="btn btn-primary btn-sm !h-11 shrink-0" onClick={async () => { await navigator.clipboard.writeText(url); setCopied(true); setTimeout(() => setCopied(false), 1600) }}>{copied ? 'Copied' : 'Copy'}</button></div>
                   <div className="mt-3 flex flex-wrap gap-2">
                     <a className="btn btn-ghost btn-sm" href={whatsappUrl(`${title}\n${url}`)} target="_blank" rel="noopener noreferrer"><IconWhatsApp width={16} />WhatsApp</a>
                     {'share' in navigator && <button className="btn btn-ghost btn-sm" onClick={() => navigator.share({ title, url }).catch(() => {})}><IconShare width={16} />More</button>}
@@ -122,6 +164,7 @@ export function ShareLink({ path, data, title, label = 'Share link' }: { path: s
           </motion.div>
         )}
       </AnimatePresence>
+      </>, document.body)}
     </>
   )
 }

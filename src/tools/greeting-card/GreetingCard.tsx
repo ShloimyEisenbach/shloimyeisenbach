@@ -75,7 +75,7 @@ export default function GreetingCard() {
   return (
     <ToolLayout
       actions={<>
-        <ShareLink path="/tools/greeting-card" data={shareable} title={c.front} label="Send as link" />
+        <ShareLink path="/tools/greeting-card" data={shareable} title={c.front} label="Send as link" description="A card for you. Tap to open it." preview={<div className="flex h-full w-full items-center justify-center" style={{ background: `linear-gradient(135deg, ${c.bg}, ${c.accent}33)` }}><div className="w-[420px] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.5)]"><Face c={{ ...c, photo: null }} side="front" /></div></div>} />
         <ExportButtons busy={busy} onPng={() => run(() => exportNodePng((c.side === 'front' ? front : inside).current!, `card-${c.side}.png`, 3))} onPdf={() => run(pdfBoth)} />
         <ResetButton onReset={reset} />
         <span className="flex-1" />

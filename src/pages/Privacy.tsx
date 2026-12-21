@@ -17,7 +17,7 @@ const SECTIONS: [string, string[]][] = [
   ]],
   ['What you make in the tools', [
     'Your countdowns, invitations, lists and photos stay only in the browser tab you made them in, and are erased when you close it. Someone using the same device afterwards can’t see them.',
-    'A share link carries your countdown or card inside the link itself, so only people you send the link to can open it. The details are never sent to this site.',
+    'When you share a countdown, invitation or card, the site makes a short link (like /s/abc1234) and saves what you shared and a preview picture of it, so the link looks right in WhatsApp and messages. Anyone with the link can open it. Uploaded photos are never included.',
   ]],
   ['If you sign in', [
     'Signing in is optional. If you sign in, your name, email address and phone number (and your Google profile picture, if you use Google) are stored, together with anything you choose to save.',

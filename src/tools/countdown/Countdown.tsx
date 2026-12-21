@@ -90,6 +90,11 @@ export function CountdownCard({ c, now, big, qrUrl }: { c: Cfg; now: number; big
   )
 }
 
+/** "Sunday, March 8, 2027 at 6:30 PM" in the event's own time zone, for link previews. */
+export const whenText = (c: Cfg) => {
+  try { return new Date(zonedToUtc(c.date, c.time, c.tz)).toLocaleString('en-US', { timeZone: c.tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) } catch { return c.date }
+}
+
 export default function Countdown() {
   const { state: c, set, patch, reset, fromLink } = useToolState<Cfg>('countdown', DEFAULTS, { fromHash: true })
   const [viewer, setViewer] = useState(fromLink)
@@ -121,7 +126,7 @@ export default function Countdown() {
   return (
     <ToolLayout
       actions={<>
-        <ShareLink path="/tools/countdown" data={c} title={c.names || c.title} />
+        <ShareLink path="/tools/countdown" data={c} title={[c.names, c.title].filter(Boolean).join(' · ') || 'Countdown'} description={`${whenText(c)} · Live countdown`} preview={<CountdownCard c={c} now={Date.now()} big />} />
         <FullscreenButton onClick={fs.toggle} />
         <ExportButtons busy={busy} onPng={() => run(async () => { await exportNodePng(card.current!, `countdown-${c.date}.png`, 2) })} />
         <ResetButton onReset={reset} />

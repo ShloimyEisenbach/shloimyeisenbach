@@ -72,3 +72,39 @@ describe('clarity summary', () => {
     expect(summarize(null, 'nope')).toMatchObject({ sessions: 0, pages: [] })
   })
 })
+
+import { validTarget, newCode, openShortLink } from '../functions/api/short'
+describe('short links', () => {
+  it('only shortens links to this site’s tools', () => {
+    expect(validTarget('/tools/countdown#d=N4IgpgbmB2AuIC4Q')).toBe(true)
+    expect(validTarget('/tools/countdown')).toBe(true)
+    expect(validTarget('/tools/not-a-tool#d=abc')).toBe(false)
+    expect(validTarget('https://evil.example/tools/countdown')).toBe(false)
+    expect(validTarget('//evil.example')).toBe(false)
+    expect(validTarget('/tools/countdown#d=<script>')).toBe(false)
+    expect(validTarget('/tools/countdown"><x')).toBe(false)
+  })
+  it('makes readable random codes', () => {
+    const c = newCode()
+    expect(c).toMatch(/^[A-Za-z0-9]{7}$/)
+    expect(c).not.toMatch(/[lIO01]/)
+  })
+  it('serves preview tags that send people on to the creation', async () => {
+    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ target: '/tools/countdown#d=abc', title: 'Sarah & David <3', description: 'Sunday', image: 'https://x.supabase.co/storage/v1/object/public/media/share/abc1234.jpg' })))
+    vi.stubGlobal('fetch', fetchMock)
+    const r = await openShortLink({ request: new Request('https://shloimyeisenbach.com/s/abc1234'), env: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', ASSETS: { fetch } } as never })
+    const html = await r.text()
+    expect(html).toContain('<meta property="og:title" content="Sarah &amp; David &lt;3">')
+    expect(html).toContain('og:image" content="https://x.supabase.co/storage/v1/object/public/media/share/abc1234.jpg"')
+    expect(html).toContain('http-equiv="refresh" content="0;url=/tools/countdown#d=abc"')
+    vi.unstubAllGlobals()
+  })
+  it('refuses unknown codes without asking the database', async () => {
+    const fetchMock = vi.fn()
+    vi.stubGlobal('fetch', fetchMock)
+    const r = await openShortLink({ request: new Request('https://shloimyeisenbach.com/s/../../x'), env: { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', ASSETS: { fetch } } as never })
+    expect(r.status).toBe(404)
+    expect(fetchMock).not.toHaveBeenCalled()
+    vi.unstubAllGlobals()
+  })
+})

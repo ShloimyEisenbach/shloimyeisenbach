@@ -10,7 +10,7 @@ keep_vars = true
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studio/*", "/lab/*", "/tools/*"]
+run_worker_first = ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studio/*", "/lab/*", "/tools/*", "/s/*"]
 
 [observability]
 enabled = true

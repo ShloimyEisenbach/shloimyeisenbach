@@ -94,7 +94,7 @@ export default function Invitation() {
     <ToolLayout
       wideControls
       actions={<>
-        <ShareLink path="/tools/invitation" data={shareable} title="Invitation" />
+        <ShareLink path="/tools/invitation" data={shareable} title="Invitation" preview={<div className="flex h-full w-full items-center justify-center" style={{ background: `linear-gradient(135deg, ${c.bg}, ${c.fg}22)` }}><div className="w-[420px] shadow-[0_30px_80px_-30px_rgb(0_0_0/0.5)]"><Card c={{ ...c, photo: null }} /></div></div>} />
         <ExportButtons busy={busy} onPng={() => run(() => exportNodePng(card.current!, 'invitation.png', 3))} onPdf={() => run(() => exportNodePdf(card.current!, 'invitation.pdf', 3, [360, 504]))} />
         <ResetButton onReset={reset} />
       </>}
