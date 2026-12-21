@@ -5,7 +5,7 @@ import { useSite } from '@/lib/site'
 import { useTheme } from '@/lib/theme'
 import type { NavItem } from '@/lib/types'
 import { cn } from '@/lib/utils'
-import { IconClose, IconMenu, IconMoon, IconSearch, IconUser, IconSun } from './Icons'
+import { IconClose, IconMenu, IconMoon, IconUser, IconSun } from './Icons'
 import { DiscoveryButton } from './Discovery'
 import { hasVisitorSession } from '@/lib/analytics'
 import { navLogo } from './fx'
@@ -112,7 +112,6 @@ export function Nav() {
               {contact.map(link)}
             </ul>
             <div className="flex items-center gap-1.5">
-              <button className="btn-icon" onClick={() => window.dispatchEvent(new Event('se:command'))} aria-label="Search (Ctrl K)"><IconSearch /></button>
               <span className="hidden sm:contents"><DiscoveryButton /></span>
               {bundle.settings.accounts_enabled && <span className="hidden sm:contents">{signedIn
                 ? <Link to="/account" className="btn-icon" aria-label="Your account"><IconUser /></Link>
