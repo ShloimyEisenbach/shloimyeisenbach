@@ -8,6 +8,7 @@ export interface Env {
   TURNSTILE_SITE_KEY?: string
   SITE_URL?: string
   GOOGLE_CLIENT_ID?: string
+  CLARITY_API_TOKEN?: string
   ASSETS: { fetch: typeof fetch }
 }
 

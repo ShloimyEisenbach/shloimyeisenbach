@@ -12,6 +12,7 @@ import { onRequestGet as sitemap } from '../functions/sitemap.xml'
 import { onRequestGet as youtube } from '../functions/api/youtube'
 import { onRequestPost as collect } from '../functions/api/collect'
 import { onRequestPost as adminUsers } from '../functions/api/admin-users'
+import { onRequestGet as adminClarity } from '../functions/api/admin-clarity'
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
 import { json, type Env } from '../functions/_lib'
 
@@ -25,6 +26,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/youtube': { GET: youtube },
   '/api/collect': { POST: collect },
   '/api/admin/users': { POST: adminUsers },
+  '/api/admin/clarity': { GET: adminClarity },
   '/api/react': { GET: reactGet, POST: reactPost },
 }
 

@@ -4,6 +4,7 @@ import { Seg } from '@/tools/kit'
 import { Toggle } from './ui'
 import { isNoTrack, setNoTrack } from '@/lib/analytics'
 import { cn } from '@/lib/utils'
+import { ClarityCard } from './ClarityCard'
 
 interface Ev { at: string; kind: string; path: string | null; label: string | null }
 interface Visit { user_email?: string | null; id: string; started_at: string; last_seen: string; country: string | null; region: string | null; city: string | null; source: string | null; device: string | null; browser: string | null; os: string | null; landing: string | null; pages: number; actions: number; events: Ev[] }
@@ -107,6 +108,8 @@ export function Visitors() {
         <Card title="Where they left"><Bars rows={r.exits} label={(p: Report['exits'][number]) => pageName(p.path)} value={(p: Report['exits'][number]) => p.n} /></Card>
         <Card title="Devices" className="lg:col-span-3"><div className="flex flex-wrap gap-2">{r.devices.map((d) => <span key={d.device} className="chip !h-9 !text-[15px] !text-[var(--fg)]">{DEVICE[d.device] ?? d.device} · {r.visits ? Math.round((d.n / r.visits) * 100) : 0}%</span>)}</div></Card>
       </div>
+
+      <ClarityCard />
 
       <section className="min-w-0">
         <h2 className="mb-3 text-xl font-[620]">Visits</h2>

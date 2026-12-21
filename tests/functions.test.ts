@@ -47,3 +47,28 @@ describe('YouTube links', () => {
     expect(youtubeId('not a url')).toBeNull()
   })
 })
+
+import { summarize } from '../functions/api/admin-clarity'
+describe('clarity summary', () => {
+  it('reads totals, signals and per-page frustration from Clarity export data', () => {
+    const totals = [
+      { metricName: 'Traffic', information: [{ totalSessionCount: '120', totalBotSessionCount: '4', distantUserCount: '90', pagesPerSessionPercentage: 2.5 }] },
+      { metricName: 'ScrollDepth', information: [{ averageScrollDepth: 61.2 }] },
+      { metricName: 'EngagementTime', information: [{ totalTime: '200', activeTime: '75' }] },
+      { metricName: 'RageClickCount', information: [{ sessionsCount: '120', sessionsWithMetricPercentage: 3.3, subTotal: '7' }] },
+    ]
+    const pages = [
+      { metricName: 'Traffic', information: [{ totalSessionCount: '80', Url: 'https://shloimyeisenbach.com/' }, { totalSessionCount: '20', Url: 'https://shloimyeisenbach.com/tools?x=1' }] },
+      { metricName: 'DeadClickCount', information: [{ subTotal: '5', Url: 'https://shloimyeisenbach.com/tools' }] },
+    ]
+    const s = summarize(totals, pages)
+    expect(s).toMatchObject({ sessions: 120, bots: 4, users: 90, pages_per_session: 2.5, scroll_depth: 61.2, active_time: 75 })
+    expect(s.signals.find((x) => x.metric === 'RageClickCount')).toEqual({ metric: 'RageClickCount', count: 7, sessions_pct: 3.3 })
+    expect(s.signals.find((x) => x.metric === 'DeadClickCount')?.count).toBe(0)
+    expect(s.pages[0]).toMatchObject({ url: '/', sessions: 80 })
+    expect(s.pages.find((p) => p.url === '/tools')).toMatchObject({ sessions: 20, dead: 5 })
+  })
+  it('survives empty or broken responses', () => {
+    expect(summarize(null, 'nope')).toMatchObject({ sessions: 0, pages: [] })
+  })
+})
