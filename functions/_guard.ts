@@ -22,6 +22,12 @@ export function suspicious(pathname: string, search: string): string | null {
   return null
 }
 
+/** Cloudflare's own networks are shared by many harmless services, so they're never banned forever. */
+const SHARED_ASN = new Set([13335, 209242])
+/** Rented servers and hosting companies, where hacking bots run. Real people browse from home and mobile networks instead. */
+const CLOUD = /amazon|aws|google (?:llc|cloud)|microsoft|azure|digitalocean|linode|akamai|ovh|hetzner|vultr|choopa|contabo|leaseweb|oracle|alibaba|tencent|huawei cloud|scaleway|m247|hostinger|ionos|godaddy|namecheap|hostwinds|colocrossing|psychz|quadranet|datacamp|cdn77|g-?core|kamatera|upcloud|netcup|aeza|stark industries|pfcloud|frantech|buyvm|servers\.com|zenlayer|hivelocity|ponynet|ipxo|limestone|sharktech|serverion|worldstream|nforce|hostkey|selectel|timeweb|beget|alexhost|ucloud|cloud|hosting|host\b|datacenter|data cent|server|vps\b|dedicated/i
+export const isCloudNetwork = (asn: number, org: string) => !SHARED_ASN.has(asn) && CLOUD.test(org)
+
 export const maskIp = (ip: string) => ip.includes(':') ? ip.split(':').slice(0, 3).join(':') + ':…' : ip.split('.').slice(0, 3).join('.') + '.x'
 
 const TRUST = 'se_trust'
@@ -43,11 +49,13 @@ async function trusted(request: Request, env: Env) {
   return (await hmac(env.SUPABASE_SERVICE_ROLE_KEY || '', `trust:${m[1]}`)) === m[2]
 }
 
-export interface Who { hash: string; mask: string; country: string }
+export interface Who { hash: string; mask: string; country: string; network: string; cloud: boolean }
 async function who(request: Request, env: Env): Promise<Who | null> {
   const ip = request.headers.get('cf-connecting-ip')
   if (!ip || !env.SUPABASE_SERVICE_ROLE_KEY) return null
-  return { hash: await sha256(`${ip}|${env.SUPABASE_SERVICE_ROLE_KEY.slice(-16)}`), mask: maskIp(ip), country: String((request as any).cf?.country || '').slice(0, 2) }
+  const cf = (request as any).cf || {}
+  const network = String(cf.asOrganization || '').slice(0, 80)
+  return { hash: await sha256(`${ip}|${env.SUPABASE_SERVICE_ROLE_KEY.slice(-16)}`), mask: maskIp(ip), country: String(cf.country || '').slice(0, 2), network, cloud: isCloudNetwork(Number(cf.asn) || 0, network) }
 }
 
 const rpc = (env: Env, fn: string, body: unknown) => fetch(`${supaUrl(env)}/rest/v1/rpc/${fn}`, { method: 'POST', headers: authHeaders(env.SUPABASE_SERVICE_ROLE_KEY!), body: JSON.stringify(body) })
@@ -64,14 +72,40 @@ async function blockList(env: Env, waitUntil: (p: Promise<unknown>) => void): Pr
   return new Set(list)
 }
 
+/** Hacking attempts from rented servers are banned forever; from home and mobile networks, 24 hours and then 7 days. */
 export async function block(env: Env, w: Who, reason: string, path: string) {
-  await rpc(env, 'security_block', { p_hash: w.hash, p_mask: w.mask, p_country: w.country, p_reason: reason, p_path: path }).catch(() => {})
+  const base = { p_hash: w.hash, p_mask: w.mask, p_country: w.country, p_reason: reason, p_path: path }
+  const r = await rpc(env, 'security_block', { ...base, p_forever: w.cloud, p_network: w.network || null }).catch(() => null)
+  // Database not updated with 0013 yet: block the ordinary way
+  if (r && !r.ok) await rpc(env, 'security_block', base).catch(() => {})
   await cache().put(blockKey(w.hash), new Response('1', { headers: { 'cache-control': 'max-age=60' } })).catch(() => {})
 }
 
 const blockedPage = (api: boolean) => withSecurity(api
   ? new Response(JSON.stringify({ error: 'Access from your connection has been paused because of unusual activity.' }), { status: 403, headers: { 'content-type': 'application/json' } })
   : new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Access paused</title><body style="font:16px system-ui;display:grid;place-items:center;min-height:100vh;margin:0;background:#000;color:#f5f5f7;text-align:center;padding:24px"><div><h1 style="font-weight:600">Access paused</h1><p style="opacity:.7">Access from your connection has been paused because of unusual activity. Try again later.</p></div>', { status: 403, headers: { 'content-type': 'text/html; charset=utf-8' } }))
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
+export const TRAP_SECONDS = 90
+/**
+ * Bot trap: answers a hacking tool very slowly (a few bytes every 5 seconds for about 90 seconds,
+ * close to the longest Cloudflare keeps a connection open), so it sits waiting instead of attacking.
+ * Waiting uses no processing time on the free plan.
+ */
+export function tarpit(waitUntil: (p: Promise<unknown>) => void, seconds = TRAP_SECONDS, step = 5000) {
+  const { readable, writable } = new TransformStream<Uint8Array, Uint8Array>()
+  const w = writable.getWriter(), enc = new TextEncoder()
+  waitUntil((async () => {
+    try {
+      await w.write(enc.encode('<!doctype html><html><head><title>Loading</title>'))
+      for (let t = 0; t < seconds * 1000; t += step) { await sleep(step); await w.write(enc.encode('<!-- -->\n')) }
+      await w.write(enc.encode('</head><body></body></html>'))
+      await w.close()
+    } catch { /* the bot gave up */ }
+  })())
+  // Not compressible, so Cloudflare passes each piece through as it's written instead of collecting them
+  return new Response(readable, { status: 200, headers: { 'content-type': 'application/octet-stream', 'cache-control': 'no-store', 'x-robots-tag': 'noindex' } })
+}
 
 /** Call first for every request. Returns a response to send instead (blocked), or null to carry on. */
 export async function guard(request: Request, env: Env, waitUntil: (p: Promise<unknown>) => void): Promise<Response | null> {
@@ -87,11 +121,12 @@ export async function guard(request: Request, env: Env, waitUntil: (p: Promise<u
   const c = cache()
   const note = await c.match(blockKey(w.hash)).catch(() => undefined)
   const isBlocked = note ? (await note.text()) === '1' : (await blockList(env, waitUntil)).has(w.hash)
-  if (isBlocked) return blockedPage(api)
+  const probe = PROBE.test(url.pathname)
+  if (isBlocked) return probe ? tarpit(waitUntil) : blockedPage(api)
 
   // Unmistakable attack traffic: block now
   const why = suspicious(url.pathname, url.search)
-  if (why) { await block(env, w, why, (url.pathname + url.search).slice(0, 200)); return blockedPage(api) }
+  if (why) { await block(env, w, why, (url.pathname + url.search).slice(0, 200)); return probe ? tarpit(waitUntil) : blockedPage(api) }
 
   // Flooding the API
   if (api) {

@@ -133,3 +133,23 @@ describe('automatic blocking', () => {
     expect(maskIp('2001:db8:abcd:12::1')).toBe('2001:db8:abcd:…')
   })
 })
+
+import { isCloudNetwork, tarpit } from '../functions/_guard'
+describe('permanent bans and the bot trap', () => {
+  it('bans rented servers forever, but not homes, phones or Cloudflare', () => {
+    for (const org of ['DIGITALOCEAN-ASN', 'Amazon.com, Inc.', 'Akamai Connected Cloud', 'OVH SAS', 'Hetzner Online GmbH', 'M247 Europe SRL', 'Contabo GmbH', 'Google LLC'])
+      expect(isCloudNetwork(1, org), org).toBe(true)
+    for (const org of ['Verizon Business', 'T-Mobile USA, Inc.', 'Comcast Cable Communications, LLC', 'Partner Communications Ltd.', 'Bezeq International', 'Charter Communications Inc', 'British Telecommunications PLC', ''])
+      expect(isCloudNetwork(1, org), org).toBe(false)
+    expect(isCloudNetwork(13335, 'Cloudflare, Inc.')).toBe(false)
+  })
+  it('the trap answers slowly and then finishes', async () => {
+    const pending: Promise<unknown>[] = []
+    const res = tarpit((p) => pending.push(p), 0.05, 10)
+    expect(res.status).toBe(200)
+    const text = await res.text()
+    await Promise.all(pending)
+    expect(text.startsWith('<!doctype html>')).toBe(true)
+    expect(text.endsWith('</html>')).toBe(true)
+  })
+})
