@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { logEvent } from '@/lib/analytics'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
-import { CommandMenu, useCommandMenu } from '@/components/CommandMenu'
 import { Footer } from '@/components/Footer'
 import { Nav } from '@/components/Nav'
 import { PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
@@ -35,7 +34,6 @@ const Card = lazy(() => import('@/pages/Card'))
 const Admin = lazy(() => import('@/admin/AdminApp'))
 
 function PublicSite() {
-  const cmd = useCommandMenu()
   const loc = useLocation()
   useEffect(() => { logEvent('page') }, [loc.pathname])
   const bare = ['/links', '/card'].includes(loc.pathname)
@@ -87,7 +85,6 @@ function PublicSite() {
       </main>
       {!immersive && <Footer />}
       {!immersive && <UniverseReturn />}
-      <CommandMenu open={cmd.open} onClose={() => cmd.setOpen(false)} />
     </div>
   )
 }
