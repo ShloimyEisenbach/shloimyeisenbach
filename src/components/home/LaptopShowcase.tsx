@@ -46,7 +46,9 @@ export function LaptopShowcase() {
   useEffect(() => { api.current?.setVisible(on) }, [on, ready])
   useMotionValueEvent(p, 'change', (v) => api.current?.setProgress(v))
 
-  const textOpacity = useTransform(p, [0, 0.06, 0.18, 0.26], [0, 1, 1, 0])
+  // Tall phone screens have room above the laptop, so the title stays while the lid opens
+  const tall = typeof window !== 'undefined' && innerWidth / innerHeight < 0.9
+  const textOpacity = useTransform(p, tall ? [0, 0.06, 0.55, 0.66] : [0, 0.06, 0.18, 0.26], [0, 1, 1, 0])
   const textY = useTransform(p, [0, 0.1], [40, 0])
   const fade = useTransform(p, [0.9, 1], [0, 1])
   const caption = useTransform(p, [0.62, 0.72, 0.84, 0.9], [0, 1, 1, 0])
@@ -60,7 +62,7 @@ export function LaptopShowcase() {
         ) : (
           <div ref={stage} className="absolute inset-0"><CssLaptop p={p} shot={shot} /></div>
         )}
-        <motion.div className="pointer-events-none absolute inset-x-0 top-[14vh] text-center" style={{ opacity: textOpacity, y: textY }}>
+        <motion.div className="pointer-events-none absolute inset-x-0 top-[max(5.5rem,11vh)] text-center sm:top-[14vh]" style={{ opacity: textOpacity, y: textY }}>
           <h2 className="wrap text-[clamp(2.2rem,5.6vw,5rem)] font-[640] leading-[0.98] tracking-[-0.05em]"><span className="liquid-metal">{a.laptop_title}</span></h2>
           <p className="wrap mt-4 max-w-xl text-lg muted">{a.laptop_caption}</p>
         </motion.div>

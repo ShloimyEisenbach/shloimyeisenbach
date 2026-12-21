@@ -113,7 +113,18 @@ export function createLaptop(host: HTMLElement, opts: { screen: string | null; f
     screen.getWorldPosition(screenCenter)
     const aspect = camera.aspect
     const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
-    // Distance at which the whole laptop (plus a small margin) fits across the screen: matters on tall phone screens
+    if (aspect < 0.9) {
+      // Tall phone screens: a raised three-quarter view of the whole laptop (it fills more of a tall screen
+      // than a straight-on view), drifting a little closer as the display turns on. Never cropped.
+      const whole = (W * 0.53) / (tanV * aspect)
+      const dist = lerp(whole * 1.22, whole * 1.03, open)
+      const tilt = lerp(0.62, 0.42, open) // radians above the horizon: from above while closed, lower once open
+      look.set(0, lerp(0.25, 0.62, open), 0)
+      camera.position.set(0, look.y + Math.sin(tilt) * dist, Math.cos(tilt) * dist)
+      camera.lookAt(look)
+      return
+    }
+    // Distance at which the whole laptop (plus a small margin) fits across the screen
     const wholeDist = (W * 0.56) / (tanV * aspect)
     const fitDist = Math.max((SH / 2) / tanV * Math.max(1, (SW / SH) / aspect) * 0.92, aspect < 1 ? wholeDist * 0.98 : 0)
     const k = Math.max(1, wholeDist / 7.8)
@@ -127,8 +138,15 @@ export function createLaptop(host: HTMLElement, opts: { screen: string | null; f
   }
   function render() { layout(progress, performance.now() - t0); renderer.render(scene, camera) }
   const loop = () => { render(); raf = visible && !document.hidden ? requestAnimationFrame(loop) : 0 }
-  const resize = () => { camera.aspect = host.clientWidth / host.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(host.clientWidth, host.clientHeight); render() }
+  const resize = () => {
+    const w = host.clientWidth, h = host.clientHeight
+    camera.aspect = w / h
+    // Tall phone screens: move the laptop a little below the middle, under the section title
+    if (camera.aspect < 0.9) camera.setViewOffset(w, h, 0, -h * 0.17, w, h); else camera.clearViewOffset()
+    camera.updateProjectionMatrix(); renderer.setSize(w, h); render()
+  }
   addEventListener('resize', resize)
+  resize()
   const onVis = () => { if (!document.hidden && visible && !raf) raf = requestAnimationFrame(loop) }
   document.addEventListener('visibilitychange', onVis)
   raf = requestAnimationFrame(loop)
