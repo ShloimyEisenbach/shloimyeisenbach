@@ -83,6 +83,10 @@ function Scene({ items, selected, onSelect }: { items: CatalogItem[]; selected: 
     const scene = new THREE.Scene()
     scene.fog = new THREE.FogExp2(0x000000, 0.06)
     const camera = new THREE.PerspectiveCamera(55, el.clientWidth / el.clientHeight, 0.1, 100)
+    // Lower the map below the heading and filters, and stand further back (more so on tall screens) so it clears the controls
+    let portrait = false
+    const fitView = () => { if (!el.clientHeight) return; const a = el.clientWidth / el.clientHeight; portrait = a < 0.9; camera.setViewOffset(el.clientWidth, el.clientHeight, 0, -el.clientHeight * (portrait ? 0.1 : 0.09), el.clientWidth, el.clientHeight); camera.updateProjectionMatrix() }
+    fitView()
     let dist = 11, yaw = 0.3, pitch = 0.15, tYaw = yaw, tPitch = pitch, tDist = dist
     const nodes = layout(items)
     // glow sprite
@@ -129,9 +133,11 @@ function Scene({ items, selected, onSelect }: { items: CatalogItem[]; selected: 
     }
     const up = (e: PointerEvent) => { dragging = false; if (moved < 6) { const i = pick(e.clientX, e.clientY); onSelect(i >= 0 ? nodes[i].item : null) } }
     const wheel = (e: WheelEvent) => { e.preventDefault(); tDist = Math.max(4, Math.min(20, tDist + e.deltaY * 0.01)); idle = 0 }
-    const resize = () => { renderer.setSize(el.clientWidth, el.clientHeight); camera.aspect = el.clientWidth / el.clientHeight; camera.updateProjectionMatrix(); mat.uniforms.scale.value = el.clientHeight * 0.9 }
+    const resize = () => { renderer.setSize(el.clientWidth, el.clientHeight); camera.aspect = el.clientWidth / el.clientHeight; fitView(); mat.uniforms.scale.value = el.clientHeight * 0.9 }
     renderer.domElement.addEventListener('pointerdown', down); window.addEventListener('pointermove', move); window.addEventListener('pointerup', up)
-    renderer.domElement.addEventListener('wheel', wheel, { passive: false }); window.addEventListener('resize', resize)
+    renderer.domElement.addEventListener('wheel', wheel, { passive: false })
+    // Measure the map's own box (it can start at zero size and settle later), not just the window
+    const ro = new ResizeObserver(resize); ro.observe(el)
     const v = new THREE.Vector3()
     let frame = 0
     const loop = () => {
@@ -141,7 +147,7 @@ function Scene({ items, selected, onSelect }: { items: CatalogItem[]; selected: 
       if (!dragging && idle > 120) tYaw += 0.0012
       const s = selRef.current
       const focus = s ? nodes.find((n) => n.item.id === s.id)?.pos : null
-      yaw += (tYaw - yaw) * 0.08; pitch += (tPitch - pitch) * 0.08; dist += ((focus ? Math.min(tDist, 7) : tDist) - dist) * 0.06
+      yaw += (tYaw - yaw) * 0.08; pitch += (tPitch - pitch) * 0.08; dist += ((focus ? Math.min(tDist, 7) : tDist * (portrait ? 1.45 : 1.12)) - dist) * 0.06
       const target = focus ?? new THREE.Vector3(0, -0.4, 0)
       camera.position.set(target.x + dist * Math.cos(pitch) * Math.sin(yaw), target.y + dist * Math.sin(pitch), target.z + dist * Math.cos(pitch) * Math.cos(yaw))
       camera.lookAt(target)
@@ -157,7 +163,7 @@ function Scene({ items, selected, onSelect }: { items: CatalogItem[]; selected: 
     loop()
     return () => {
       cancelAnimationFrame(raf)
-      renderer.domElement.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); window.removeEventListener('resize', resize)
+      renderer.domElement.removeEventListener('pointerdown', down); window.removeEventListener('pointermove', move); window.removeEventListener('pointerup', up); ro.disconnect()
       geo.dispose(); mat.dispose(); tex.dispose(); dust.dispose(); lines.geometry.dispose(); renderer.dispose(); el.removeChild(renderer.domElement)
     }
   }, [items.map((i) => i.id).join('|')])
@@ -173,7 +179,7 @@ function Scene({ items, selected, onSelect }: { items: CatalogItem[]; selected: 
 function Flat({ items, selected, onSelect }: { items: CatalogItem[]; selected: CatalogItem | null; onSelect: (i: CatalogItem | null) => void }) {
   const nodes = layout(items).map((n) => ({ ...n, x: 50 + n.pos.x * 11 + n.pos.z * 3, y: 55 - n.pos.y * 11 }))
   return (
-    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" className="absolute inset-0 h-full w-full" role="list" aria-label="Constellation of my work" onClick={(e) => e.target === e.currentTarget && onSelect(null)}>
+    <svg viewBox="0 0 100 100" preserveAspectRatio="xMidYMid meet" className="absolute inset-x-0 bottom-28 top-[290px] h-auto w-full md:inset-0 md:h-full" role="list" aria-label="Constellation of my work" onClick={(e) => e.target === e.currentTarget && onSelect(null)}>
       {GROUPS.map((g) => { const ns = nodes.filter((n) => n.item.group === g); return ns.slice(1).map((n, i) => <line key={n.item.id} x1={ns[i].x} y1={ns[i].y} x2={n.x} y2={n.y} stroke="rgba(160,165,175,0.25)" strokeWidth="0.12" />) })}
       {GROUPS.map((g) => { const c = CENTER[g]; return nodes.some((n) => n.item.group === g) ? <text key={g} x={50 + c[0] * 11 + c[2] * 3} y={55 - c[1] * 11 - 16} textAnchor="middle" fontSize="2.2" fill="rgba(255,255,255,0.45)">{GROUP_LABEL[g]}</text> : null })}
       {nodes.map((n) => (

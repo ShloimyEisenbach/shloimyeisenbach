@@ -71,9 +71,9 @@ export function Hero({ name, tagline }: { name: string; tagline: string }) {
         <div aria-hidden className="pointer-events-none absolute inset-0 bg-[radial-gradient(60%_50%_at_50%_45%,color-mix(in_srgb,var(--accent-2)_14%,transparent),transparent_70%)]" />
         <div aria-hidden className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-[var(--bg)] to-transparent" />
 
-        <div className="wrap relative flex h-full flex-col justify-end pb-[14vh] pt-32">
+        <div className="wrap relative flex h-full flex-col justify-end pb-[14vh] pt-32 [@media(max-height:559px)]:pb-[8vh] [@media(max-height:559px)]:pt-20">
           <motion.div ref={nameRef} className="origin-top-left will-change-transform" style={pinned ? { x, y, scale, opacity: nameOpacity } : undefined}>
-            <h1 aria-label={name} className="display select-none text-[clamp(3.6rem,15.5vw,15rem)] uppercase">
+            <h1 aria-label={name} className="display select-none text-[clamp(2.6rem,min(15.5vw,24svh),15rem)] uppercase">
               {lines.map((line, li) => <ChromeLine key={li} text={line} line={li} arrived={arrived} shift={shift} still={m.still} />)}
             </h1>
           </motion.div>
@@ -97,7 +97,7 @@ export function Hero({ name, tagline }: { name: string; tagline: string }) {
             </motion.div>
             {/* The tagline, one sentence at a time, while particles rush past */}
             <div className="pointer-events-none absolute inset-0 grid place-items-center px-6">
-              <p className="text-center text-[clamp(2.2rem,6.4vw,6rem)] font-[620] leading-[1.02] tracking-[-0.05em]">
+              <p className="text-center text-[clamp(1.8rem,min(6.4vw,11svh),6rem)] font-[620] leading-[1.02] tracking-[-0.05em]">
                 {sentences.map((s, i) => <Sentence key={i} text={s} p={p} i={i} n={sentences.length} />)}
               </p>
             </div>

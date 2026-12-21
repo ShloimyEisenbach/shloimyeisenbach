@@ -232,7 +232,8 @@ export function createSolarSystem(host: HTMLElement, opts: { planets: SolarPlane
     camera.aspect = W / H
     fit = Math.min(1.9, Math.max(1, 1.02 / camera.aspect))
     // On portrait screens, lower the system a little so the heading above it has room
-    if (camera.aspect < 0.9) camera.setViewOffset(W, H, 0, -H * 0.07, W, H); else camera.clearViewOffset()
+    // Portrait and very short screens: lower the system so the heading above it has room
+    if (camera.aspect < 0.9) camera.setViewOffset(W, H, 0, -H * 0.07, W, H); else if (H < 560) camera.setViewOffset(W, H, 0, -H * 0.1, W, H); else camera.clearViewOffset()
     camera.updateProjectionMatrix(); renderer.setSize(W, H)
   }
   const ro = new ResizeObserver(resize); ro.observe(host)
