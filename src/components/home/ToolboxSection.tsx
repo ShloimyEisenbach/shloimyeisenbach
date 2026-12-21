@@ -1,5 +1,5 @@
 import { AnimatePresence, motion, useScroll, useTransform, type MotionValue } from 'motion/react'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useMotionLevel } from '@/lib/appearance'
 import { enabledTools } from '@/lib/catalog'
@@ -40,7 +40,7 @@ function Stage({ tools, title }: { tools: Tool[]; title: string }) {
   const list = tools.slice(0, 24)
   const cols = size.w >= 1100 ? 8 : size.w >= 800 ? 6 : size.w >= 480 ? 5 : 4
   const rows = Math.ceil(list.length / cols)
-  const cellW = Math.min(150, (size.w - 40) / cols), cellH = Math.min(150, (size.h * 0.62) / rows)
+  const cellW = Math.min(150, (size.w - 40) / cols), cellH = Math.min(150, Math.max(size.w < 800 ? 128 : 0, (size.h * 0.62) / rows))
   const centerGlow = useTransform(p, [0, 0.15, 0.6, 0.78], [0.4, 1, 1, 0])
   const centerScale = useTransform(p, [0, 0.2, 0.6, 0.78], [0.7, 1, 1, 0.4])
   const headOpacity = useTransform(p, [0.7, 0.82], [0, 1])
@@ -96,7 +96,7 @@ function StageItem({ t, p, i, n, grid, orbit, cellW }: { t: Tool; p: MotionValue
     <motion.div className="absolute left-1/2 top-1/2" style={{ x, y, scale, opacity }}>
       <Link to={`/tools/${t.slug}`} className="group -mt-8 flex flex-col items-center gap-2" style={{ width: cellW, marginLeft: -cellW / 2 }}>
         <motion.span style={{ rotate }} className="tile grid h-14 w-14 place-items-center rounded-[18px] text-xl transition-transform duration-300 group-hover:scale-110 group-hover:shadow-[0_0_30px_color-mix(in_srgb,var(--accent-2)_50%,transparent)]" aria-hidden>{t.glyph}</motion.span>
-        <motion.span style={{ opacity: label }} className="line-clamp-2 w-full break-words px-0.5 text-center text-[12px] font-medium leading-tight [hyphens:auto]">{t.title}</motion.span>
+        <FitLabel opacity={label} width={cellW}>{t.title}</FitLabel>
       </Link>
     </motion.div>
   )
@@ -195,4 +195,18 @@ function ToolRow({ t }: { t: Tool }) {
       <span className="min-w-0"><span className="block font-medium">{t.title}</span><span className="block text-sm muted">{CATEGORY_LABELS[t.category]}</span></span>
     </Link>
   )
+}
+
+/** Tool name under its icon: if a word is too wide for the space (small phones, large phone text), the text shrinks a little instead of colliding. */
+function FitLabel({ children, opacity, width }: { children: string; opacity: MotionValue<number>; width: number }) {
+  const ref = useRef<HTMLSpanElement>(null)
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    el.style.fontSize = ''
+    const base = parseFloat(getComputedStyle(el).fontSize)
+    let size = base
+    while (el.scrollWidth > el.clientWidth + 1 && size > base * 0.7) { size -= 0.5; el.style.fontSize = `${size}px` }
+  }, [children, width])
+  return <motion.span ref={ref} style={{ opacity }} className="line-clamp-2 w-full px-1 text-center text-[12px] font-medium leading-tight [hyphens:manual]">{children}</motion.span>
 }

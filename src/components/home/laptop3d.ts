@@ -112,8 +112,12 @@ export function createLaptop(host: HTMLElement, opts: { screen: string | null; f
     // camera: three-quarter view → straight at the display, close enough that it fills the view
     screen.getWorldPosition(screenCenter)
     const aspect = camera.aspect
-    const fitDist = (SH / 2) / Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)) * Math.max(1, (SW / SH) / aspect) * 0.92
-    camFrom.set(0, 2.4, 7.4)
+    const tanV = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))
+    // Distance at which the whole laptop (plus a small margin) fits across the screen: matters on tall phone screens
+    const wholeDist = (W * 0.56) / (tanV * aspect)
+    const fitDist = Math.max((SH / 2) / tanV * Math.max(1, (SW / SH) / aspect) * 0.92, aspect < 1 ? wholeDist * 0.98 : 0)
+    const k = Math.max(1, wholeDist / 7.8)
+    camFrom.set(0, 2.4 * k, 7.4 * k)
     // normal of the open screen
     const n = new THREE.Vector3(0, 0, 1).applyQuaternion(screen.getWorldQuaternion(new THREE.Quaternion()))
     camTo.copy(screenCenter).addScaledVector(n, fitDist)
