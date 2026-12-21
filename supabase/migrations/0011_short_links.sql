@@ -23,3 +23,4 @@ language sql security definer set search_path = public as $$
   update short_links set hits = hits + 1, last_opened = now() where code = p_code returning *;
 $$;
 revoke all on function public.open_short_link(text) from public, anon, authenticated;
+grant execute on function public.open_short_link(text) to service_role;
