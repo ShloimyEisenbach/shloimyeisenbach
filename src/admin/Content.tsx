@@ -8,7 +8,7 @@ import { IconTrash } from '@/components/Icons'
 import { db, must } from './api'
 import { MediaField } from './Media'
 import { RichEditor } from './RichEditor'
-import { Field, Modal, SortableList, StatusBadge, TagInput, Toggle, confirmDelete, useToast } from './ui'
+import { Field, TitleInput, Modal, SortableList, StatusBadge, TagInput, Toggle, confirmDelete, useToast } from './ui'
 
 export const TYPE_META: Record<ContentType, { label: string; singular: string; path: string; subtypes?: [string, string][] }> = {
   article: { label: 'Articles', singular: 'article', path: '/ideas/' },
@@ -120,7 +120,7 @@ export function ContentEditor() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link to={`/admin/content/${type}`} className="text-sm muted hover:text-[var(--fg)]">{meta.label}</Link>
-        <div className="admin-actions fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t hairline bg-[var(--bg)]/92 p-3 backdrop-blur-xl md:static md:z-auto md:flex-wrap md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none [&>*]:flex-1 md:[&>*]:flex-none">
+        <div className="admin-actions fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t hairline bg-[var(--bg)]/92 p-3 backdrop-blur-xl md:static md:z-auto md:flex-wrap md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none [&>*]:min-w-0 [&>*]:flex-1 [&>*]:!px-2 [&>*]:text-[13.5px] pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-0 md:[&>*]:flex-none md:[&>*]:!px-4 md:[&>*]:text-[14px]">
           <button className="btn btn-ghost btn-sm" onClick={() => setPreview(true)}>Preview</button>
           {item.id && item.status !== 'draft' && <a className="btn btn-ghost btn-sm" href={liveUrl} target="_blank" rel="noreferrer">View live</a>}
           <button className="btn btn-ghost btn-sm" disabled={saving} onClick={() => save(item.status === 'draft' ? undefined : 'draft')}>{item.status === 'draft' ? 'Save draft' : 'Unpublish'}</button>
@@ -131,7 +131,7 @@ export function ContentEditor() {
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid content-start gap-5">
-          <input className="w-full bg-transparent text-[2.2rem] font-[640] tracking-[-0.04em] outline-none placeholder:text-[var(--faint)]" placeholder="Title" value={item.title} onChange={(e) => set('title', e.target.value)} aria-label="Title" />
+          <TitleInput placeholder="Title" label="Title" value={item.title} onChange={(v) => set('title', v)} />
           {type !== 'now' && (
             <Field label="URL" hint={`shloimyeisenbach.com${meta.path}${item.slug || 'your-slug'}`}>
               <input className="input" value={item.slug} onChange={(e) => { setSlugTouched(true); set('slug', slugify(e.target.value)) }} />

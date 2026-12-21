@@ -38,7 +38,7 @@ export const DEFAULT_APPEARANCE: Appearance = {
   background_effects: true,
   cursor_light: true,
   particle_density: 60,
-  mobile: 'reduced',
+  mobile: 'full',
   accent_2: '#8fa3c7',
   about_statement: 'I build businesses, create digital experiences, and turn everyday problems into useful tools.',
   footer_headline: 'Let’s build\nsomething.',
@@ -85,7 +85,7 @@ const isTouch = () => typeof window !== 'undefined' && !forced() && matchMedia('
 export interface MotionLevel {
   /** No scroll-driven or ambient motion at all (reduced-motion preference, intensity 0, or phones set to off) */
   still: boolean
-  /** Phone, tablet, or a low-powered device: lighter effects, no heavy 3D */
+  /** Phone, tablet, or a low-powered device: same effects, drawn at lighter quality (fewer pixels, softer extras) */
   lite: boolean
   /** 0–1 multiplier for distances, speeds and glow */
   amount: number
@@ -107,7 +107,7 @@ export function useMotionLevel(): MotionLevel {
     const effects = a.background_effects && !still
     return {
       still, lite, amount, effects,
-      particles: effects ? (a.particle_density / 60) * (lite ? 0.45 : 1) : 0,
+      particles: effects ? (a.particle_density / 60) * (low ? 0.6 : 1) : 0,
       cursorLight: effects && a.cursor_light && !touch,
     }
   }, [a.intensity, a.mobile, a.background_effects, a.particle_density, a.cursor_light, reduce])

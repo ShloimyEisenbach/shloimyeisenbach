@@ -35,7 +35,7 @@ function Constellation() {
   const [active, setActive] = useState<Set<Group>>(new Set(GROUPS))
   const items = all.filter((i) => active.has(i.group))
   const [sel, setSel] = useState<CatalogItem | null>(null)
-  const lite = useMemo(() => prefersReducedMotion() || !webglOk() || matchMedia('(max-width: 700px), (pointer: coarse)').matches, [])
+  const lite = useMemo(() => prefersReducedMotion() || !webglOk(), [])
   const [mode, setMode] = useState<'3d' | '2d'>(lite ? '2d' : '3d')
   const nav = useNavigate()
   const toggle = (g: Group) => setActive((s) => { const n = new Set(s); n.has(g) ? n.delete(g) : n.add(g); return n.size ? n : new Set(GROUPS) })

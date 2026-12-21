@@ -8,7 +8,7 @@ import { MediaField, MediaPicker } from './Media'
 import { RichEditor } from './RichEditor'
 import { toLocalInput } from './Content'
 import { imageUrl } from '@/lib/drive'
-import { Field, SortableList, StatusBadge, TagInput, Toggle, confirmDelete, useToast } from './ui'
+import { Field, TitleInput, SortableList, StatusBadge, TagInput, Toggle, confirmDelete, useToast } from './ui'
 
 export function ProjectList() {
   const toast = useToast()
@@ -75,7 +75,7 @@ export function ProjectEditor() {
     <div>
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
         <Link to="/admin/projects" className="text-sm muted hover:text-[var(--fg)]">Projects</Link>
-        <div className="admin-actions fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t hairline bg-[var(--bg)]/92 p-3 backdrop-blur-xl md:static md:z-auto md:flex-wrap md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none [&>*]:flex-1 md:[&>*]:flex-none">
+        <div className="admin-actions fixed inset-x-0 bottom-0 z-30 flex gap-2 border-t hairline bg-[var(--bg)]/92 p-3 backdrop-blur-xl md:static md:z-auto md:flex-wrap md:border-0 md:bg-transparent md:p-0 md:backdrop-blur-none [&>*]:min-w-0 [&>*]:flex-1 [&>*]:!px-2 [&>*]:text-[13.5px] pb-[max(0.75rem,env(safe-area-inset-bottom))] md:pb-0 md:[&>*]:flex-none md:[&>*]:!px-4 md:[&>*]:text-[14px]">
           {p.id && p.status !== 'draft' && <a className="btn btn-ghost btn-sm" href={`/projects/${p.slug}`} target="_blank" rel="noreferrer">View live</a>}
           <button className="btn btn-ghost btn-sm" disabled={saving} onClick={() => save(p.status === 'draft' ? undefined : 'draft')}>{p.status === 'draft' ? 'Save draft' : 'Unpublish'}</button>
           <button className="btn btn-primary btn-sm" disabled={saving} onClick={() => save(p.status === 'scheduled' ? undefined : 'publish')}>{p.status === 'published' ? 'Update' : p.status === 'scheduled' ? 'Save schedule' : 'Publish'}</button>
@@ -83,7 +83,7 @@ export function ProjectEditor() {
       </div>
       <div className="grid gap-8 lg:grid-cols-[minmax(0,1fr)_300px]">
         <div className="grid content-start gap-5">
-          <input className="w-full bg-transparent text-[2.2rem] font-[640] tracking-[-0.04em] outline-none placeholder:text-[var(--faint)]" placeholder="Project name" value={p.title} onChange={(e) => set('title', e.target.value)} aria-label="Project name" />
+          <TitleInput placeholder="Project name" label="Project name" value={p.title} onChange={(v) => set('title', v)} />
           <Field label="URL" hint={`/projects/${p.slug || 'your-slug'}`}><input className="input" value={p.slug} onChange={(e) => { setSlugTouched(true); set('slug', slugify(e.target.value)) }} /></Field>
           <Field label="One-line summary"><textarea className="input" rows={2} value={p.summary} onChange={(e) => set('summary', e.target.value)} /></Field>
           <div><div className="mb-1.5 text-sm font-medium">Description</div><RichEditor value={p.description_html} onChange={(v) => set('description_html', v)} /></div>

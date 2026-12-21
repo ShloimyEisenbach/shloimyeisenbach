@@ -1,7 +1,7 @@
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
-import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { IconGrip, IconClose } from '@/components/Icons'
 import { cn } from '@/lib/utils'
@@ -25,6 +25,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
       </div>
     </ToastCtx.Provider>
   )
+}
+
+/** Big title box that wraps onto more lines instead of running off a phone screen. */
+export function TitleInput({ value, onChange, placeholder, label }: { value: string; onChange: (v: string) => void; placeholder: string; label: string }) {
+  const ref = useRef<HTMLTextAreaElement>(null)
+  useLayoutEffect(() => { const t = ref.current; if (t) { t.style.height = 'auto'; t.style.height = `${t.scrollHeight}px` } }, [value])
+  return <textarea ref={ref} rows={1} className="w-full resize-none overflow-hidden bg-transparent text-[clamp(1.6rem,7vw,2.2rem)] font-[640] leading-[1.15] tracking-[-0.04em] outline-none placeholder:text-[var(--faint)]" placeholder={placeholder} value={value} onChange={(e) => onChange(e.target.value.replace(/\n/g, ' '))} onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault() }} aria-label={label} />
 }
 
 export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {

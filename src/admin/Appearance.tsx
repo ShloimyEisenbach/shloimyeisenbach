@@ -56,7 +56,7 @@ export function AppearanceAdmin() {
           <Field label={`Animation intensity — ${a.intensity === 0 ? 'off (still)' : a.intensity < 50 ? 'calm' : a.intensity < 90 ? 'balanced' : 'full cinematic'}`} hint="0 turns off scroll scenes and ambient motion for everyone. Visitors who ask their device for reduced motion always get the still version.">
             <input type="range" min={0} max={100} step={5} value={a.intensity} onChange={(e) => set('intensity', Number(e.target.value))} />
           </Field>
-          <Field label="Phones and tablets" hint="Reduced keeps the scroll scenes but uses lighter effects and the CSS laptop instead of 3D.">
+          <Field label="Phones and tablets" hint="Full: phones get exactly the same animations as computers, including the 3D laptop and the 3D universe. Reduced: the same animations with gentler movement. Still: no motion on phones.">
             <div className="flex flex-wrap gap-2">{(['full', 'reduced', 'off'] as const).map((v) => <button key={v} className="chip capitalize" aria-pressed={a.mobile === v} onClick={() => set('mobile', v)}>{v === 'off' ? 'Still' : v}</button>)}</div>
           </Field>
         </Card>

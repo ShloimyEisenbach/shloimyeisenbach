@@ -31,10 +31,10 @@ export function TimelineAdmin() {
         <button className="btn btn-primary" onClick={() => setEdit({ id: '', date: new Date().toISOString().slice(0, 10), title: '', description: '', kind: 'milestone', link: null, status: 'published', sort_order: 0 })}>New entry</button>
       </div>
       {!items ? <p className="muted">Loading…</p> : !items.length ? <p className="tile rounded-2xl p-10 text-center muted">No entries yet.</p> : (
-        <div className="grid gap-1">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-1">
           {items.map((t) => (
-            <div key={t.id} className="tile flex items-center gap-4 rounded-xl px-4 py-3">
-              <span className="w-24 shrink-0 text-sm tabular-nums muted">{formatDate(t.date, { month: 'short', year: 'numeric' })}</span>
+            <div key={t.id} className="tile flex min-w-0 items-center gap-3 rounded-xl px-4 py-3 sm:gap-4">
+              <span className="w-[4.5rem] shrink-0 sm:w-24 text-sm tabular-nums muted">{formatDate(t.date, { month: 'short', year: 'numeric' })}</span>
               <button className="min-w-0 flex-1 text-left" onClick={() => setEdit(t)}><div className="truncate font-medium">{t.title}</div><div className="truncate text-sm capitalize muted">{t.kind}{t.status === 'draft' ? ' · hidden' : ''}</div></button>
               <button className="btn-icon" onClick={() => remove(t)} aria-label="Delete"><IconTrash /></button>
             </div>

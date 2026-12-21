@@ -10,6 +10,8 @@ import { ParallaxMedia, RevealText, Tilt } from './motion'
 import { prefersReducedMotion } from '@/lib/utils'
 
 gsap.registerPlugin(ScrollTrigger)
+// Phones: the address bar showing and hiding shouldn't restart pinned sections
+ScrollTrigger.config({ ignoreMobileResize: true })
 
 export function PageHeader({ title, lede, children }: { title: string; lede?: string; children?: ReactNode }) {
   return (
@@ -61,7 +63,7 @@ export function HorizontalGallery({ children }: { children: ReactNode }) {
   const section = useRef<HTMLDivElement>(null)
   const track = useRef<HTMLDivElement>(null)
   useLayoutEffect(() => {
-    if (prefersReducedMotion() || matchMedia('(pointer: coarse), (max-width: 900px)').matches) return
+    if (prefersReducedMotion()) return
     const ctx = gsap.context(() => {
       const dist = () => Math.max(0, track.current!.scrollWidth - window.innerWidth + 48)
       if (dist() < 40) return

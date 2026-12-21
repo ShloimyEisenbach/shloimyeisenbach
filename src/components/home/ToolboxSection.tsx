@@ -16,7 +16,7 @@ export function ToolboxSection({ title, subtitle }: { title: string; subtitle?: 
   const { bundle } = useSite()
   const tools = enabledTools(bundle)
   const m = useMotionLevel()
-  const showStage = !m.still && !m.lite && tools.length > 3
+  const showStage = !m.still && tools.length > 3
   return (
     <section id="toolbox" aria-label={title} className="relative">
       {showStage && <Stage tools={tools} title={title} />}
@@ -38,7 +38,7 @@ function Stage({ tools, title }: { tools: Tool[]; title: string }) {
     return () => ro.disconnect()
   }, [])
   const list = tools.slice(0, 24)
-  const cols = size.w >= 1100 ? 8 : size.w >= 800 ? 6 : 5
+  const cols = size.w >= 1100 ? 8 : size.w >= 800 ? 6 : size.w >= 480 ? 5 : 4
   const rows = Math.ceil(list.length / cols)
   const cellW = Math.min(150, (size.w - 40) / cols), cellH = Math.min(150, (size.h * 0.62) / rows)
   const centerGlow = useTransform(p, [0, 0.15, 0.6, 0.78], [0.4, 1, 1, 0])
@@ -96,7 +96,7 @@ function StageItem({ t, p, i, n, grid, orbit, cellW }: { t: Tool; p: MotionValue
     <motion.div className="absolute left-1/2 top-1/2" style={{ x, y, scale, opacity }}>
       <Link to={`/tools/${t.slug}`} className="group -mt-8 flex flex-col items-center gap-2" style={{ width: cellW, marginLeft: -cellW / 2 }}>
         <motion.span style={{ rotate }} className="tile grid h-14 w-14 place-items-center rounded-[18px] text-xl transition-transform duration-300 group-hover:scale-110 group-hover:shadow-[0_0_30px_color-mix(in_srgb,var(--accent-2)_50%,transparent)]" aria-hidden>{t.glyph}</motion.span>
-        <motion.span style={{ opacity: label }} className="line-clamp-2 px-1 text-center text-[12px] font-medium leading-tight">{t.title}</motion.span>
+        <motion.span style={{ opacity: label }} className="line-clamp-2 w-full break-words px-0.5 text-center text-[12px] font-medium leading-tight [hyphens:auto]">{t.title}</motion.span>
       </Link>
     </motion.div>
   )

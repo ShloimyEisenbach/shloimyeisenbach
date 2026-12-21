@@ -20,7 +20,7 @@ export function LaptopShowcase() {
   const { scrollYProgress: p } = useScroll({ target: section, offset: ['start start', 'end end'] })
   const near = useNearViewport(section, '800px')
   const on = useOnScreen(stage, '100px')
-  const three = !m.still && !m.lite && webglAvailable()
+  const three = !m.still && webglAvailable()
   const featured = bundle.projects.find((x) => x.featured && (x.cover_url || x.gallery[0]))
   const shotSrc = a.laptop_screen || featured?.cover_url || featured?.gallery[0] || null
   const shot = shotSrc ? imageUrl(shotSrc, 1800) : null
