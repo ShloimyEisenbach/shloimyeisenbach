@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { cn } from '@/lib/utils'
 import { imageUrl } from '@/lib/drive'
 
@@ -5,7 +6,9 @@ function hash(s: string) { let h = 2166136261; for (let i = 0; i < s.length; i++
 
 /** Shows the cover image, or a unique generated metallic composition derived from the item's slug. */
 export function Cover({ src, seed, alt = '', className, label }: { src?: string | null; seed: string; alt?: string; className?: string; label?: string }) {
-  if (src) return <img src={imageUrl(src, 1600)!} referrerPolicy="no-referrer" alt={alt} loading="lazy" decoding="async" className={cn('h-full w-full object-cover', className)} />
+  // If the image can't load (moved, private, blocked), show the generated artwork instead of a broken image
+  const [failed, setFailed] = useState<string | null>(null)
+  if (src && failed !== src) return <img src={imageUrl(src, 1600)!} referrerPolicy="no-referrer" alt={alt} loading="lazy" decoding="async" onError={() => setFailed(src)} className={cn('h-full w-full object-cover', className)} />
   const h = hash(seed)
   const a = h % 360, b = (h >> 8) % 100, c = (h >> 16) % 100
   const shape = h % 3

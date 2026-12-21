@@ -74,7 +74,7 @@ export function SolarSystemView({ zoom, back, className, full }: { zoom?: Motion
       ) : <FlatSystem planets={planets} onPick={go} />}
 
       <div className="absolute bottom-4 right-4 z-10 flex gap-2">
-        {three && document.fullscreenEnabled && <button onClick={toggleFull} className="h-9 rounded-full bg-white/10 px-4 text-[13px] text-white/85 backdrop-blur-md ring-1 ring-white/15 hover:bg-white/20">{isFull ? 'Exit full screen' : 'Full screen'}</button>}
+        {three && document.fullscreenEnabled && <button onClick={toggleFull} className={cn('h-9 rounded-full bg-white/10 px-4 text-[13px] text-white/85 backdrop-blur-md ring-1 ring-white/15 hover:bg-white/20', !full && !isFull && 'hidden sm:block')}>{isFull ? 'Exit full screen' : 'Full screen'}</button>}
       </div>
       {three && <p className="pointer-events-none absolute bottom-4 left-1/2 hidden sm:block -translate-x-1/2 whitespace-nowrap text-[12px] text-white/45">{full ? 'Drag to turn · tap a planet to fly there' : 'Drag to turn · scroll to zoom · tap a planet'}</p>}
       {flying && (

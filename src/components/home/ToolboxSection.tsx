@@ -68,7 +68,7 @@ function Stage({ tools, title }: { tools: Tool[]; title: string }) {
             return <StageItem key={t.slug} t={t} p={p} i={i} n={list.length} grid={[gx, gy]} orbit={[rx, ry]} cellW={cellW} />
           })}
         </div>
-        <motion.a href="#all-tools" className="btn btn-ghost btn-sm absolute bottom-6 left-1/2 -translate-x-1/2" style={{ opacity: headOpacity }}>Search all tools ↓</motion.a>
+        <motion.a href="#all-tools" className="btn btn-ghost btn-sm absolute bottom-6 left-1/2 -translate-x-1/2 whitespace-nowrap" style={{ opacity: headOpacity }}>Search all tools ↓</motion.a>
       </div>
     </div>
   )

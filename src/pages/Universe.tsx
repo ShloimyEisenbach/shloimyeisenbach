@@ -204,7 +204,7 @@ export default function Universe() {
           </div>
         </section>
       ) : <Constellation />}
-      <div className="absolute bottom-14 left-1/2 z-20 flex -translate-x-1/2 gap-1 rounded-full bg-white/10 p-1 text-[13px] backdrop-blur-md ring-1 ring-white/15" role="tablist" aria-label="Universe view">
+      <div className="absolute bottom-14 left-1/2 z-20 flex w-max -translate-x-1/2 gap-1 whitespace-nowrap rounded-full bg-white/10 p-1 text-[13px] backdrop-blur-md ring-1 ring-white/15" role="tablist" aria-label="Universe view">
         <button role="tab" aria-selected={view === 'solar'} onClick={() => setView('solar')} className={cn('h-8 rounded-full px-4 transition', view === 'solar' ? 'bg-white text-black' : 'text-white/75')}>Solar system</button>
         <button role="tab" aria-selected={view === 'map'} onClick={() => setView('map')} className={cn('h-8 rounded-full px-4 transition', view === 'map' ? 'bg-white text-black' : 'text-white/75')}>Everything I’ve made</button>
       </div>

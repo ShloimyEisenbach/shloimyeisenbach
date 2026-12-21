@@ -15,9 +15,11 @@ export function Footer() {
   const a = useAppearance()
   const m = useMotionLevel()
   const ref = useRef<HTMLElement>(null)
-  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start end', 'end end'] })
-  const y = useTransform(p, [0, 1], ['-35%', '0%'])
-  const scale = useTransform(p, [0, 1], [0.94, 1])
+  // The reveal finishes once the footer's top reaches the upper part of the screen, and never shifts the
+  // content further than the space above the headline, so nothing is hidden however tall the footer is
+  const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start end', 'start 35%'] })
+  const y = useTransform(p, [0, 1], [-140, 0])
+  const scale = useTransform(p, [0, 1], [0.96, 1])
   const lines = a.footer_headline.split('\n').filter(Boolean)
   const email = s.email_public || s.socials.find((l) => l.url.startsWith('mailto:'))?.url.replace('mailto:', '') || ''
   const [copied, setCopied] = useState(false)
@@ -28,16 +30,16 @@ export function Footer() {
       <div aria-hidden className="relative z-10 h-12 rounded-b-[48px] bg-[var(--bg)] shadow-[0_30px_60px_-20px_rgb(0_0_0/0.5)]" />
       <motion.div className="relative -mt-12 bg-[color-mix(in_srgb,var(--fg)_4%,var(--bg))]" style={m.still ? undefined : { y, scale }}>
         {m.particles > 0 && <Starfield density={m.particles * 0.5} className="opacity-60" />}
-        <div className="wrap relative pb-10 pt-[18vh]">
+        <div className="wrap relative pb-10 pt-[max(170px,18vh)]">
           <h2 className="text-[clamp(3.2rem,13vw,12rem)] font-[680] uppercase leading-[0.86] tracking-[-0.06em]">
             {lines.map((l, i) => <span key={i} className="liquid-metal chrome-sweep loop block" data-text={l} style={{ animationDelay: `${i * 0.6}s` }}>{l}</span>)}
           </h2>
           <div className="mt-14 flex flex-wrap items-center gap-4">
             <Magnetic strength={0.5}><Link to="/contact" className="btn btn-primary !h-16 !px-9 !text-[1.05rem]">Start a project <span aria-hidden>→</span></Link></Magnetic>
             {email && (
-              <button onClick={copy} className="group relative h-16 rounded-full px-6 text-[clamp(1rem,2vw,1.3rem)] font-[560] tracking-[-0.02em]" aria-label={`Copy email address ${email}`}>
-                <span className="link-u">{email}</span>
-                <span className="ml-3 text-sm muted transition-opacity">{copied ? 'Copied ✓' : 'Click to copy'}</span>
+              <button onClick={copy} className="group relative flex min-h-16 max-w-full flex-wrap items-baseline gap-x-3 gap-y-1 rounded-full px-2 py-2 text-left text-[clamp(1rem,2vw,1.3rem)] font-[560] tracking-[-0.02em] sm:px-6" aria-label={`Copy email address ${email}`}>
+                <span className="link-u break-all">{email}</span>
+                <span className="whitespace-nowrap text-sm font-normal muted">{copied ? 'Copied ✓' : 'Click to copy'}</span>
               </button>
             )}
           </div>

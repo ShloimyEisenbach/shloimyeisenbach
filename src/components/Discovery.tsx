@@ -26,7 +26,7 @@ export function DiscoveryButton({ variant = 'icon' }: { variant?: 'icon' | 'butt
         : <button className="btn btn-ghost" onClick={discover}><IconShuffle /> Surprise me</button>}
       <AnimatePresence>
         {toast && (
-          <motion.div role="status" className="glass fixed bottom-6 left-1/2 z-[90] -translate-x-1/2 rounded-full px-5 py-3 text-sm font-medium shadow-xl"
+          <motion.div role="status" className="glass fixed bottom-6 left-1/2 z-[90] w-max max-w-[92vw] -translate-x-1/2 rounded-full px-5 py-3 text-sm font-medium shadow-xl"
             initial={{ opacity: 0, y: 20, x: '-50%' }} animate={{ opacity: 1, y: 0, x: '-50%' }} exit={{ opacity: 0, y: 10, x: '-50%' }}>{toast}</motion.div>
         )}
       </AnimatePresence>

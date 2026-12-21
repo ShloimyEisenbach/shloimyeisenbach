@@ -72,7 +72,13 @@ function Milestone({ e, side, year }: { e: TimelineEntry; side: 'left' | 'right'
   const media = e.media_url
   return (
     <li ref={ref} className="relative pb-20">
-      {year && <motion.div style={reduce ? undefined : { opacity, scale: yearScale }} className="display chrome-text relative z-[1] mb-10 origin-left bg-[var(--bg)] py-2 pl-10 text-[clamp(3.4rem,11vw,9rem)] leading-none md:mx-auto md:w-fit md:origin-center md:px-6 md:text-center">{year}</motion.div>}
+      {year && (
+        <div className="relative z-[1] mb-10 pl-10 md:mx-auto md:w-fit md:px-6">
+          {/* A strip of page colour so the centre line passes behind the year instead of through it */}
+          <span aria-hidden className="absolute inset-y-0 left-1/2 hidden w-10 -translate-x-1/2 bg-[var(--bg)] md:block" />
+          <motion.div style={reduce ? undefined : { opacity, scale: yearScale }} className="display chrome-text relative origin-left py-2 text-[clamp(3.4rem,11vw,9rem)] leading-none md:origin-center md:text-center">{year}</motion.div>
+        </div>
+      )}
       <div className="relative pl-10 md:grid md:grid-cols-2 md:gap-16 md:pl-0">
       <span aria-hidden className="absolute left-[7px] top-2 h-[13px] w-[13px] -translate-x-1/2 rounded-full border-2 border-[var(--fg)] bg-[var(--bg)] md:left-1/2">
         <motion.span className="absolute inset-0.5 rounded-full bg-[var(--fg)] shadow-[0_0_14px_4px_var(--accent-2)]" style={{ opacity: reduce ? 1 : dot }} />

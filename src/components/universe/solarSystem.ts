@@ -127,11 +127,16 @@ export function createSolarSystem(host: HTMLElement, opts: { planets: SolarPlane
   })
 
   // Camera state
-  let zoom = 0, yaw = -0.5, pitch = 0.42, tYaw = yaw, tPitch = pitch, mx = 0, my = 0
+  // Portrait screens look down more steeply so the orbits spread over the tall screen instead of a thin band
+  const portrait = host.clientWidth / Math.max(1, host.clientHeight) < 0.9
+  let zoom = 0, yaw = -0.5, pitch = portrait ? 0.95 : 0.42, tYaw = yaw, tPitch = pitch, mx = 0, my = 0
   let fly: { body: Body; t: number; from: THREE.Vector3; fromLook: THREE.Vector3; resolve: () => void } | null = null
   let focus: Body | null = null
   const lookAt = new THREE.Vector3()
-  const camDist = () => 34 - zoom * 14
+  const sunPos = new THREE.Vector3()
+  // Narrow (portrait) screens pull the camera back so the outer orbits still fit across the width
+  let fit = 1
+  const camDist = () => (34 - zoom * 14) * fit
 
   // Pointer: hover gives a gentle camera drift; drag turns the system
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2()
@@ -202,19 +207,34 @@ export function createSolarSystem(host: HTMLElement, opts: { planets: SolarPlane
 
     // Labels follow their planets
     const W = host.clientWidth, H = host.clientHeight
+    // Screen height of the sun: labels sit on the side of their planet that faces away from it
+    sunPos.set(0, 0, 0).project(camera)
+    const sunY = (-sunPos.y * 0.5 + 0.5) * H
     bodies.forEach((b) => {
       const lab = opts.labels(b.def.planet); if (!lab) return
       b.mesh.getWorldPosition(proj); const dist = camera.position.distanceTo(proj); proj.project(camera)
       const behind = proj.z > 1
       const x = (proj.x * 0.5 + 0.5) * W, y = (-proj.y * 0.5 + 0.5) * H
       const offset = (b.look.r / dist) * H * 1.1 + 14
-      lab.style.transform = `translate3d(${x}px, ${y + offset}px, 0) translate(-50%, 0)`
-      lab.style.opacity = behind || focus || fly ? '0' : '1'
+      // Keep every label fully on screen; hide it while its planet is out of view
+      const half = (lab.offsetWidth || 90) / 2 + 6
+      const lx = Math.max(half, Math.min(W - half, x))
+      const off = x < -20 || x > W + 20 || y < -20 || y > H + 20
+      const above = y < sunY - 4
+      lab.style.transform = above ? `translate3d(${lx}px, ${y - offset}px, 0) translate(-50%, -100%)` : `translate3d(${lx}px, ${y + offset}px, 0) translate(-50%, 0)`
+      lab.style.opacity = behind || off || focus || fly ? '0' : '1'
       lab.dataset.hover = String(hovered === b)
     })
     raf = visible && !document.hidden ? requestAnimationFrame(tick) : 0
   }
-  const resize = () => { camera.aspect = host.clientWidth / host.clientHeight; camera.updateProjectionMatrix(); renderer.setSize(host.clientWidth, host.clientHeight) }
+  const resize = () => {
+    const W = host.clientWidth, H = host.clientHeight
+    camera.aspect = W / H
+    fit = Math.min(1.9, Math.max(1, 1.02 / camera.aspect))
+    // On portrait screens, lower the system a little so the heading above it has room
+    if (camera.aspect < 0.9) camera.setViewOffset(W, H, 0, -H * 0.07, W, H); else camera.clearViewOffset()
+    camera.updateProjectionMatrix(); renderer.setSize(W, H)
+  }
   const ro = new ResizeObserver(resize); ro.observe(host)
   const onVis = () => { if (!document.hidden && visible && !raf) { last = performance.now(); raf = requestAnimationFrame(tick) } }
   document.addEventListener('visibilitychange', onVis)
