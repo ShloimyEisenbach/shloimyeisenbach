@@ -134,7 +134,8 @@ export function ToolPage() {
       </div>
       {bundle.settings.accounts_enabled && !blocked && <div className="wrap mb-4"><SaveBar slug={tool.slug} title={tool.title} /></div>}
       {tool.instructions && <div className="wrap mb-6"><p className="tile rounded-2xl px-5 py-3 text-[15px] muted">{tool.instructions}</p></div>}
-      <div className={cn('wrap')}>
+      {/* data-clarity-mask: what visitors type or make in a tool never shows in Clarity recordings */}
+      <div className={cn('wrap')} data-clarity-mask="true">
         {blocked ? (
           <div className="tile rounded-[24px] p-10 text-center"><h2 className="h3">Daily limit reached</h2><p className="mt-2 muted">This tool can be opened {tool.dailyLimit} times a day on each device. It resets tomorrow.</p></div>
         ) : (

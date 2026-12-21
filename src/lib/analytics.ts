@@ -6,6 +6,7 @@
  * Respects Do Not Track / Global Privacy Control, and never counts the site owner (admin).
  */
 import { TOOL_TITLES } from '@/tools/slugs'
+import { analyticsEvent } from './thirdParty'
 
 /** Name of the tool on the current page (never anything the visitor typed). */
 export function currentToolName() {
@@ -77,6 +78,7 @@ function flush(beacon = false) {
 
 export function logEvent(k: Kind, label?: string, path = location.pathname) {
   if (optedOut()) return
+  if (k !== 'page') analyticsEvent(k, label)
   queue.push({ k, p: path, l: label?.slice(0, 160) })
   if (k === 'page' && first) return flush()
   if (queue.length >= 10) return flush()

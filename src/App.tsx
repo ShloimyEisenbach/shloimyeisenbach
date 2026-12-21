@@ -7,7 +7,8 @@ import { Nav } from '@/components/Nav'
 import { PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
 import { CursorLight, ScrollVars } from '@/components/fx'
 import { UniverseReturn } from '@/components/UniverseReturn'
-import { SiteProvider } from '@/lib/site'
+import { SiteProvider, useSite } from '@/lib/site'
+import { analyticsPage, startAnalytics } from '@/lib/thirdParty'
 import Home from '@/pages/Home'
 import NotFound from '@/pages/NotFound'
 
@@ -91,10 +92,21 @@ function PublicSite() {
   )
 }
 
+/** Microsoft Clarity and Google Analytics, when their IDs are set in Admin → Site settings. */
+function OutsideAnalytics() {
+  const { bundle, ready } = useSite()
+  const loc = useLocation()
+  const ids = bundle.settings.analytics
+  useEffect(() => { if (ready) { startAnalytics(ids); analyticsPage(location.pathname) } }, [ready, ids?.clarity_id, ids?.ga_id])
+  useEffect(() => { if (ready) analyticsPage(loc.pathname) }, [loc.pathname])
+  return null
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <SiteProvider>
+        <OutsideAnalytics />
         <Routes>
           <Route path="/admin/*" element={<Suspense fallback={<div className="min-h-screen" />}><Admin /></Suspense>} />
           <Route path="*" element={<PublicSite />} />

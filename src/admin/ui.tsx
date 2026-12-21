@@ -27,7 +27,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   )
 }
 
-export function Field({ label, hint, children, className }: { label: string; hint?: string; children: ReactNode; className?: string }) {
+export function Field({ label, hint, children, className }: { label: string; hint?: ReactNode; children: ReactNode; className?: string }) {
   return <label className={cn('field', className)}><span className="font-medium text-[var(--fg)]">{label}</span>{children}{hint && <span className="text-xs">{hint}</span>}</label>
 }
 

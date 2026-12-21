@@ -128,3 +128,27 @@ describe('homepage sections', () => {
     expect(out.find((s) => s.key === 'laptop')!.enabled).toBe(false)
   })
 })
+
+describe('outside analytics (Clarity, Google Analytics)', async () => {
+  const { validClarityId, validGaId, privatePath } = await import('@/lib/thirdParty')
+  it('accepts real-looking IDs and rejects anything else', () => {
+    expect(validClarityId('abc123xyz9')).toBe(true)
+    expect(validClarityId('<script>')).toBe(false)
+    expect(validClarityId('')).toBe(false)
+    expect(validGaId('G-AB12CD34EF')).toBe(true)
+    expect(validGaId('UA-12345-1')).toBe(false)
+    expect(validGaId('G-"onload')).toBe(false)
+  })
+  it('never records or counts admin and account pages', () => {
+    expect(privatePath('/admin/settings')).toBe(true)
+    expect(privatePath('/account')).toBe(true)
+    expect(privatePath('/tools/countdown')).toBe(false)
+  })
+  it('the security policy is identical for pages and server responses, and allows both services', async () => {
+    const fs = await import('node:fs')
+    const { SECURITY_HEADERS } = await import('../functions/_lib')
+    const page = fs.readFileSync('public/_headers', 'utf8').split('Content-Security-Policy: ')[1].split('\n')[0]
+    expect(page).toBe(SECURITY_HEADERS['Content-Security-Policy'])
+    for (const host of ['https://www.clarity.ms', 'https://www.googletagmanager.com', 'https://*.google-analytics.com']) expect(page).toContain(host)
+  })
+})

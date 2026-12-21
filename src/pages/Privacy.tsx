@@ -1,6 +1,7 @@
 import { PageHeader } from '@/components/Blocks'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
+import { validClarityId, validGaId } from '@/lib/thirdParty'
 
 const SECTIONS: [string, string[]][] = [
   ['What gets counted', [
@@ -26,18 +27,28 @@ const SECTIONS: [string, string[]][] = [
     'You can delete any saved item, or your whole account and everything in it, at any time from your account page.',
   ]],
   ['How long it is kept', ['Visit records are deleted automatically after 90 days. Only the site owner can see them.']],
-  ['How to opt out', ['Turn on “Do Not Track” or Global Privacy Control in your browser and none of your visits are counted.']],
+  ['How to opt out', ['Turn on “Do Not Track” or Global Privacy Control in your browser and none of your visits are counted or recorded.']],
   ['Messages', ['If you send a message through the contact form, the name, email and message you enter are stored so they can be answered, and are never shared or sold.']],
 ]
 
 export default function Privacy() {
   const s = useSite().bundle.settings
   useMeta('Privacy', 'What this site counts about visits, and what it never collects.')
+  // Outside services the owner has switched on (Admin → Site settings → Analytics) are described here automatically
+  const clarity = validClarityId(s.analytics?.clarity_id), ga = validGaId(s.analytics?.ga_id)
+  const outside: string[] = []
+  if (clarity) outside.push('Microsoft Clarity records how pages are used (scrolling, taps, clicks and mouse movement) and makes heatmaps, so the site owner can see where a page is confusing. What you type, and anything you make or add in the tools, is hidden from these recordings. Clarity uses cookies. Microsoft’s privacy statement: privacy.microsoft.com.')
+  if (ga) outside.push('Google Analytics counts visits, pages viewed, approximate location, the kind of device and the site that sent you here. It uses cookies. Google’s privacy policy: policies.google.com/privacy.')
+  if (outside.length) outside.push('Neither runs on account pages, and neither runs at all if you turn on Do Not Track or Global Privacy Control. They keep data under their own rules (Clarity keeps recordings for up to 30 days).')
+  const sections: [string, string[]][] = SECTIONS.map(([h, items]) => [h, h !== 'What is never collected' || !outside.length ? items : items.map((t) =>
+    t.startsWith('Cookies') ? 'Cookies or tracking from this site’s own visit counting. A random id lives in your browser tab only until you close it. (The outside services below use their own cookies.)'
+    : t.startsWith('Anything you type') ? 'Anything you type or add in the tools. They run entirely in your browser, nothing you make is ever sent to the site, and it is hidden from session recordings.' : t)])
+  if (outside.length) sections.splice(2, 0, ['Outside services', outside])
   return (
     <>
       <PageHeader title="Privacy" lede="This site counts visits to see what people find useful. It doesn’t know who you are." />
       <section className="wrap grid max-w-3xl gap-12 pb-24">
-        {SECTIONS.map(([h, items]) => (
+        {sections.map(([h, items]) => (
           <div key={h} className="border-t hairline pt-6">
             <h2 className="text-[clamp(1.3rem,2.2vw,1.7rem)] font-[600] tracking-[-0.03em]">{h}</h2>
             <ul className="mt-4 grid gap-3 text-[17px] leading-relaxed muted">{items.map((t) => <li key={t}>{t}</li>)}</ul>

@@ -52,7 +52,7 @@ export default function Contact() {
             <button className="btn btn-ghost mt-8" onClick={() => setState({ kind: 'idle' })}>Send another</button>
           </div>
         ) : (
-          <form onSubmit={submit} className="grid gap-5" noValidate={false}>
+          <form onSubmit={submit} className="grid gap-5" noValidate={false} data-clarity-mask="true">
             <div className="grid gap-5 sm:grid-cols-2">
               <label className="field">Your name<input name="name" required maxLength={120} className="input" autoComplete="name" /></label>
               <label className="field">Email<input name="email" type="email" required maxLength={200} className="input" autoComplete="email" /></label>

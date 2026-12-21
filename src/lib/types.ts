@@ -108,6 +108,8 @@ export interface SiteSettings {
   comments_hold?: boolean
   /** Appearance & Motion (admin → Appearance & Motion) */
   appearance?: Partial<import('./appearance').Appearance>
+  /** Microsoft Clarity project ID and Google Analytics 4 measurement ID (Admin → Site settings → Analytics) */
+  analytics?: { clarity_id?: string; ga_id?: string }
 }
 
 export interface ToolConfig {

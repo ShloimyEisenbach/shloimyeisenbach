@@ -5,6 +5,7 @@ import { IconTrash } from '@/components/Icons'
 import { db, must } from './api'
 import { MediaField } from './Media'
 import { RichEditor } from './RichEditor'
+import { validClarityId, validGaId } from '@/lib/thirdParty'
 import { Field, SortableList, TagInput, Toggle, useToast } from './ui'
 
 type S = SiteSettings & { media_quota_mb?: number }
@@ -27,6 +28,7 @@ export function SettingsAdmin() {
   }
   const socials = s.socials.map((x, i) => ({ ...x, id: String(i) }))
   const nav = s.nav.map((x) => ({ ...x, id: x.path }))
+  const a = s.analytics ?? {}
   return (
     <div className="grid gap-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
@@ -76,6 +78,21 @@ export function SettingsAdmin() {
           <h2 className="text-lg font-[620]">Visitor accounts</h2>
           <Toggle checked={!!s.accounts_enabled} onChange={(v) => set('accounts_enabled', v)} label="Let visitors “Continue with Google” to save their work in the tools" />
           <p className="text-sm muted">Turn this on only after Google sign-in is set up in Supabase. Each person sees only their own saved items; you can’t see them either.</p>
+        </div>
+        <div className="tile grid gap-4 rounded-2xl p-5 md:col-span-2">
+          <div>
+            <h2 className="text-lg font-[620]">Analytics</h2>
+            <p className="mt-1 text-sm muted">Both are free. Leave a box empty to switch that service off. They never run on your own devices once you’ve signed in here, on the admin or account pages, or for visitors who turned on Do Not Track. What visitors type or make in the tools, the contact form and their account is hidden from recordings. The Privacy page updates itself to say what’s on.</p>
+          </div>
+          <div className="grid gap-4 md:grid-cols-2">
+            <Field label="Microsoft Clarity project ID" hint={<>Session recordings, heatmaps, and where people get stuck (rage and dead clicks). At clarity.microsoft.com: New project → Settings → Setup, copy the project ID (letters and numbers, like “abc123xyz9”). {a.clarity_id && !validClarityId(a.clarity_id) && <b className="text-red-500">That doesn’t look like a Clarity ID.</b>}</>}>
+              <input className="input font-mono" value={a.clarity_id ?? ''} placeholder="e.g. abc123xyz9" onChange={(e) => set('analytics', { ...a, clarity_id: e.target.value.trim() })} spellCheck={false} />
+            </Field>
+            <Field label="Google Analytics measurement ID" hint={<>Visitors, countries, traffic sources and top pages. At analytics.google.com: Admin → Data streams → your web stream, copy the Measurement ID (starts with “G-”). {a.ga_id && !validGaId(a.ga_id) && <b className="text-red-500">Measurement IDs start with “G-”.</b>}</>}>
+              <input className="input font-mono" value={a.ga_id ?? ''} placeholder="G-XXXXXXXXXX" onChange={(e) => set('analytics', { ...a, ga_id: e.target.value.trim().toUpperCase() })} spellCheck={false} />
+            </Field>
+          </div>
+          <p className="text-sm muted">Changes reach the live site within about 2 minutes of saving. Downloads, shares, video plays and link taps are sent to both as events, so you can filter recordings by them.</p>
         </div>
         <div className="tile grid gap-3 rounded-2xl p-5 md:col-span-2">
           <h2 className="text-lg font-[620]">Comments & reviews</h2>
