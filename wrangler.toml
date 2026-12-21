@@ -10,7 +10,9 @@ keep_vars = true
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studio/*", "/lab/*", "/tools/*", "/s/*"]
+run_worker_first = ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studio/*", "/lab/*", "/tools/*", "/s/*",
+  # Addresses only hacking tools ask for, so the Worker can block them (functions/_guard.ts)
+  "/wp-*", "/wordpress*", "/.env*", "/.git*", "/.svn*", "/.aws*", "/.ssh*", "/.ht*", "/phpmyadmin*", "/pma/*", "/myadmin*", "/xmlrpc*", "/cgi-bin*", "/vendor/*", "/server-status*", "/actuator*", "/boaform*", "/owa/*", "/ecp/*", "/autodiscover*", "/config.*", "/backup*", "/shell*", "/*.php", "/*.php5", "/*.php7", "/*.asp", "/*.aspx", "/*.jsp", "/*.cgi", "/*.env", "/*.sql", "/*.bak", "/*.ini", "/*.log"]
 
 [observability]
 enabled = true

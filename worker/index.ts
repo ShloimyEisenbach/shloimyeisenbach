@@ -16,6 +16,7 @@ import { onRequestGet as adminClarity } from '../functions/api/admin-clarity'
 import { onRequestPost as shortCreate, openShortLink } from '../functions/api/short'
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
 import { json, type Env } from '../functions/_lib'
+import { afterAdmin, guard, trustHandler } from '../functions/_guard'
 
 type Handler = (ctx: any) => Promise<Response> | Response
 const routes: Record<string, Partial<Record<string, Handler>>> = {
@@ -29,6 +30,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/admin/users': { POST: adminUsers },
   '/api/admin/clarity': { GET: adminClarity },
   '/api/short': { POST: shortCreate },
+  '/api/admin/trust': { POST: trustHandler },
   '/api/react': { GET: reactGet, POST: reactPost },
 }
 
@@ -36,10 +38,14 @@ export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
     const url = new URL(request.url)
     const context = { request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p), next: () => env.ASSETS.fetch(request), params: {}, data: {} }
+    const stop = await guard(request, env, context.waitUntil)
+    if (stop) return stop
     const route = routes[url.pathname]
     if (route) {
       const h = route[request.method]
-      return h ? h(context) : json({ error: 'Method not allowed' }, 405)
+      const res = h ? await h(context) : json({ error: 'Method not allowed' }, 405)
+      if (url.pathname.startsWith('/api/admin/')) ctx.waitUntil(afterAdmin(request, env, res))
+      return res
     }
     if (url.pathname.startsWith('/s/') && request.method === 'GET') return openShortLink(context)
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404)

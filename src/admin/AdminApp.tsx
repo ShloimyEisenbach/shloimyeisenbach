@@ -56,6 +56,14 @@ function SetupNeeded() {
   )
 }
 
+/** Marks this browser as the owner's, so the site's automatic blocking never blocks it (and unblocks it if needed). */
+function trustThisBrowser() {
+  sb().auth.getSession().then(({ data }) => {
+    const t = data.session?.access_token
+    if (t) fetch('/api/admin/trust', { method: 'POST', headers: { authorization: `Bearer ${t}` } }).catch(() => {})
+  })
+}
+
 function Gate() {
   const [session, setSession] = useState<Session | null | undefined>(undefined)
   const [admin, setAdmin] = useState<boolean | null>(null)
@@ -74,7 +82,7 @@ function Gate() {
       if (!need) sb().rpc('is_admin').then(({ data: a, error }) => {
         // An error here means the sign-in is no longer valid (for example after a password change): start over
         if (error) { try { sessionStorage.setItem('se:admin-expired', '1') } catch { /* */ } sb().auth.signOut({ scope: 'local' }); return }
-        setAdmin(Boolean(a)); if (a) setNoTrack(true)
+        setAdmin(Boolean(a)); if (a) { setNoTrack(true); trustThisBrowser() }
       })
     })
   }, [session])

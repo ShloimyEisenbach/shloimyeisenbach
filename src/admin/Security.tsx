@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { sb } from '@/lib/supabase'
 import { useToast } from './ui'
+import { Blocked } from './Blocked'
 
 interface Factor { id: string; friendly_name?: string; status: string; created_at: string }
 
@@ -80,6 +81,7 @@ export function Security() {
       </section>
 
       <p className="text-xs muted">Lost your phone? In Supabase, open Authentication → Users, select your account and remove its MFA factor. Then sign in with your password and set up the code again.</p>
+      <Blocked />
     </div>
   )
 }
