@@ -31,7 +31,7 @@ import '@fontsource/eb-garamond/700.css'
 import type { FontDef } from './types'
 
 const he = (id: string, label: string, family: string): FontDef => ({ id, label, family: `"${family}", "Frank Ruhl Libre Variable", serif`, script: 'he' })
-const en = (id: string, label: string, family: string, fallback = 'Georgia, serif'): FontDef => ({ id, label, family: `"${family}", ${fallback}`, script: 'en' })
+const en = (id: string, label: string, family: string, fallback = 'Georgia, serif'): FontDef => ({ id, label, family: `"${family}", "Noto Serif Hebrew", ${fallback}`, script: 'en' })
 
 /** Free, openly licensed fonts that ship with the site. Uploaded fonts are added from the admin. */
 export const BUILT_IN_FONTS: FontDef[] = [
@@ -39,7 +39,8 @@ export const BUILT_IN_FONTS: FontDef[] = [
   he('david', 'דוד · David Libre', 'David Libre'),
   he('keter', 'כתר · Keter YG', 'Keter YG'),
   he('stam', 'סת״ם אשכנז · Stam', 'Stam Ashkenaz CLM'),
-  he('spht', 'ספרדי · Looks Like Spht', 'Looks Like Spht'),
+  he('farissol', 'פריסול · Farissol', 'Farissol CLM'),
+  he('spht', 'בלוק · Looks Like S’pht', 'Looks Like Spht'),
   he('noto-serif', 'נוטו סריף · Noto Serif', 'Noto Serif Hebrew'),
   he('rashi', 'כתב רש״י · Rashi', 'Noto Rashi Hebrew'),
   he('bellefair', 'בלפייר · Bellefair', 'Bellefair'),
@@ -59,6 +60,7 @@ export const BUILT_IN_FONTS: FontDef[] = [
   en('playfair', 'Playfair Display', 'Playfair Display'),
   en('cormorant', 'Cormorant Garamond', 'Cormorant Garamond'),
   en('garamond', 'EB Garamond', 'EB Garamond'),
+  en('bodoni', 'Bodoni Moda', 'Bodoni Moda'),
   en('cinzel', 'Cinzel', 'Cinzel'),
   en('vibes', 'Great Vibes (script)', 'Great Vibes', 'cursive'),
   en('pinyon', 'Pinyon Script', 'Pinyon Script', 'cursive'),

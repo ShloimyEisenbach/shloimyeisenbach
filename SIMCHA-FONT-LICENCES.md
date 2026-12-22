@@ -112,3 +112,27 @@ Upload any of these in Admin → Simcha Studio → Fonts once you have a web lic
 ## The template package
 
 Only `font.zip` arrived. The two ZIP files with the 40 templates and their instructions weren't attached, and the ChatGPT link is private, so it can't be opened from here.
+
+## Custom Hebrew Simcha Pack (40 templates)
+
+The pack's README says its 19 chosen fonts from font.zip have unverified web licences and the pack is "not for immediate public deployment" until they are confirmed. So the 40 templates use the pack's layout, backgrounds and wording, with each unlicensed font swapped for the nearest free one. Text sizes were refitted for the free fonts.
+
+| Pack font (maker) | Licence | Used instead |
+|---|---|---|
+| Keter YG (Yoram Gnat) | GPL + font exception | Keter YG itself |
+| Farissol CLM (Culmus) | GPL + font exception | Farissol CLM itself |
+| Frank Regular (AlefAlefAlef), Frank Italic | Needs web licence | Frank Ruhl Libre (OFL) |
+| SKF Ateret, Lia Shamaim | Needs web licence | Keter YG |
+| BA Hamossad (Beit Alef) | Needs web licence | Suez One (OFL) |
+| Lia Romantica | Needs web licence | Stam Ashkenaz CLM |
+| Lia Shalehet, Lia Lovely, Lia Elis, Am Shemesh Brush | Needs web licence | Hc Noga |
+| Lia Reponzel, Lia Brownies, Lia Anita | Needs web licence | Yam Suf |
+| Lia Rozeta | Needs web licence | Frank Ruhl Libre |
+| Lia Julliet Dfus | Needs web licence | Bellefair (OFL) |
+| Lia Halel, Lia Batkol | Needs web licence | Hc Avshalom |
+
+The pack's own open fonts are also on the site: Bodoni Moda and Cormorant Garamond Italic (OFL). The pack's Noto fonts were already there. Liberation fonts weren't used by any template.
+
+Once a web licence is bought for one of these, upload the font at Admin → Simcha Studio → Fonts, tick "Licensed for web use", then open the template in the admin and pick that font.
+
+Backgrounds: the pack's background pictures are 559 × 699 pixels. They look good on screens, but a large print will look slightly soft. The text stays sharp at any size.

@@ -1,4 +1,5 @@
 import { ornamentSrc } from './art'
+import { PACK_TEMPLATES } from './pack'
 import type { Category, ImageLayer, Lang, Template, TextLayer } from './types'
 
 /** Categories that ship with the site. The admin can rename, hide, reorder and add more. */
@@ -8,6 +9,7 @@ export const STARTER_CATEGORIES: Category[] = [
   ['kiddush', 'Kiddush', 'קידוש'], ['baby-boy', 'Baby Boy', 'נולד בן'], ['baby-girl', 'Baby Girl', 'נולדה בת'], ['pidyon-haben', 'Pidyon Haben', 'פדיון הבן'],
   ['upsherin', 'Upsherin', 'חלאקה'], ['bar-mitzvah', 'Bar Mitzvah', 'בר מצוה'], ['bas-mitzvah', 'Bas Mitzvah', 'בת מצוה'], ['siyum', 'Siyum', 'סיום מסכת'],
   ['sefer-torah', 'Hachnosas Sefer Torah', 'הכנסת ספר תורה'], ['chanukas-habayis', 'Chanukas Habayis', 'חנוכת הבית'], ['seudas-hodaah', 'Seudas Hodaah', 'סעודת הודאה'], ['melave-malka', 'Melave Malka', 'מלוה מלכה'],
+  ['vach-bris', 'Vach Nacht & Bris', 'וואך נאכט וברית'], ['bas-nacht', 'Bas Nacht', 'בת נאכט'], ['bavarfen', 'Bavarfen', 'באווארפן'], ['birthday', 'Birthday', 'יום הולדת'], ['anniversary', 'Anniversary', 'יום נישואין'],
 ].map(([id, name, name_he], sort) => ({ id, name, name_he, sort, enabled: true }))
 
 let n = 0
@@ -22,7 +24,8 @@ const tpl = (slug: string, title: string, category: string, lang: Lang, backgrou
 // Colours used often
 const INK = '#3b2f22', GOLD = '#a47c32', CREAM = '#f5ecd7', GOLDL = '#d9bd73', DARK = '#2e2418'
 
-export const STARTER_TEMPLATES: Template[] = [
+/** Designs drawn in code (art.ts). */
+const DRAWN_TEMPLATES: Template[] = [
   tpl('wedding-classic-he', 'חתונה · מסגרת זהב', 'wedding', 'he', 'art:classic:ivory', [
     T('Top', 'בס״ד', 10.4, 34, 'frank', INK, { w: 20 }),
     T('Opening', 'בשבח והודיה להשי״ת', 14.8, 54, 'frank', GOLD),
@@ -307,3 +310,6 @@ export const STARTER_TEMPLATES: Template[] = [
     T('Note', 'Live music · Hot food · Raffle', 82, 46, 'cormorant', GOLDL, { upper: true, ls: 0.08 }),
   ]),
 ]
+
+/** Every built-in design: the template pack first, then the drawn ones. */
+export const STARTER_TEMPLATES: Template[] = [...PACK_TEMPLATES, ...DRAWN_TEMPLATES]

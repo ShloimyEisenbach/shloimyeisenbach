@@ -12,3 +12,8 @@ Converted to WOFF2 without other changes. Licence texts:
   SIL OFL 1.1   https://openfontlicense.org
   Apache 2.0    https://www.apache.org/licenses/LICENSE-2.0
   GNU GPL v2    https://www.gnu.org/licenses/old-licenses/gpl-2.0.html (font exception: documents that embed the font are not covered by the GPL)
+
+Added with the template pack:
+bodoni-moda-*.woff2         Bodoni Moda, (c) 2020 The Bodoni Moda Project Authors. SIL Open Font License 1.1.
+cormorant-italic.woff2      Cormorant Garamond Italic, (c) Christian Thalmann. SIL Open Font License 1.1.
+farissol-bold-italic.woff2  Farissol CLM, (c) 2002-2023 Maxim Iorsh, Culmus project. GNU GPL v2 with the font exception.

@@ -83,7 +83,12 @@ insert into public.simcha_categories (id, name, name_he, sort) values
   ('sefer-torah', 'Hachnosas Sefer Torah', 'הכנסת ספר תורה', 16),
   ('chanukas-habayis', 'Chanukas Habayis', 'חנוכת הבית', 17),
   ('seudas-hodaah', 'Seudas Hodaah', 'סעודת הודאה', 18),
-  ('melave-malka', 'Melave Malka', 'מלוה מלכה', 19)
+  ('melave-malka', 'Melave Malka', 'מלוה מלכה', 19),
+  ('vach-bris', 'Vach Nacht & Bris', 'וואך נאכט וברית', 20),
+  ('bas-nacht', 'Bas Nacht', 'בת נאכט', 21),
+  ('bavarfen', 'Bavarfen', 'באווארפן', 22),
+  ('birthday', 'Birthday', 'יום הולדת', 23),
+  ('anniversary', 'Anniversary', 'יום נישואין', 24)
 on conflict (id) do nothing;
 
 -- Storage for template backgrounds and fonts (fonts aren't allowed in the media bucket).
