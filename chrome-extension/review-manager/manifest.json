@@ -1,0 +1,49 @@
+{
+  "manifest_version": 3,
+  "name": "Sanders Collection – Review Manager",
+  "short_name": "Review Manager",
+  "version": "1.0.0",
+  "description": "Helps you use Amazon's official Request a Review feature: track selected ASINs, respect timing and duplicates, keep a local history. Data stays in your browser.",
+  "minimum_chrome_version": "110",
+  "icons": { "16": "icons/icon16.png", "32": "icons/icon32.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
+  "action": { "default_title": "Review Manager – open dashboard" },
+  "background": { "service_worker": "src/background.js", "type": "module" },
+  "permissions": ["storage", "alarms", "unlimitedStorage"],
+  "optional_host_permissions": [
+    "https://api.amazon.com/*",
+    "https://sellingpartnerapi-na.amazon.com/*",
+    "https://sellingpartnerapi-eu.amazon.com/*",
+    "https://sellingpartnerapi-fe.amazon.com/*"
+  ],
+  "content_scripts": [
+    {
+      "matches": [
+        "https://sellercentral.amazon.com/messaging/reviews*",
+        "https://sellercentral.amazon.ca/messaging/reviews*",
+        "https://sellercentral.amazon.com.mx/messaging/reviews*",
+        "https://sellercentral.amazon.com.br/messaging/reviews*",
+        "https://sellercentral.amazon.co.uk/messaging/reviews*",
+        "https://sellercentral.amazon.de/messaging/reviews*",
+        "https://sellercentral.amazon.fr/messaging/reviews*",
+        "https://sellercentral.amazon.it/messaging/reviews*",
+        "https://sellercentral.amazon.es/messaging/reviews*",
+        "https://sellercentral.amazon.nl/messaging/reviews*",
+        "https://sellercentral.amazon.se/messaging/reviews*",
+        "https://sellercentral.amazon.pl/messaging/reviews*",
+        "https://sellercentral.amazon.com.tr/messaging/reviews*",
+        "https://sellercentral.amazon.ae/messaging/reviews*",
+        "https://sellercentral.amazon.sa/messaging/reviews*",
+        "https://sellercentral.amazon.in/messaging/reviews*",
+        "https://sellercentral.amazon.co.jp/messaging/reviews*",
+        "https://sellercentral.amazon.com.au/messaging/reviews*",
+        "https://sellercentral.amazon.sg/messaging/reviews*",
+        "https://sellercentral-europe.amazon.com/messaging/reviews*",
+        "https://sellercentral-japan.amazon.com/messaging/reviews*",
+        "https://sellercentral-australia.amazon.com/messaging/reviews*"
+      ],
+      "js": ["src/parse.js", "src/content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "content_security_policy": { "extension_pages": "script-src 'self'; object-src 'self'" }
+}

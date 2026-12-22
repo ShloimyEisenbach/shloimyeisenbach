@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Review Manager · Sanders Collection</title><link rel="stylesheet" href="dashboard.css"></head>
+<body>
+<header class="bar"><div class="bar-in">
+  <div class="brand"><span class="logo">★</span><div><h1>Review Manager</h1><small>Sanders Collection</small></div></div>
+  <div class="bar-right">
+    <select id="acct" aria-label="Seller account"></select>
+    <button id="addAcct" class="ghost">+ Account</button>
+    <button id="pause" class="pill"></button>
+  </div>
+</div></header>
+<main>
+  <section class="stats" id="stats"></section>
+  <div class="grid2">
+    <section class="card"><h2>Selected ASINs</h2>
+      <form id="asinForm" class="row"><input id="asinIn" placeholder="ASIN, e.g. B0XXXXXXXX" maxlength="10" autocomplete="off"><input id="labelIn" placeholder="Nickname (optional)"><button class="primary">Add</button></form>
+      <p class="err" id="asinErr"></p><ul class="list" id="asinList"></ul></section>
+    <section class="card"><h2>Performance by ASIN</h2><div id="perf"></div></section>
+  </div>
+  <section class="card"><h2>Processing</h2>
+    <div class="seg" id="mode" role="radiogroup">
+      <button data-m="assist"><b>Assisted</b><small>Highlights orders on Seller Central. You click Amazon's button.</small></button>
+      <button data-m="api_manual"><b>API · manual</b><small>Sends via Amazon's official API when you press Run.</small></button>
+      <button data-m="api_auto"><b>API · automatic</b><small>Runs on a schedule via the official API.</small></button>
+    </div>
+    <div class="row wrap">
+      <label>Request <b id="daysV"></b> days after delivery <input type="range" id="days" min="5" max="30"></label>
+      <label>Auto-run every <select id="interval"><option value="1">1 h</option><option value="6">6 h</option><option value="12">12 h</option><option value="24">24 h</option></select></label>
+      <label>Max per run <input type="number" id="maxRun" min="1" max="100" style="width:70px"></label>
+      <label>Marketplace <select id="mp"></select></label>
+    </div>
+    <details id="apiBox"><summary>Amazon SP-API credentials (your own self-authorized app)</summary>
+      <p class="muted">Stored only in this browser. Create a private app in Seller Central → Apps &amp; Services → Develop Apps, then paste its Login-with-Amazon credentials and a self-authorization refresh token. Never your Amazon password.</p>
+      <div class="row wrap"><input id="cid" placeholder="LWA client ID"><input id="csec" type="password" placeholder="LWA client secret"><input id="rtok" type="password" placeholder="Refresh token"></div>
+      <div class="row"><button id="grant" class="ghost">Allow Amazon API access</button><button id="dry" class="ghost">Dry run</button><button id="run" class="primary">Run now</button></div>
+      <p class="muted" id="runInfo"></p>
+    </details>
+  </section>
+  <section class="card"><div class="head"><h2>Activity history</h2>
+    <div class="row"><select id="fStatus"><option value="">All</option><option>sent</option><option>pending</option><option>failed</option><option>skipped</option></select>
+    <input id="fText" placeholder="Search order / ASIN"><button id="csv" class="ghost">Export CSV</button><button id="clear" class="ghost danger">Clear</button></div></div>
+    <div class="tw"><table><thead><tr><th>Time</th><th>Order</th><th>ASIN</th><th>Type</th><th>Status</th><th>Detail</th><th></th></tr></thead><tbody id="rows"></tbody></table></div>
+  </section>
+  <footer>Uses only Amazon's official Request a Review feature. No customer data is read beyond order ID, ASIN and delivery date, and nothing leaves this browser. See docs/COMPLIANCE.md.</footer>
+</main>
+<script type="module" src="dashboard.js"></script>
+</body></html>
