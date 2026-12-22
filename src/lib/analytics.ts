@@ -11,6 +11,7 @@ import { analyticsEvent } from './thirdParty'
 /** Name of the tool on the current page (never anything the visitor typed). */
 export function currentToolName() {
   const slug = location.pathname.match(/^\/tools\/([^/]+)/)?.[1] as keyof typeof TOOL_TITLES | undefined
+  if (location.pathname.startsWith('/simcha')) return 'Simcha Studio'
   return (slug && TOOL_TITLES[slug]) || 'File'
 }
 

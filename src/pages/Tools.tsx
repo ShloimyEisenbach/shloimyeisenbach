@@ -58,6 +58,19 @@ export default function Tools() {
           ))}
         </section>
       )}
+      {!q && (cat === 'all' || cat === 'events') && (
+        <section className="wrap mb-16">
+          <Link to="/simcha" className="group relative flex flex-col gap-6 overflow-hidden rounded-[30px] bg-[#13203b] p-8 text-[#f5ecd7] sm:flex-row sm:items-center sm:justify-between md:p-10">
+            <span aria-hidden className="pointer-events-none absolute -right-10 -top-16 h-64 w-64 rounded-full bg-[#c9a45a]/25 blur-3xl transition-transform duration-700 group-hover:scale-125" />
+            <span className="relative">
+              <span className="text-[12px] uppercase tracking-[0.2em] text-[#d9bd73]">New · Free</span>
+              <span className="mt-2 block text-[clamp(1.8rem,3.4vw,2.6rem)] font-[640] tracking-[-0.035em]">Simcha Studio</span>
+              <span className="mt-2 block max-w-xl opacity-75">Beautiful Jewish invitations for weddings, bris, bar mitzvah, kiddush, vach nacht and more, in Hebrew, Yiddish or English. No watermark.</span>
+            </span>
+            <span className="relative btn shrink-0 !bg-[#d9bd73] !text-[#13203b]">Browse designs →</span>
+          </Link>
+        </section>
+      )}
       <section className="wrap">
         {(cat === 'all' ? (Object.keys(CATEGORY_LABELS) as ToolCategory[]) : [cat]).map((c) => {
           const group = list.filter((t) => t.category === c)

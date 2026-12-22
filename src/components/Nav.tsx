@@ -11,7 +11,8 @@ import { hasVisitorSession } from '@/lib/analytics'
 import { navLogo } from './fx'
 import { heroEnd } from './Hero'
 
-const MAIN_DEFAULT = new Set(['/projects', '/studio', '/tools', '/contact'])
+const MAIN_DEFAULT = new Set(['/projects', '/studio', '/tools', '/simcha', '/contact'])
+const SIMCHA: NavItem = { label: 'Simcha Studio', path: '/simcha', enabled: true, group: 'main' }
 /** Always in the Explore menu, even if older saved settings don't list them */
 const EXTRA: NavItem[] = [
   { label: 'Universe', path: '/universe', enabled: true, group: 'explore' },
@@ -26,7 +27,10 @@ export function useNavGroups() {
   // Contact sits last on the bar, after Explore
   const contact = main.filter((n) => n.path === '/contact')
   const explore = [...items.filter((n) => groupOf(n) === 'explore'), ...EXTRA.filter((e) => !bundle.settings.nav.some((n) => n.path === e.path))]
-  return { main: main.filter((n) => n.path !== '/contact'), contact, explore }
+  // Simcha Studio always sits on the bar, right after the Toolbox, unless saved settings place it elsewhere
+  const bar = main.filter((n) => n.path !== '/contact')
+  if (!bundle.settings.nav.some((n) => n.path === SIMCHA.path)) { const i = bar.findIndex((n) => n.path === '/tools'); bar.splice(i < 0 ? bar.length : i + 1, 0, SIMCHA) }
+  return { main: bar, contact, explore }
 }
 
 export function Nav() {

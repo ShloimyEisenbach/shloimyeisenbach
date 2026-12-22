@@ -25,10 +25,11 @@ import { CommentsAdmin } from './CommentsAdmin'
 import { Security } from './Security'
 import { setNoTrack } from '@/lib/analytics'
 import { LinksCard } from './LinksCard'
+import { SimchaAdmin, SimchaDesigner } from './SimchaAdmin'
 
 const NAV: [string, string][] = [
   ['Dashboard', '/admin'], ['Visitors', '/admin/visitors'], ['Users', '/admin/users'], ['Comments', '/admin/comments'], ['Security', '/admin/security'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
-  ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Appearance & Motion', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Inbox', '/admin/inbox'],
+  ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Appearance & Motion', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Simcha Studio', '/admin/simcha'], ['Inbox', '/admin/inbox'],
 ]
 
 export default function AdminApp() {
@@ -168,12 +169,12 @@ function Layout({ email }: { email: string }) {
   const section = [...NAV].reverse().find(([, p]) => loc.pathname === p || (p !== '/admin' && loc.pathname.startsWith(p)))?.[0] ?? 'Admin'
   return (
     <div className="min-h-screen md:grid md:grid-cols-[240px_1fr]">
-      <aside className={cn('fixed inset-y-0 left-0 z-40 w-[270px] overflow-y-auto border-r hairline bg-[var(--bg)] p-4 pb-40 transition-transform md:w-[240px] md:sticky md:top-0 md:h-screen md:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
+      <aside className={cn('fixed inset-y-0 left-0 z-40 flex w-[270px] flex-col overflow-y-auto border-r hairline bg-[var(--bg)] p-4 pb-0 transition-transform md:w-[240px] md:sticky md:top-0 md:h-screen md:translate-x-0', open ? 'translate-x-0' : '-translate-x-full')}>
         <Link to="/admin" className="block px-3 py-2 text-lg font-[650] tracking-[-0.03em]">Shloimy <span className="muted font-[450]">Admin</span></Link>
         <nav className="mt-4 grid gap-0.5" onClick={() => setOpen(false)}>
           {NAV.map(([l, p]) => <NavLink key={p} to={p} end={p === '/admin'} className={({ isActive }) => cn('rounded-xl px-3 py-2 text-[15px] transition-colors', isActive ? 'bg-[var(--surface-2)] font-medium' : 'muted hover:text-[var(--fg)]')}>{l}</NavLink>)}
         </nav>
-        <div className="absolute inset-x-4 bottom-4 grid gap-2 text-sm">
+        <div className="sticky bottom-0 -mx-4 mt-auto grid gap-2 border-t hairline bg-[var(--bg)] px-4 pb-4 pt-3 text-sm">
           <div className="truncate px-3 muted">{email}</div>
           <div className="flex gap-2">
             <a href="/" target="_blank" className="btn btn-ghost btn-sm flex-1">View site</a>
@@ -209,6 +210,8 @@ function Layout({ email }: { email: string }) {
             <Route path="comments" element={<CommentsAdmin />} />
             <Route path="security" element={<Security />} />
             <Route path="links" element={<LinksCard />} />
+            <Route path="simcha" element={<SimchaAdmin />} />
+            <Route path="simcha/t/:slug" element={<SimchaDesigner />} />
           </Routes>
         </main>
       </div>

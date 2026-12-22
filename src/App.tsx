@@ -31,13 +31,14 @@ const Account = lazy(() => import('@/pages/Account'))
 const WhatsNew = lazy(() => import('@/pages/New'))
 const Links = lazy(() => import('@/pages/Links'))
 const Card = lazy(() => import('@/pages/Card'))
+const Simcha = lazy(() => import('@/pages/Simcha'))
 const Admin = lazy(() => import('@/admin/AdminApp'))
 
 function PublicSite() {
   const loc = useLocation()
   useEffect(() => { logEvent('page') }, [loc.pathname])
   const bare = ['/links', '/card'].includes(loc.pathname)
-  const immersive = bare || loc.pathname === '/universe'
+  const immersive = bare || loc.pathname === '/universe' || loc.pathname.startsWith('/simcha/')
   return (
     <div className="grain">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[300] btn btn-primary">Skip to content</a>
@@ -73,6 +74,8 @@ function PublicSite() {
               <Route path="/tools" element={<Tools />} />
               <Route path="/tools/:slug" element={<ToolPage />} />
               <Route path="/universe" element={<Universe />} />
+              <Route path="/simcha" element={<Simcha />} />
+              <Route path="/simcha/:slug" element={<Simcha />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/account" element={<Account />} />
               <Route path="/new" element={<WhatsNew />} />

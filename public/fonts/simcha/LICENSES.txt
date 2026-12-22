@@ -1,0 +1,14 @@
+Fonts in this folder are free, open-licence fonts used by Simcha Studio.
+
+keter-yg-bold.woff2     Keter YG, (c) 2009 Yoram Gnat. GNU GPL v2 with the font exception (embedding allowed).
+stam-ashkenaz.woff2     Stam Ashkenaz CLM, (c) 2007-2010 Yoram Gnat, Culmus project. GNU GPL v2 with the font exception.
+hc-noga.woff2           Hc Noga, (c) 2017 Shahar Ben Sidi, Studio Refine. Apache License 2.0.
+hc-avshalom.woff2       Hc Avshalom, (c) 2015 Shahar Ben Sidi, Studio Refine. Apache License 2.0.
+noot.woff2              Noot, (c) 2012 Amos Jerbi. SIL Open Font License 1.1 (Reserved Font Name "Noot").
+yam-suf.woff2           YamSuf, (c) 2016 LDCO. SIL Open Font License 1.1 (Reserved Font Name YamSuf).
+looks-like-spht.woff2   Looks Like S'pht, (c) 2013 Tim Larson. SIL Open Font License 1.1.
+
+Converted to WOFF2 without other changes. Licence texts:
+  SIL OFL 1.1   https://openfontlicense.org
+  Apache 2.0    https://www.apache.org/licenses/LICENSE-2.0
+  GNU GPL v2    https://www.gnu.org/licenses/old-licenses/gpl-2.0.html (font exception: documents that embed the font are not covered by the GPL)
