@@ -21,7 +21,7 @@ function edgeColor(t: Template): string | undefined {
 /** The size limits for the credit on a design of this size (in design pixels). */
 export function brandSizeRange(t: Pick<Template, 'width' | 'height'>) {
   const m = Math.min(t.width, t.height)
-  return { min: Math.round(m * 0.012), max: Math.round(m * 0.032), base: Math.round(m * 0.019) }
+  return { min: Math.round(m * 0.018), max: Math.round(m * 0.04), base: Math.round(m * 0.025) }
 }
 
 /**
@@ -42,11 +42,11 @@ export function brandLayer(t: Template, prev?: Partial<TextLayer>): TextLayer {
     w: +((t.height * 0.62) / t.width * 100).toFixed(2), rot: 90,
     align: 'center', dir: 'ltr', lh,
     size,
-    font: prev?.font ?? 'cormorant',
+    font: prev?.font ?? 'inter',
     color: prev?.color ?? edgeColor(t) ?? firstText?.color ?? '#3b2f22',
-    opacity: clamp(prev?.opacity ?? 0.75, 0.5, 1),
-    ls: clamp(prev?.ls ?? 0.16, 0, 0.4),
-    bold: !!prev?.bold, italic: !!prev?.italic, upper: !!prev?.upper, shadow: !!prev?.shadow,
+    opacity: clamp(prev?.opacity ?? 1, 0.85, 1),
+    ls: clamp(prev?.ls ?? 0.1, 0, 0.4),
+    bold: prev?.bold ?? true, italic: !!prev?.italic, upper: !!prev?.upper, shadow: !!prev?.shadow,
   }
 }
 
@@ -57,6 +57,18 @@ export function withBrand(t: Template): Template {
   const last = t.layers[t.layers.length - 1]
   if (found.length === 1 && last === found[0] && JSON.stringify(last) === JSON.stringify(want)) return t
   return { ...t, layers: [...t.layers.filter((l) => !isBrand(l)), want] }
+}
+
+/** A soft backing behind the credit so it reads on any background: light behind dark words, dark behind light words. */
+export function brandBacking(color: string) {
+  const hex = color.replace('#', '').padEnd(6, '0'), [r, g, b] = [0, 2, 4].map((i) => parseInt(hex.slice(i, i + 2), 16) || 0)
+  const light = 0.299 * r + 0.587 * g + 0.114 * b > 150
+  return light ? 'rgb(20 20 22 / 0.62)' : 'rgb(255 255 255 / 0.82)'
+}
+
+/** Visitors keep the design's own wording and ornaments where the designer put them; things they add stay movable. */
+export function lockOwn(t: Template): Template {
+  return { ...t, layers: t.layers.map((l) => (l.locked ? l : { ...l, locked: true })) }
 }
 
 export const isBrandLayer = (l: Layer): boolean => isBrand(l)

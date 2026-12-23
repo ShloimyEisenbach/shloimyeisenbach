@@ -86,7 +86,7 @@ describe('site credit on every design', () => {
     expect(c.x).toBeGreaterThan(94) // stays at the right edge (a bigger size sits a little further in)
     expect(c.type === 'text' && [c.color, c.font]).toEqual(['#ff0000', 'inter'])
     expect(c.opacity).toBe(0.5)
-    expect(c.type === 'text' && c.size).toBeLessThanOrEqual(Math.round(Math.min(t.width, t.height) * 0.032))
+    expect(c.type === 'text' && c.size).toBeLessThanOrEqual(Math.round(Math.min(t.width, t.height) * 0.04))
   })
   it('comes back if someone deletes it', () => {
     const t = withBrand(ALL_STARTERS[1])

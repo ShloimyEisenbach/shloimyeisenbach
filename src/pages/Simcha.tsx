@@ -31,7 +31,7 @@ export function TemplateThumb({ t, fonts, className }: { t: Template; fonts: Fon
   return (
     <div ref={box} className={cn('relative overflow-hidden bg-[var(--surface-2)]', className)} style={{ aspectRatio: `${t.width} / ${t.height}` }}>
       {seen && w > 0 && (t.preview
-        ? <img src={t.preview} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
+        ? <Design t={withBrand({ ...t, background: t.preview, layers: t.layers.filter((l) => l.type === 'text' && l.brand) })} fonts={fonts} scale={w / t.width} className="pointer-events-none" />
         : <Design t={withBrand(t)} fonts={fonts} scale={w / t.width} className="pointer-events-none" />)}
     </div>
   )

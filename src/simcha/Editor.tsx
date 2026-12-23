@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { readFileAsDataUrl } from '@/lib/download'
 import { ART_NAMES, ORNAMENT_NAMES, PALETTES, ornamentSrc, resolveArt } from './art'
 import { Design } from './Design'
-import { brandSizeRange, isBrandLayer, withBrand } from './brand'
+import { brandSizeRange, isBrandLayer, lockOwn, withBrand } from './brand'
 import { exportDesign, maxRatio, type Format } from './export'
 import { fontCss } from './fonts'
 import { LANG_LABELS, isText, uid, type Category, type FontDef, type ImageLayer, type Lang, type Layer, type Template, type TextLayer } from './types'
@@ -36,7 +36,7 @@ const paletteOf = (bg: string) => (bg.startsWith('art:') ? bg.split(':')[2] : 'i
 
 export function Editor({ template: original, fonts, categories, admin, draftKey, header, share }: { template: Template; fonts: FontDef[]; categories?: Category[]; admin?: AdminTools; draftKey?: string; header?: ReactNode; share?: ReactNode | ((t: Template, renderPreview: () => Promise<string | undefined>) => ReactNode) }) {
   // Every design carries the site credit in its fixed place
-  const template = useMemo(() => withBrand(original), [original])
+  const template = useMemo(() => withBrand(admin ? original : lockOwn(original)), [original, admin])
   const [t, setT] = useState<Template>(template)
   const [restored, setRestored] = useState(false)
   const hist = useRef<{ past: Template[]; future: Template[] }>({ past: [], future: [] })
@@ -50,7 +50,12 @@ export function Editor({ template: original, fonts, categories, admin, draftKey,
     if (!draftKey) return
     try {
       const d = JSON.parse(localStorage.getItem(draftKey) || 'null')
-      if (d?.layers) { setT(withBrand({ ...template, layers: d.layers, background: d.background ?? template.background })); setRestored(true) }
+      if (d?.layers) {
+        // The design's own elements stay locked, even in a draft saved before they were
+        const own = new Set(template.layers.map((l) => l.id))
+        const layers = (d.layers as Layer[]).map((l) => (own.has(l.id) && !admin ? { ...l, locked: true } : l))
+        setT(withBrand({ ...template, layers, background: d.background ?? template.background })); setRestored(true)
+      }
     } catch { /* */ }
   }, [template, draftKey])
   const pending = useRef<(() => void) | null>(null)
@@ -221,7 +226,7 @@ export function Editor({ template: original, fonts, categories, admin, draftKey,
             <Design t={t} fonts={fonts} scale={scale} ui={{ selected: sel, canMoveLocked: !!admin, onSelect: select, onChange: (id, p, s) => patchLayer(id, p, s), onEdit: (id) => { select(id); setTimeout(() => document.getElementById('simcha-text')?.focus(), 50) } }} />
           </div>
         </div>
-        <p className="border-t hairline px-4 py-2 text-[12px] muted">Tap an element to edit it, drag to move it, and use the blue handles to resize. Pink lines show when it is centred.</p>
+        <p className="border-t hairline px-4 py-2 text-[12px] muted">{admin ? 'Tap an element to edit it, drag to move it, and use the blue handles to resize. Pink lines show when it is centred.' : 'Tap any text to change its words, font and colour. Things you add yourself can be dragged and resized.'}</p>
       </section>
 
       <aside className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border hairline bg-[var(--surface)]">
