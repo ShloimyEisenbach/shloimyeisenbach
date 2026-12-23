@@ -4,7 +4,7 @@ import { cn } from '@/lib/utils'
 import { readFileAsDataUrl } from '@/lib/download'
 import { ART_NAMES, ORNAMENT_NAMES, PALETTES, ornamentSrc, resolveArt } from './art'
 import { Design } from './Design'
-import { brandSizeRange, isBrandLayer, lockOwn, withBrand } from './brand'
+import { brandSizeRange, isBrandLayer, lockOwn, measureEdge, withBrand } from './brand'
 import { exportDesign, maxRatio, type Format } from './export'
 import { fontCss } from './fonts'
 import { LANG_LABELS, isText, uid, type Category, type FontDef, type ImageLayer, type Lang, type Layer, type Template, type TextLayer } from './types'
@@ -78,6 +78,9 @@ export function Editor({ template: original, fonts, categories, admin, draftKey,
     addEventListener('pagehide', flush)
     return () => { removeEventListener('pagehide', flush); flush() }
   }, [])
+
+  // Once the background under the credit is measured, the credit's automatic colour follows it
+  useEffect(() => { let on = true; measureEdge(t.background).then(() => { if (on) apply((c) => c, false) }); return () => { on = false } }, [t.background]) // eslint-disable-line react-hooks/exhaustive-deps
 
   /** Applies a change. `snapshot` false merges it into the previous undo step (drags, sliders, typing). */
   const cur = useRef(t)
@@ -351,9 +354,10 @@ function LayerPanel({ l, t, fonts, admin, patch, onDelete, onDuplicate, onOrder 
         <div className="grid gap-1 text-[13px]">
           <span className="muted">Colour</span>
           <div className="flex flex-wrap items-center gap-1.5">
-            {colors.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} onClick={() => patch({ color: c })} className={cn('h-8 w-8 rounded-full border-2 shadow-sm', l.color.toLowerCase() === c.toLowerCase() ? 'border-[var(--fg)]' : 'border-[var(--line)]')} style={{ background: c }} />)}
+            {brand && <button type="button" title="Automatic: white on dark backgrounds, dark on light ones" aria-label="Automatic colour" aria-pressed={l.autoColor !== false} onClick={() => patch({ autoColor: true } as Partial<Layer>)} className={cn('h-8 rounded-full border-2 px-2.5 text-[12px] font-[600]', l.autoColor !== false ? 'border-[var(--fg)]' : 'border-[var(--line)]')}>Auto</button>}
+            {colors.map((c) => <button key={c} type="button" aria-label={`Colour ${c}`} onClick={() => patch({ color: c, ...(brand ? { autoColor: false } : {}) } as Partial<Layer>)} className={cn('h-8 w-8 rounded-full border-2 shadow-sm', l.color.toLowerCase() === c.toLowerCase() && !(brand && l.autoColor !== false) ? 'border-[var(--fg)]' : 'border-[var(--line)]')} style={{ background: c }} />)}
             <label className="relative grid h-8 w-8 cursor-pointer place-items-center overflow-hidden rounded-full border-2 border-[var(--line)] bg-[conic-gradient(red,yellow,lime,cyan,blue,magenta,red)]" title="Any colour">
-              <input type="color" value={l.color} onChange={(e) => patch({ color: e.target.value }, 'color')} className="absolute inset-0 cursor-pointer opacity-0" />
+              <input type="color" value={l.color} onChange={(e) => patch({ color: e.target.value, ...(brand ? { autoColor: false } : {}) } as Partial<Layer>, 'color')} className="absolute inset-0 cursor-pointer opacity-0" />
             </label>
           </div>
         </div>

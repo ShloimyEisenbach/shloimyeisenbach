@@ -1,6 +1,5 @@
 import { forwardRef, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react'
 import { resolveArt } from './art'
-import { brandBacking } from './brand'
 import { fontCss } from './fonts'
 import type { FontDef, Layer, Template, TextLayer } from './types'
 
@@ -80,7 +79,7 @@ export const Design = forwardRef<HTMLDivElement, { t: Template; fonts: FontDef[]
           return (
             <div key={l.id} data-layer={l.id} style={box} onPointerDown={(e) => start(e, l, 'move')} onDoubleClick={() => ui?.onEdit?.(l.id)}>
               {l.type === 'text'
-                ? <div dir={l.dir ?? 'auto'} style={textStyle(l, fonts)}><span style={{ pointerEvents: ui ? 'auto' : undefined, ...(l.brand ? { background: brandBacking(l.color), padding: '0.18em 0.85em', borderRadius: 999, whiteSpace: 'nowrap', display: 'inline-block' } : {}) }}>{l.text || ' '}</span></div>
+                ? <div dir={l.dir ?? 'auto'} style={textStyle(l, fonts)}><span style={{ pointerEvents: ui ? 'auto' : undefined, ...(l.brand ? { whiteSpace: 'nowrap' } : {}) }}>{l.text || ' '}</span></div>
                 : <img src={resolveArt(l.src)} alt="" draggable={false} crossOrigin={l.src.startsWith('http') ? 'anonymous' : undefined} style={{ width: '100%', display: 'block', pointerEvents: ui ? 'auto' : 'none' }} />}
               {ui && (sel || !ui.selected) && (
                 <div data-ui style={{ position: 'absolute', inset: -10 * k, border: `${(sel ? 2 : 1) * k}px ${sel ? 'solid' : 'dashed'} ${sel ? '#3b82f6' : 'rgb(59 130 246 / 0.28)'}`, borderRadius: 6 * k, pointerEvents: 'none', opacity: sel ? 1 : 0 }} className={sel ? undefined : 'simcha-hover'} />

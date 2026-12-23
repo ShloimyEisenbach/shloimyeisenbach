@@ -37,6 +37,8 @@ export interface TextLayer extends LayerBase {
   upper?: boolean
   /** The site credit on the side: its words and place never change; only its look can. */
   brand?: boolean
+  /** For the site credit: its colour follows the background (white on dark, dark on light). */
+  autoColor?: boolean
 }
 
 export interface ImageLayer extends LayerBase {

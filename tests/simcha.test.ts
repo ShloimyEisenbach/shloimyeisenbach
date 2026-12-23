@@ -85,8 +85,8 @@ describe('site credit on every design', () => {
     expect([c.y, c.rot, c.w]).toEqual([50, 90, t.layers.at(-1)!.w])
     expect(c.x).toBeGreaterThan(94) // stays at the right edge (a bigger size sits a little further in)
     expect(c.type === 'text' && [c.color, c.font]).toEqual(['#ff0000', 'inter'])
-    expect(c.opacity).toBe(0.85)
-    expect(c.type === 'text' && c.size).toBeLessThanOrEqual(Math.round(Math.min(t.width, t.height) * 0.04))
+    expect(c.opacity).toBe(0.7)
+    expect(c.type === 'text' && c.size).toBeLessThanOrEqual(Math.round(Math.min(t.width, t.height) * 0.026))
   })
   it('comes back if someone deletes it', () => {
     const t = withBrand(ALL_STARTERS[1])

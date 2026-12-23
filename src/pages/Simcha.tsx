@@ -8,7 +8,7 @@ import { IconSearch } from '@/components/Icons'
 import { Design } from '@/simcha/Design'
 import { Editor } from '@/simcha/Editor'
 import { useSimcha } from '@/simcha/data'
-import { withBrand } from '@/simcha/brand'
+import { useEdgeTone, withBrand } from '@/simcha/brand'
 import { loadShare, ShareDesign, type Shared } from '@/simcha/share'
 import { exportDesign, type Format } from '@/simcha/export'
 import { useVisitor } from '@/lib/account'
@@ -21,6 +21,7 @@ export function TemplateThumb({ t, fonts, className }: { t: Template; fonts: Fon
   const box = useRef<HTMLDivElement>(null)
   const [w, setW] = useState(0)
   const [seen, setSeen] = useState(false)
+  useEdgeTone(t.preview || t.background)
   useEffect(() => {
     const el = box.current
     if (!el) return
@@ -180,6 +181,7 @@ function SharedView({ id }: { id: string }) {
   const { templates, fonts, ready } = useSimcha()
   const [s, setS] = useState<Shared | null | undefined>(undefined)
   const nav = useNavigate()
+  useEdgeTone(s?.data.background ?? '')
   useEffect(() => { let on = true; loadShare(id).then((x) => on && setS(x)); return () => { on = false } }, [id])
   const base = s ? templates.find((x) => x.slug === s.template_slug) : undefined
   const t: Template | null = s ? withBrand({ ...(base ?? { id: s.id, slug: s.template_slug, category: '', lang: 'en', published: true, sort: 0, source: 'db', preview: null }), title: s.title || base?.title || 'Simcha Studio', width: s.data.width, height: s.data.height, background: s.data.background, layers: s.data.layers } as Template) : null
