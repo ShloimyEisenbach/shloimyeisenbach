@@ -16,3 +16,6 @@ grant usage on schema public, auth, storage to anon, authenticated, service_role
 alter table auth.users add column if not exists raw_user_meta_data jsonb default '{}';
 create table if not exists auth.mfa_factors(id uuid primary key default gen_random_uuid(), user_id uuid, status text);
 create or replace function auth.jwt() returns jsonb language sql stable as $$ select coalesce(nullif(current_setting('request.jwt.claims', true), '')::jsonb, '{}'::jsonb) $$;
+
+-- storage.foldername (Supabase splits an object path into its folders)
+create or replace function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:greatest(array_length(string_to_array(name, '/'), 1) - 1, 0)] $$;

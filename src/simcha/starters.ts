@@ -309,6 +309,54 @@ const DRAWN_TEMPLATES: Template[] = [
     T('Place', 'Bais Medrash Ohr Chaim\n300 Rutledge Street, Brooklyn', 72, 48, 'cormorant', CREAM),
     T('Note', 'Live music · Hot food · Raffle', 82, 46, 'cormorant', GOLDL, { upper: true, ls: 0.08 }),
   ]),
+
+  tpl('anniversary-en', 'Anniversary · Gold Deco', 'anniversary', 'en', 'art:deco:charcoal', [
+    T('Opening', 'With gratitude to Hashem', 18, 48, 'cormorant', CREAM, { italic: true }),
+    T('Heading', 'Twenty-Five', 28, 150, 'vibes', GOLDL),
+    T('Sub', 'YEARS TOGETHER', 37, 58, 'cinzel', CREAM, { ls: 0.22 }),
+    O('divider', 'charcoal', 44, 30),
+    T('Invitation', 'please join us in celebrating\nthe 25th anniversary of', 51.5, 50, 'cormorant', CREAM),
+    T('Names', 'Dovid & Esther Rosen', 60.5, 96, 'vibes', GOLDL),
+    T('Date', 'Sunday, March 7, 2027 · 7:00 pm', 69.5, 50, 'cormorant', CREAM, { bold: true }),
+    T('Place', 'The Rosen home · 22 Maple Avenue, Lakewood', 75.5, 44, 'cormorant', CREAM),
+    T('Hosts', 'With love from your children and grandchildren', 84, 44, 'cormorant', GOLDL, { italic: true }),
+  ]),
+
+  tpl('bavarfen-yi', 'באווארפן · דאמאסק', 'bavarfen', 'yi', 'art:damask:navy', [
+    T('Top', 'ב״ה', 11, 36, 'frank', DARK, { w: 14 }),
+    T('Opening', 'מיט שבח והודאה צום אייבערשטן', 17, 50, 'frank', '#8a6a2e'),
+    T('Invitation', 'לאדענען מיר אייך הערצליך איין צום', 22.5, 48, 'frank', DARK, { w: 70 }),
+    T('Heading', 'באווארפן', 32, 170, 'keter', '#8a6a2e'),
+    T('Of', 'פון אונזער זון דעם חתן', 41.5, 54, 'frank', DARK),
+    T('Name', 'שמואל נ״י', 48, 96, 'keter', DARK),
+    O('divider', 'ivory', 54.5, 30),
+    T('Date', 'שבת קודש פרשת תרומה\nאין שול נאך קריאת התורה', 61.5, 50, 'frank', DARK, { w: 70 }),
+    T('Kiddush', 'א קידוש וועט פארקומען נאכ׳ן דאווענען', 69.5, 48, 'frank', '#8a6a2e', { bold: true, w: 70 }),
+    T('Place', 'אין בית מדרש ״אהבת ישראל״, 15 הייוואד עוו.', 75.5, 46, 'frank', DARK, { w: 70 }),
+    T('Parents', 'די עלטערן\nמשה און פיגא גרינפעלד', 84, 48, 'frank', DARK),
+  ]),
+
+  tpl('birthday-en', 'Birthday · Garden', 'birthday', 'en', 'art:floral:sage', [
+    T('Invitation', 'join us to celebrate', 17, 50, 'cormorant', '#33402c', { italic: true }),
+    T('Name', 'Malky’s', 26, 150, 'pinyon', '#5f7a50'),
+    T('Heading', '12TH BIRTHDAY', 36, 76, 'cinzel', '#33402c', { ls: 0.14 }),
+    O('flourish', 'sage', 44, 30),
+    T('Date', 'Sunday, June 6, 2027\n3:00 – 6:00 pm', 53, 54, 'cormorant', '#33402c', { bold: true }),
+    T('Place', 'Prospect Park Picnic House\nBrooklyn, NY', 63, 50, 'cormorant', '#33402c'),
+    T('Note', 'Crafts · Games · Ice cream', 73, 46, 'cormorant', '#5f7a50', { upper: true, ls: 0.1 }),
+    T('RSVP', 'Please let us know by May 30 · Chaya 718-555-0123', 82, 42, 'cormorant', '#33402c'),
+  ]),
+
+  tpl('siyum-en', 'Siyum · Modern', 'siyum', 'en', 'art:minimal:white', [
+    T('Opening', 'WITH GRATITUDE TO HASHEM', 12, 40, 'inter', '#6b6b6b', { ls: 0.24 }),
+    T('Heading', 'Siyum', 24, 210, 'bodoni', '#1d1d1d'),
+    T('Mesechta', 'Mesechta Bava Metzia', 35, 70, 'bodoni', '#1d1d1d', { italic: true }),
+    T('Invitation', 'You are invited to join our son\nas he completes the mesechta', 45, 50, 'garamond', '#1d1d1d'),
+    T('Name', 'Yehuda Leib Stern', 55, 80, 'garamond', '#1d1d1d', { bold: true }),
+    T('Date', 'Thursday evening, February 18, 2027 · 8:00 pm', 65, 44, 'inter', '#1d1d1d', { ls: 0.04 }),
+    T('Place', 'Bais Medrash Zichron Moshe · 410 Avenue L, Brooklyn', 70.5, 40, 'inter', '#6b6b6b', { ls: 0.04 }),
+    T('Parents', 'Avrohom & Shaindy Stern', 82, 56, 'garamond', '#1d1d1d', { italic: true }),
+  ]),
 ]
 
 /** Every built-in design: the template pack first, then the drawn ones. */

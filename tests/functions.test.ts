@@ -83,6 +83,9 @@ describe('short links', () => {
     expect(validTarget('//evil.example')).toBe(false)
     expect(validTarget('/tools/countdown#d=<script>')).toBe(false)
     expect(validTarget('/tools/countdown"><x')).toBe(false)
+    expect(validTarget('/simcha/v/0b6c7c1e-2f1a-4c55-9d7e-1a2b3c4d5e6f')).toBe(true)
+    expect(validTarget('/simcha/v/not-an-id')).toBe(false)
+    expect(validTarget('/simcha/v/0b6c7c1e-2f1a-4c55-9d7e-1a2b3c4d5e6f"><x')).toBe(false)
   })
   it('makes readable random codes', () => {
     const c = newCode()

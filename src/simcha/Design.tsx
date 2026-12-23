@@ -22,6 +22,9 @@ export interface Interaction {
   onEdit?: (id: string) => void
 }
 
+/** The site credit never moves; other locked items move only for the admin. */
+const fixed = (l: Layer, ui: Interaction) => (l.type === 'text' && !!l.brand) || (!!l.locked && !ui.canMoveLocked)
+
 type Drag = { id: string; kind: 'move' | 'w-left' | 'w-right' | 'size'; px: number; py: number; l: Layer; started: boolean }
 
 /**
@@ -36,7 +39,7 @@ export const Design = forwardRef<HTMLDivElement, { t: Template; fonts: FontDef[]
     if (!ui) return
     e.stopPropagation()
     ui.onSelect(l.id)
-    if (l.locked && !ui.canMoveLocked) return
+    if (fixed(l, ui)) return
     drag.current = { id: l.id, kind, px: e.clientX, py: e.clientY, l, started: false }
     ;(e.currentTarget as HTMLElement).setPointerCapture?.(e.pointerId)
   }
@@ -72,7 +75,7 @@ export const Design = forwardRef<HTMLDivElement, { t: Template; fonts: FontDef[]
         {t.background && <img src={resolveArt(t.background)} alt="" draggable={false} crossOrigin={t.background.startsWith('http') ? 'anonymous' : undefined} style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none', userSelect: 'none' }} />}
         {t.layers.map((l) => {
           const sel = ui?.selected === l.id
-          const box: CSSProperties = { position: 'absolute', left: `${l.x}%`, top: `${l.y}%`, width: `${l.w}%`, transform: `translate(-50%, -50%)${l.rot ? ` rotate(${l.rot}deg)` : ''}`, opacity: l.opacity ?? 1, cursor: ui ? (l.locked && !ui.canMoveLocked ? 'pointer' : 'move') : undefined, userSelect: 'none', pointerEvents: ui && !sel ? 'none' : undefined }
+          const box: CSSProperties = { position: 'absolute', left: `${l.x}%`, top: `${l.y}%`, width: `${l.w}%`, transform: `translate(-50%, -50%)${l.rot ? ` rotate(${l.rot}deg)` : ''}`, opacity: l.opacity ?? 1, cursor: ui ? (fixed(l, ui) ? 'pointer' : 'move') : undefined, userSelect: 'none', pointerEvents: ui && !sel ? 'none' : undefined }
           return (
             <div key={l.id} data-layer={l.id} style={box} onPointerDown={(e) => start(e, l, 'move')} onDoubleClick={() => ui?.onEdit?.(l.id)}>
               {l.type === 'text'
@@ -81,7 +84,7 @@ export const Design = forwardRef<HTMLDivElement, { t: Template; fonts: FontDef[]
               {ui && (sel || !ui.selected) && (
                 <div data-ui style={{ position: 'absolute', inset: -10 * k, border: `${(sel ? 2 : 1) * k}px ${sel ? 'solid' : 'dashed'} ${sel ? '#3b82f6' : 'rgb(59 130 246 / 0.28)'}`, borderRadius: 6 * k, pointerEvents: 'none', opacity: sel ? 1 : 0 }} className={sel ? undefined : 'simcha-hover'} />
               )}
-              {ui && sel && !(l.locked && !ui.canMoveLocked) && (<>
+              {ui && sel && !fixed(l, ui) && (<>
                 {(['w-left', 'w-right'] as const).map((kind) => (
                   <span key={kind} data-ui onPointerDown={(e) => start(e, l, kind)} title="Drag to change the width"
                     style={{ position: 'absolute', top: '50%', [kind === 'w-left' ? 'left' : 'right']: -10 * k, width: 12 * k, height: 30 * k, transform: `translate(${kind === 'w-left' ? '-50%' : '50%'}, -50%)`, background: '#fff', border: `${2 * k}px solid #3b82f6`, borderRadius: 6 * k, cursor: 'ew-resize', touchAction: 'none' }} />

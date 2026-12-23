@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { motion } from 'motion/react'
 import { useMeta } from '@/lib/meta'
 import { cn } from '@/lib/utils'
@@ -8,6 +8,11 @@ import { IconSearch } from '@/components/Icons'
 import { Design } from '@/simcha/Design'
 import { Editor } from '@/simcha/Editor'
 import { useSimcha } from '@/simcha/data'
+import { withBrand } from '@/simcha/brand'
+import { loadShare, ShareDesign, type Shared } from '@/simcha/share'
+import { exportDesign, type Format } from '@/simcha/export'
+import { useVisitor } from '@/lib/account'
+import { createPortal } from 'react-dom'
 import { LANG_LABELS, type FontDef, type Lang, type Template } from '@/simcha/types'
 import NotFound from './NotFound'
 
@@ -27,18 +32,19 @@ export function TemplateThumb({ t, fonts, className }: { t: Template; fonts: Fon
     <div ref={box} className={cn('relative overflow-hidden bg-[var(--surface-2)]', className)} style={{ aspectRatio: `${t.width} / ${t.height}` }}>
       {seen && w > 0 && (t.preview
         ? <img src={t.preview} alt="" loading="lazy" className="absolute inset-0 h-full w-full object-cover" />
-        : <Design t={t} fonts={fonts} scale={w / t.width} className="pointer-events-none" />)}
+        : <Design t={withBrand(t)} fonts={fonts} scale={w / t.width} className="pointer-events-none" />)}
     </div>
   )
 }
 
 export default function Simcha() {
-  const { slug } = useParams()
+  const { slug, id } = useParams()
+  if (id) return <SharedView id={id} />
   return slug ? <SimchaEditor slug={slug} /> : <Gallery />
 }
 
 function Gallery() {
-  useMeta('Simcha Studio · Free Jewish invitations', 'Design beautiful Jewish invitations and announcements for free: weddings, bris, bar mitzvah, kiddush, vach nacht and more, in Hebrew, Yiddish or English. No sign-up and no watermark.')
+  useMeta('Simcha Studio · Free Jewish invitations', 'Design beautiful Jewish invitations and announcements for free: weddings, bris, bar mitzvah, kiddush, vach nacht and more, in Hebrew, Yiddish or English. Free account, no watermark.')
   const { categories, templates, fonts } = useSimcha()
   const [params, setParams] = useSearchParams()
   const cat = params.get('c') ?? 'all'
@@ -54,10 +60,10 @@ function Gallery() {
   return (
     <>
       <header className="wrap pb-10 pt-36 md:pt-44">
-        <p className="mb-4 flex flex-wrap gap-2 text-[13px]"><span className="chip !h-7">Free</span><span className="chip !h-7">No sign-up</span><span className="chip !h-7">No watermark</span></p>
+        <p className="mb-4 flex flex-wrap gap-2 text-[13px]"><span className="chip !h-7">Free</span><span className="chip !h-7">Free account</span><span className="chip !h-7">Share with a link</span><span className="chip !h-7">No watermark</span></p>
         <RevealText as="h1" text="Simcha Studio" className="h1" />
         <p className="mt-3 text-[clamp(1.5rem,2.6vw,2.2rem)] font-[560] tracking-[-0.02em]" dir="rtl" lang="he" style={{ fontFamily: '"Frank Ruhl Libre Variable", serif' }}>סטודיו לשמחות</p>
-        <p className="lede mt-4 max-w-2xl">Beautiful invitations and announcements for every simcha. Pick a design, change the wording, names and dates in Hebrew, Yiddish or English, and download it ready to print or send.</p>
+        <p className="lede mt-4 max-w-2xl">Beautiful invitations and announcements for every simcha. Pick a design, change the wording, names and dates in Hebrew, Yiddish or English, then download it ready to print or share it with a link. Editing needs a free account.</p>
       </header>
 
       <div className="sticky top-[4.6rem] z-20 mb-8 border-y hairline bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] py-3 backdrop-blur-xl">
@@ -104,7 +110,7 @@ function Gallery() {
             </div>
           )}
         <p className="mx-auto mt-20 max-w-2xl text-center text-[14px] muted">
-          Everything happens in your browser: your names and details aren’t uploaded anywhere. Downloads are free, high resolution and have no watermark.
+          Your design stays on your device unless you share it with a link. Downloads are free, high resolution and have no watermark.
         </p>
       </section>
     </>
@@ -113,17 +119,106 @@ function Gallery() {
 
 function SimchaEditor({ slug }: { slug: string }) {
   const { templates, fonts, categories, ready } = useSimcha()
+  const { ready: authReady, user } = useVisitor()
+  const [params, setParams] = useSearchParams()
+  const from = params.get('from')
+  const [copying, setCopying] = useState(!!from)
   const t = templates.find((x) => x.slug === slug)
-  useMeta(t ? `${t.title} · Simcha Studio` : 'Simcha Studio', 'Edit this invitation for free and download it as PNG, JPG or PDF. No sign-up and no watermark.')
+  const draftKey = `simcha:draft:${slug}`
+  useMeta(t ? `${t.title} · Simcha Studio` : 'Simcha Studio', 'Edit this invitation for free and download it as PNG, JPG or PDF, or share it with a link. Free account, no watermark.')
+
+  // "Make my own copy" of a shared design: it becomes this person's starting point for the template
+  useEffect(() => {
+    if (!from || !user) return
+    let on = true
+    loadShare(from).then((s) => {
+      if (!on) return
+      if (s && s.template_slug === slug) { try { localStorage.setItem(draftKey, JSON.stringify({ layers: s.data.layers, background: s.data.background, at: Date.now() })) } catch { /* */ } }
+      const p = new URLSearchParams(params); p.delete('from'); setParams(p, { replace: true })
+      setCopying(false)
+    })
+    return () => { on = false }
+  }, [from, user]) // eslint-disable-line react-hooks/exhaustive-deps
+
   if (!t) return ready ? <NotFound /> : <div className="min-h-screen" />
+  if (!authReady || (user && copying)) return <div className="grid min-h-screen place-items-center"><span className="h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent opacity-50" /></div>
+  if (!user) return <SignInToEdit t={t} fonts={fonts} />
   const cat = categories.find((c) => c.id === t.category)
   return (
     <div className="mx-auto w-full max-w-[1600px] px-3 pb-10 pt-24 sm:px-5" data-clarity-mask="true">
-      <Editor template={t} fonts={fonts} categories={categories} draftKey={`simcha:draft:${t.slug}`}
+      <Editor key={draftKey + String(copying)} template={t} fonts={fonts} categories={categories} draftKey={draftKey}
+        share={(cur, renderPreview) => <ShareDesign t={cur} renderPreview={renderPreview} shareKey={`simcha:share:${slug}`} />}
         header={<>
           <Link to={`/simcha${cat ? `?c=${cat.id}` : ''}`} className="btn btn-ghost btn-sm" aria-label="Back to the designs">← <span className="hidden sm:inline">Designs</span></Link>
           <span dir="auto" className="min-w-0 truncate text-[14px] font-[600]">{t.title}</span>
         </>} />
+    </div>
+  )
+}
+
+/** Visitors who aren't signed in see the design and a free sign-in to start editing. */
+function SignInToEdit({ t, fonts }: { t: Template; fonts: FontDef[] }) {
+  const back = location.pathname + location.search
+  return (
+    <div className="wrap grid items-center gap-10 pb-20 pt-32 md:grid-cols-[minmax(0,420px)_1fr] md:pt-40">
+      <div className="mx-auto w-full max-w-[420px] overflow-hidden rounded-[16px] shadow-[0_24px_60px_-20px_rgb(0_0_0/0.5)] ring-1 ring-[var(--line)]"><TemplateThumb t={t} fonts={fonts} /></div>
+      <div>
+        <p className="text-[15px] muted"><bdi>{t.title}</bdi></p>
+        <h1 className="h2 mt-2">Sign in to edit this design</h1>
+        <p className="lede mt-4 max-w-xl">Editing is free with an account. Change every word, font and colour, download it with no watermark, and share it with a link.</p>
+        <div className="mt-8 flex flex-wrap gap-3">
+          <Link className="btn btn-primary" to={`/account?next=${encodeURIComponent(back)}`}>Sign in or create a free account</Link>
+          <Link className="btn btn-ghost" to="/simcha">See all designs</Link>
+        </div>
+      </div>
+    </div>
+  )
+}
+
+/** A shared design: anyone with the link can view and download it, and make their own copy. */
+function SharedView({ id }: { id: string }) {
+  const { templates, fonts, ready } = useSimcha()
+  const [s, setS] = useState<Shared | null | undefined>(undefined)
+  const nav = useNavigate()
+  useEffect(() => { let on = true; loadShare(id).then((x) => on && setS(x)); return () => { on = false } }, [id])
+  const base = s ? templates.find((x) => x.slug === s.template_slug) : undefined
+  const t: Template | null = s ? withBrand({ ...(base ?? { id: s.id, slug: s.template_slug, category: '', lang: 'en', published: true, sort: 0, source: 'db', preview: null }), title: s.title || base?.title || 'Simcha Studio', width: s.data.width, height: s.data.height, background: s.data.background, layers: s.data.layers } as Template) : null
+  useMeta(t ? `${t.title} · Simcha Studio` : 'Simcha Studio', 'A design made with Simcha Studio on shloimyeisenbach.com.')
+
+  // Fit the design on screen
+  const box = useRef<HTMLDivElement>(null)
+  const [w, setW] = useState(0)
+  useEffect(() => { const el = box.current; if (!el) return; const ro = new ResizeObserver(() => setW(el.clientWidth)); ro.observe(el); return () => ro.disconnect() }, [t !== null])
+  const full = useRef<HTMLDivElement>(null)
+  const [busy, setBusy] = useState<Format | null>(null)
+  const download = async (f: Format) => {
+    if (!t) return
+    setBusy(f)
+    try { await new Promise((r) => setTimeout(r, 60)); await exportDesign(full.current!, t, f, 2, t.slug || 'simcha') }
+    catch (e) { alert(`Sorry, the download didn’t work: ${(e as Error).message}`) } finally { setBusy(null) }
+  }
+
+  if (s === null) return <NotFound />
+  if (!t || !ready) return <div className="grid min-h-screen place-items-center"><span className="h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent opacity-50" /></div>
+  const maxH = typeof window === 'undefined' ? 800 : window.innerHeight * 0.78
+  const scale = w ? Math.min(w / t.width, maxH / t.height) : 0
+  return (
+    <div className="wrap grid gap-10 pb-20 pt-28 md:grid-cols-[minmax(0,1fr)_340px] md:items-start md:pt-32" data-clarity-mask="true">
+      <div ref={box} className="flex justify-center">
+        {scale > 0 && <div className="overflow-hidden rounded-[10px] shadow-[0_30px_70px_-25px_rgb(0_0_0/0.55)] ring-1 ring-[var(--line)]"><Design t={t} fonts={fonts} scale={scale} /></div>}
+      </div>
+      <aside className="md:sticky md:top-28">
+        <p className="text-[13px] muted">Shared from Simcha Studio</p>
+        <h1 dir="auto" className="mt-2 text-[clamp(1.6rem,3vw,2.2rem)] font-[640] leading-tight tracking-[-0.02em]">{t.title}</h1>
+        <div className="mt-6 grid gap-2">
+          {([['png', 'Download PNG'], ['jpg', 'Download JPG'], ['pdf', 'Download PDF for printing']] as const).map(([f, l], i) => (
+            <button key={f} className={i === 0 ? 'btn btn-primary' : 'btn btn-ghost'} disabled={!!busy} onClick={() => download(f)}>{busy === f ? 'Preparing…' : l}</button>
+          ))}
+        </div>
+        {base && <button className="btn btn-ghost mt-6 w-full" onClick={() => nav(`/simcha/${base.slug}?from=${s!.id}`)}>Make my own copy</button>}
+        <Link to="/simcha" className="mt-3 block text-center text-[14px] underline muted">Design your own invitation, free</Link>
+      </aside>
+      {busy && createPortal(<div aria-hidden style={{ position: 'fixed', left: -100000, top: 0, pointerEvents: 'none' }}><Design ref={full} t={t} fonts={fonts} /></div>, document.body)}
     </div>
   )
 }

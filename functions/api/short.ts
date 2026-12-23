@@ -12,9 +12,12 @@ const ALPHABET = 'abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789' // 
 const MAX_IMAGE = 400_000
 const PER_HOUR = 30
 
-/** Only /tools/<known tool> with an optional #d=… creation, nothing else. */
+const SIMCHA = /^\/simcha\/v\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
+
+/** Only /tools/<known tool> with an optional #d=… creation, or a shared Simcha Studio design, nothing else. */
 export function validTarget(t: unknown): t is string {
   if (typeof t !== 'string' || t.length > 8000) return false
+  if (SIMCHA.test(t)) return true
   const m = t.match(/^\/tools\/([a-z-]+)(#d=[A-Za-z0-9+\-_$]*)?$/)
   return !!m && (TOOL_SLUGS as readonly string[]).includes(m[1])
 }
@@ -27,8 +30,9 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const b = (await request.json().catch(() => null)) as { target?: unknown; title?: unknown; description?: unknown; image?: unknown } | null
   if (!b || !validTarget(b.target)) return json({ error: 'That link can’t be shortened.' }, 400)
   const target = b.target
+  const simcha = SIMCHA.test(target)
   const slug = target.split('/')[2].split('#')[0] as keyof typeof TOOL_TITLES
-  const title = clean(b.title, 120) || TOOL_TITLES[slug]
+  const title = clean(b.title, 120) || (simcha ? 'Simcha Studio' : TOOL_TITLES[slug])
   const description = clean(b.description, 200)
   const S = authHeaders(key)
   const origin = (env.SITE_URL || new URL(request.url).origin).replace(/\/$/, '')
@@ -74,10 +78,11 @@ export const openShortLink = async ({ request, env }: { request: Request; env: E
     if (r.ok) { const j = (await r.json().catch(() => null)) as Row | null; if (j && j.target && validTarget(j.target)) row = j }
   }
   if (!row) return withSecurity(new Response(page({ title: 'Link not found — Shloimy Eisenbach', description: 'This link doesn’t exist or has been removed.', image: `${origin}/og.png`, self: `${origin}/s/${code}`, go: '/tools' }), { status: 404, headers: { 'content-type': 'text/html; charset=utf-8' } }))
+  const simcha = SIMCHA.test(row.target)
   const slug = row.target.split('/')[2].split('#')[0] as keyof typeof TOOL_TITLES
   const html = page({
-    title: row.title || TOOL_TITLES[slug] || 'Shloimy Eisenbach',
-    description: row.description || `${TOOL_TITLES[slug] ?? 'Made'} with a free tool by Shloimy Eisenbach.`,
+    title: row.title || (simcha ? 'Simcha Studio' : TOOL_TITLES[slug]) || 'Shloimy Eisenbach',
+    description: row.description || (simcha ? 'Designed with Simcha Studio on shloimyeisenbach.com' : `${TOOL_TITLES[slug] ?? 'Made'} with a free tool by Shloimy Eisenbach.`),
     image: row.image || `${origin}/og.png`, wide: !!row.image,
     self: `${origin}/s/${code}`, go: row.target,
   })

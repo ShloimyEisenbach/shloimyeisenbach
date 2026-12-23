@@ -59,3 +59,31 @@ do $$ declare r jsonb; begin
   raise notice 'service checks passed';
 end $$;
 reset role;
+
+-- Simcha Studio share links: owners write their own, anyone can open one by id, nobody can list them
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ declare sid uuid; begin
+  insert into public.simcha_shares (template_slug, title, data) values ('bris-he', 'Test', '{"layers":[]}') returning id into sid;
+  begin insert into public.simcha_shares (owner, template_slug, data) values ('00000000-0000-0000-0000-000000000001', 'bris-he', '{}'); raise exception 'FAIL: share for someone else allowed';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  perform set_config('simcha.sid', sid::text, false);
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  if exists (select 1 from public.simcha_shares) then raise exception 'FAIL: anon can list shared designs'; end if;
+  if (select count(*) from public.get_simcha_share(current_setting('simcha.sid')::uuid)) <> 1 then raise exception 'FAIL: share link does not open'; end if;
+  raise notice 'simcha share checks passed';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $$ begin
+  if exists (select 1 from public.simcha_shares) then raise exception 'FAIL: another user can list shared designs'; end if;
+  update public.simcha_shares set title = 'pwned';
+  if exists (select 1 from public.simcha_shares where title = 'pwned') then raise exception 'FAIL: another user changed a share'; end if;
+end $$;
+reset role;
+do $$ begin if exists (select 1 from public.simcha_shares where title = 'pwned') then raise exception 'FAIL: share was changed by a stranger'; end if; end $$;

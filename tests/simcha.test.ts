@@ -63,3 +63,34 @@ describe('Simcha Studio data', () => {
     expect(ids).toContain('u-a'); expect(ids).not.toContain('u-b')
   })
 })
+
+import { BRAND_TEXT, withBrand } from '../src/simcha/brand'
+import { STARTER_TEMPLATES as ALL_STARTERS } from '../src/simcha/starters'
+
+describe('site credit on every design', () => {
+  it('is added once, on top, in its fixed place', () => {
+    for (const s of ALL_STARTERS) {
+      const t = withBrand(s)
+      const credits = t.layers.filter((l) => l.type === 'text' && l.brand)
+      expect(credits).toHaveLength(1)
+      expect(t.layers[t.layers.length - 1]).toBe(credits[0])
+      expect(withBrand(t)).toBe(t) // already right: unchanged
+    }
+  })
+  it('puts the words and place back but keeps the chosen look', () => {
+    const t = withBrand(ALL_STARTERS[0])
+    const tampered = { ...t, layers: t.layers.map((l) => (l.type === 'text' && l.brand ? { ...l, text: 'other.com', x: 10, y: 10, rot: 0, w: 5, color: '#ff0000', font: 'inter', opacity: 0.1, size: 9999 } : l)) }
+    const c = withBrand(tampered).layers.find((l) => l.type === 'text' && l.brand)!
+    expect(c.type === 'text' && c.text).toBe(BRAND_TEXT)
+    expect([c.y, c.rot, c.w]).toEqual([50, 90, t.layers.at(-1)!.w])
+    expect(c.x).toBeGreaterThan(94) // stays at the right edge (a bigger size sits a little further in)
+    expect(c.type === 'text' && [c.color, c.font]).toEqual(['#ff0000', 'inter'])
+    expect(c.opacity).toBe(0.5)
+    expect(c.type === 'text' && c.size).toBeLessThanOrEqual(Math.round(Math.min(t.width, t.height) * 0.032))
+  })
+  it('comes back if someone deletes it', () => {
+    const t = withBrand(ALL_STARTERS[1])
+    const gone = { ...t, layers: t.layers.filter((l) => !(l.type === 'text' && l.brand)) }
+    expect(withBrand(gone).layers.some((l) => l.type === 'text' && l.brand)).toBe(true)
+  })
+})

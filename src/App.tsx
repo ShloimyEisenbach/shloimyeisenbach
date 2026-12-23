@@ -75,6 +75,7 @@ function PublicSite() {
               <Route path="/tools/:slug" element={<ToolPage />} />
               <Route path="/universe" element={<Universe />} />
               <Route path="/simcha" element={<Simcha />} />
+              <Route path="/simcha/v/:id" element={<Simcha />} />
               <Route path="/simcha/:slug" element={<Simcha />} />
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/account" element={<Account />} />

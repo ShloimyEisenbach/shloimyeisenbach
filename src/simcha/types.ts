@@ -35,6 +35,8 @@ export interface TextLayer extends LayerBase {
   dir?: 'rtl' | 'ltr' | 'auto'
   shadow?: boolean
   upper?: boolean
+  /** The site credit on the side: its words and place never change; only its look can. */
+  brand?: boolean
 }
 
 export interface ImageLayer extends LayerBase {

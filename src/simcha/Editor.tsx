@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils'
 import { readFileAsDataUrl } from '@/lib/download'
 import { ART_NAMES, ORNAMENT_NAMES, PALETTES, ornamentSrc, resolveArt } from './art'
 import { Design } from './Design'
+import { brandSizeRange, isBrandLayer, withBrand } from './brand'
 import { exportDesign, maxRatio, type Format } from './export'
 import { fontCss } from './fonts'
 import { LANG_LABELS, isText, uid, type Category, type FontDef, type ImageLayer, type Lang, type Layer, type Template, type TextLayer } from './types'
@@ -33,7 +34,9 @@ async function shrink(file: File, max: number): Promise<string> {
 
 const paletteOf = (bg: string) => (bg.startsWith('art:') ? bg.split(':')[2] : 'ivory')
 
-export function Editor({ template, fonts, categories, admin, draftKey, header }: { template: Template; fonts: FontDef[]; categories?: Category[]; admin?: AdminTools; draftKey?: string; header?: ReactNode }) {
+export function Editor({ template: original, fonts, categories, admin, draftKey, header, share }: { template: Template; fonts: FontDef[]; categories?: Category[]; admin?: AdminTools; draftKey?: string; header?: ReactNode; share?: ReactNode | ((t: Template, renderPreview: () => Promise<string | undefined>) => ReactNode) }) {
+  // Every design carries the site credit in its fixed place
+  const template = useMemo(() => withBrand(original), [original])
   const [t, setT] = useState<Template>(template)
   const [restored, setRestored] = useState(false)
   const hist = useRef<{ past: Template[]; future: Template[] }>({ past: [], future: [] })
@@ -47,7 +50,7 @@ export function Editor({ template, fonts, categories, admin, draftKey, header }:
     if (!draftKey) return
     try {
       const d = JSON.parse(localStorage.getItem(draftKey) || 'null')
-      if (d?.layers) { setT({ ...template, layers: d.layers, background: d.background ?? template.background }); setRestored(true) }
+      if (d?.layers) { setT(withBrand({ ...template, layers: d.layers, background: d.background ?? template.background })); setRestored(true) }
     } catch { /* */ }
   }, [template, draftKey])
   const pending = useRef<(() => void) | null>(null)
@@ -75,7 +78,7 @@ export function Editor({ template, fonts, categories, admin, draftKey, header }:
   const cur = useRef(t)
   cur.current = t
   const apply = useCallback((fn: (t: Template) => Template, snapshot = true) => {
-    const prev = cur.current, next = fn(prev)
+    const prev = cur.current, next = withBrand(fn(prev))
     if (next === prev) return
     if (snapshot) { hist.current.past.push(prev); if (hist.current.past.length > 80) hist.current.past.shift(); hist.current.future = [] }
     cur.current = next
@@ -92,7 +95,7 @@ export function Editor({ template, fonts, categories, admin, draftKey, header }:
 
   const layer = t.layers.find((l) => l.id === sel) ?? null
   const removeLayer = (id: string) => { apply((c) => ({ ...c, layers: c.layers.filter((l) => l.id !== id) })); setSel(null) }
-  const canDelete = (l: Layer) => !!admin || !l.locked
+  const canDelete = (l: Layer) => !isBrandLayer(l) && (!!admin || !l.locked)
 
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
@@ -103,7 +106,7 @@ export function Editor({ template, fonts, categories, admin, draftKey, header }:
       if (!layer) return
       if (e.key === 'Escape') setSel(null)
       else if ((e.key === 'Delete' || e.key === 'Backspace') && canDelete(layer)) { e.preventDefault(); removeLayer(layer.id) }
-      else if (e.key.startsWith('Arrow') && (admin || !layer.locked)) {
+      else if (e.key.startsWith('Arrow') && !isBrandLayer(layer) && (admin || !layer.locked)) {
         e.preventDefault()
         const step = e.shiftKey ? 1 : 0.2
         const d = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] }[e.key]!
@@ -114,7 +117,7 @@ export function Editor({ template, fonts, categories, admin, draftKey, header }:
     return () => removeEventListener('keydown', key)
   })
 
-  const mainColor = t.layers.find(isText)?.color ?? '#222222'
+  const mainColor = (t.layers.find((l) => isText(l) && !isBrandLayer(l)) as TextLayer | undefined)?.color ?? '#222222'
   const addText = (lang: Lang) => {
     const id = uid()
     const l: TextLayer = { id, type: 'text', label: lang === 'en' ? 'New text' : 'טקסט חדש', text: lang === 'en' ? 'New text' : lang === 'yi' ? 'נייער טעקסט' : 'טקסט חדש', x: 50, y: 50, w: 70, size: 64, font: lang === 'en' ? 'cormorant' : 'frank', color: mainColor, align: 'center', lh: 1.3 }
@@ -153,8 +156,28 @@ export function Editor({ template, fonts, categories, admin, draftKey, header }:
     } catch (e) { alert(`Sorry, the download didn’t work: ${(e as Error).message}`) } finally { setBusy(null) }
   }
 
+  // A 1200 × 630 picture of the design for link previews (WhatsApp, iMessage…)
+  const [shot, setShot] = useState(false)
+  const shotRef = useRef<HTMLDivElement>(null)
+  const renderPreview = async () => {
+    setShot(true)
+    try {
+      await new Promise((r) => setTimeout(r, 80))
+      await document.fonts?.ready
+      const node = shotRef.current
+      if (!node) return undefined
+      await Promise.all([...node.querySelectorAll('img')].map((i) => (i.complete ? i.decode().catch(() => {}) : new Promise((r) => { i.onload = i.onerror = r }))))
+      const { toJpeg } = await import('html-to-image')
+      const o = { width: 1200, height: 630, pixelRatio: 1, cacheBust: true, filter: (n: HTMLElement) => !(n.dataset && 'ui' in n.dataset) }
+      await toJpeg(node, { ...o, quality: 0.5 }) // warms fonts and images
+      let img = await toJpeg(node, { ...o, quality: 0.86 })
+      if (img.length > 520_000) img = await toJpeg(node, { ...o, quality: 0.7 })
+      return img
+    } catch { return undefined } finally { setShot(false) }
+  }
+
   const select = (id: string | null) => { setSel(id); if (id) setTab('element') }
-  const texts = t.layers.filter(isText)
+  const texts = t.layers.filter((l) => isText(l) && !isBrandLayer(l)) as TextLayer[]
   const ordered = useMemo(() => texts.slice().sort((a, b) => a.y - b.y || b.x - a.x), [texts])
 
   return (
@@ -166,6 +189,7 @@ export function Editor({ template, fonts, categories, admin, draftKey, header }:
           <div className="ms-auto flex items-center gap-1">
             <button className="btn-icon" onClick={undo} disabled={!hist.current.past.length} aria-label="Undo" title="Undo (Ctrl+Z)"><Ico d="M9 14 4 9l5-5M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></button>
             <button className="btn-icon" onClick={redo} disabled={!hist.current.future.length} aria-label="Redo" title="Redo (Ctrl+Shift+Z)"><Ico d="m15 14 5-5-5-5M20 9H9.5a5.5 5.5 0 0 0 0 11H13" /></button>
+            {typeof share === 'function' ? share(t, renderPreview) : share}
             <div className="relative">
               <button className="btn btn-primary btn-sm" onClick={() => setDlOpen((o) => !o)} aria-expanded={dlOpen} disabled={!!busy}>
                 {busy ? `Preparing ${busy.toUpperCase()}…` : <><Ico d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14" />Download</>}
@@ -243,6 +267,12 @@ export function Editor({ template, fonts, categories, admin, draftKey, header }:
         )}
       </aside>
 
+      {shot && createPortal(
+        <div aria-hidden style={{ position: 'fixed', left: -100000, top: 0, pointerEvents: 'none' }}>
+          <div ref={shotRef} style={{ width: 1200, height: 630, display: 'grid', placeItems: 'center', background: 'radial-gradient(120% 120% at 50% 0%, #2a2a2e, #0d0d0f)' }}>
+            <div style={{ boxShadow: '0 30px 60px -20px rgb(0 0 0 / .7)' }}><Design t={t} fonts={fonts} scale={570 / Math.max(t.height, t.width * 570 / 1100)} /></div>
+          </div>
+        </div>, document.body)}
       {busy && createPortal(
         <div aria-hidden style={{ position: 'fixed', left: -100000, top: 0, pointerEvents: 'none' }}><Design ref={full} t={t} fonts={fonts} /></div>, document.body)}
     </div>
@@ -300,16 +330,19 @@ function FontPicker({ fonts, value, onChange, sample }: { fonts: FontDef[]; valu
 
 function LayerPanel({ l, t, fonts, admin, patch, onDelete, onDuplicate, onOrder }: { l: Layer; t: Template; fonts: FontDef[]; admin: boolean; patch: (p: Partial<Layer>, key?: string) => void; onDelete?: () => void; onDuplicate: () => void; onOrder: (d: 1 | -1) => void }) {
   const colors = useMemo(() => [...new Set([...t.layers.filter(isText).map((x) => x.color), '#1d1d1d', '#ffffff', '#a47c32', '#d9bd73', '#8b1e3f', '#1f3a5f', '#2f5d50'])].slice(0, 12), [t.layers])
-  const movable = admin || !l.locked
+  const brand = isBrandLayer(l)
+  const movable = !brand && (admin || !l.locked)
+  const sizes = brandSizeRange(t)
   return (
     <div className="grid gap-4">
+      {brand && <p className="rounded-2xl bg-[var(--surface-2)] p-3 text-[13px] leading-snug"><b className="font-[600]">shloimyeisenbach.com</b> stays on every design, in the same place. You can change its font, colour, size and style.</p>}
       {l.type === 'text' && (<>
-        <label className="grid gap-1 text-[13px]">
+        {!brand && <label className="grid gap-1 text-[13px]">
           <span className="muted">{l.label || 'Text'}</span>
           <textarea id="simcha-text" dir="auto" rows={Math.max(2, Math.min(6, l.text.split('\n').length))} className="input !h-auto resize-y py-2 text-[16px] leading-snug" style={{ fontFamily: fontCss(fonts, l.font) }} value={l.text} onChange={(e) => patch({ text: e.target.value }, 'text')} />
-        </label>
+        </label>}
         <FontPicker fonts={fonts} value={l.font} sample={l.text} onChange={(font) => patch({ font })} />
-        <Range label="Size" value={l.size} min={12} max={400} onChange={(size) => patch({ size }, 'size')} unit="px" />
+        <Range label="Size" value={l.size} min={brand ? sizes.min : 12} max={brand ? sizes.max : 400} onChange={(size) => patch({ size }, 'size')} unit="px" />
         <div className="grid gap-1 text-[13px]">
           <span className="muted">Colour</span>
           <div className="flex flex-wrap items-center gap-1.5">
@@ -319,16 +352,16 @@ function LayerPanel({ l, t, fonts, admin, patch, onDelete, onDuplicate, onOrder 
             </label>
           </div>
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Seg value={l.align} onChange={(align) => patch({ align })} options={[['right', '⇥', 'Align right'], ['center', '≡', 'Centre'], ['left', '⇤', 'Align left']]} />
+        <div className={cn('grid gap-2', brand ? 'grid-cols-1' : 'grid-cols-2')}>
+          {!brand && <Seg value={l.align} onChange={(align) => patch({ align })} options={[['right', '⇥', 'Align right'], ['center', '≡', 'Centre'], ['left', '⇤', 'Align left']]} />}
           <div className="flex gap-1 rounded-xl bg-[var(--surface-2)] p-1">
             {([['bold', 'B', 'Bold', 'font-bold'], ['italic', 'I', 'Italic', 'italic'], ['upper', 'AA', 'Capitals', 'text-[11px]'], ['shadow', 'S', 'Shadow', '[text-shadow:0_1px_3px_rgb(0_0_0/.5)]']] as const).map(([k, lab, title, cls]) => (
               <button key={k} type="button" title={title} aria-label={title} aria-pressed={!!l[k]} onClick={() => patch({ [k]: !l[k] })} className={cn('flex-1 rounded-lg py-1.5 text-[13px]', cls, l[k] ? 'bg-[var(--bg)] shadow-sm' : 'muted')}>{lab}</button>
             ))}
           </div>
         </div>
-        <Seg value={l.dir ?? 'auto'} onChange={(dir) => patch({ dir })} options={[['auto', 'Auto', 'Detect direction'], ['rtl', 'ימין ← שמאל', 'Right to left'], ['ltr', 'Left → right', 'Left to right']]} />
-        <Range label="Line spacing" value={l.lh ?? 1.3} min={0.8} max={2.4} step={0.05} onChange={(lh) => patch({ lh }, 'lh')} />
+        {!brand && <Seg value={l.dir ?? 'auto'} onChange={(dir) => patch({ dir })} options={[['auto', 'Auto', 'Detect direction'], ['rtl', 'ימין ← שמאל', 'Right to left'], ['ltr', 'Left → right', 'Left to right']]} />}
+        {!brand && <Range label="Line spacing" value={l.lh ?? 1.3} min={0.8} max={2.4} step={0.05} onChange={(lh) => patch({ lh }, 'lh')} />}
         <Range label="Letter spacing" value={l.ls ?? 0} min={-0.05} max={0.4} step={0.01} onChange={(ls) => patch({ ls }, 'ls')} unit="em" />
       </>)}
       {l.type === 'image' && <img src={resolveArt(l.src)} alt="" className="mx-auto max-h-28 rounded-xl bg-[var(--surface-2)] p-2" />}
@@ -336,7 +369,7 @@ function LayerPanel({ l, t, fonts, admin, patch, onDelete, onDuplicate, onOrder 
         <Range label="Width" value={l.w} min={4} max={100} step={0.5} onChange={(w) => patch({ w }, 'w')} unit="%" />
         <Range label="Rotation" value={l.rot ?? 0} min={-180} max={180} onChange={(rot) => patch({ rot }, 'rot')} unit="°" />
       </>)}
-      <Range label="Opacity" value={Math.round((l.opacity ?? 1) * 100)} min={10} max={100} onChange={(o) => patch({ opacity: o / 100 }, 'op')} unit="%" />
+      <Range label="Opacity" value={Math.round((l.opacity ?? 1) * 100)} min={brand ? 50 : 10} max={100} onChange={(o) => patch({ opacity: o / 100 }, 'op')} unit="%" />
       {movable && (
         <div className="grid grid-cols-2 gap-2">
           <button className="btn btn-ghost btn-sm" onClick={() => patch({ x: 50 })}>Centre across</button>
@@ -345,7 +378,7 @@ function LayerPanel({ l, t, fonts, admin, patch, onDelete, onDuplicate, onOrder 
           <button className="btn btn-ghost btn-sm" onClick={() => onOrder(-1)}>Send back</button>
         </div>
       )}
-      {admin && (
+      {admin && !brand && (
         <div className="grid gap-3 rounded-2xl border hairline p-3">
           <label className="grid gap-1 text-[13px]"><span className="muted">Name in the editor (e.g. “Bride’s name”)</span><input className="input" value={l.label ?? ''} onChange={(e) => patch({ label: e.target.value }, 'label')} /></label>
           <label className="flex items-center gap-2 text-[13px]"><input type="checkbox" checked={!!l.locked} onChange={(e) => patch({ locked: e.target.checked })} /> Lock position (visitors can edit the words but not move or delete it)</label>
