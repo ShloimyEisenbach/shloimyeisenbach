@@ -50,6 +50,8 @@ export function Nav() {
   useEffect(() => { const f = () => setSignedIn(hasVisitorSession()); addEventListener('se:auth', f); return () => removeEventListener('se:auth', f) }, [])
   useEffect(() => { setOpen(false); setExplore(false) }, [loc.pathname])
   useEffect(() => { document.body.style.overflow = open ? 'hidden' : '' }, [open])
+  // Sticky bars on pages sit right under the top bar, and move up when it slides away
+  useEffect(() => { document.documentElement.style.setProperty('--nav-shown', hidden && !open ? '0px' : '4.6rem') }, [hidden, open])
   useMotionValueEvent(scrollY, 'change', (y) => {
     const prev = scrollY.getPrevious() ?? 0
     setScrolled(y > 24)

@@ -67,18 +67,19 @@ function Gallery() {
         <p className="lede mt-4 max-w-2xl">Beautiful invitations and announcements for every simcha. Pick a design, change the wording, names and dates in Hebrew, Yiddish or English, then download it ready to print or share it with a link. Editing needs a free account.</p>
       </header>
 
-      <div className="sticky top-[4.6rem] z-20 mb-8 border-y hairline bg-[color-mix(in_srgb,var(--bg)_88%,transparent)] py-3 backdrop-blur-xl">
-        <div className="wrap grid gap-3">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
-            <label className="relative block sm:w-72">
-              <IconSearch className="absolute left-4 top-1/2 -translate-y-1/2 opacity-50" />
-              <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search designs" aria-label="Search designs" className="input !h-10 !rounded-full !pl-11" />
-            </label>
-            <div className="flex gap-1 rounded-full bg-[var(--surface-2)] p-1" role="group" aria-label="Language">
-              {(['all', 'he', 'yi', 'en'] as const).map((l) => <button key={l} aria-pressed={lang === l} onClick={() => set('l', l)} className={cn('rounded-full px-3.5 py-1.5 text-[13.5px] transition-colors', lang === l ? 'bg-[var(--bg)] font-[600] shadow-sm' : 'muted')}>{l === 'all' ? 'All' : LANG_LABELS[l]}</button>)}
-            </div>
-          </div>
-          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:none]" role="group" aria-label="Simcha">
+      {/* Search and language scroll with the page; the simcha chips stay at the top, right under the top bar */}
+      <div className="wrap mb-3 flex flex-col gap-3 sm:flex-row sm:items-center">
+        <label className="relative block sm:w-72">
+          <IconSearch className="absolute left-4 top-1/2 -translate-y-1/2 opacity-50" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search designs" aria-label="Search designs" className="input !h-10 !rounded-full !pl-11" />
+        </label>
+        <div className="flex gap-1 self-start rounded-full bg-[var(--surface-2)] p-1" role="group" aria-label="Language">
+          {(['all', 'he', 'yi', 'en'] as const).map((l) => <button key={l} aria-pressed={lang === l} onClick={() => set('l', l)} className={cn('rounded-full px-3.5 py-1.5 text-[13.5px] transition-colors', lang === l ? 'bg-[var(--bg)] font-[600] shadow-sm' : 'muted')}>{l === 'all' ? 'All' : LANG_LABELS[l]}</button>)}
+        </div>
+      </div>
+      <div className="sticky z-20 mb-8 border-y hairline bg-[color-mix(in_srgb,var(--bg)_90%,transparent)] py-2.5 backdrop-blur-xl transition-[top] duration-500 ease-[cubic-bezier(0.16,1,0.3,1)]" style={{ top: 'var(--nav-shown, 4.6rem)' }}>
+        <div className="wrap">
+          <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none]" role="group" aria-label="Simcha">
             <button className="chip shrink-0" aria-pressed={cat === 'all'} onClick={() => set('c', 'all')}>All simchas</button>
             {shownCats.map((c) => (
               <button key={c.id} className="chip shrink-0 gap-1.5" aria-pressed={cat === c.id} onClick={() => set('c', c.id)}>
