@@ -15,6 +15,7 @@ const MAIN_DEFAULT = new Set(['/projects', '/studio', '/tools', '/simcha', '/con
 const SIMCHA: NavItem = { label: 'Simcha Studio', path: '/simcha', enabled: true, group: 'main' }
 /** Always in the Explore menu, even if older saved settings don't list them */
 const EXTRA: NavItem[] = [
+  { label: 'Write in Light', path: '/light', enabled: true, group: 'explore' },
   { label: 'Universe', path: '/universe', enabled: true, group: 'explore' },
   { label: 'What’s New', path: '/new', enabled: true, group: 'explore' },
 ]

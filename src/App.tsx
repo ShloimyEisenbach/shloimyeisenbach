@@ -19,6 +19,7 @@ const StudioItem = lazy(() => import('@/pages/Studio').then((m) => ({ default: m
 const Ideas = lazy(() => import('@/pages/Ideas'))
 const Article = lazy(() => import('@/pages/Ideas').then((m) => ({ default: m.Article })))
 const Lab = lazy(() => import('@/pages/Lab'))
+const Light = lazy(() => import('@/pages/Light'))
 const LabItem = lazy(() => import('@/pages/Lab').then((m) => ({ default: m.LabItem })))
 const Timeline = lazy(() => import('@/pages/Timeline'))
 const Now = lazy(() => import('@/pages/Now'))
@@ -38,7 +39,7 @@ function PublicSite() {
   const loc = useLocation()
   useEffect(() => { logEvent('page') }, [loc.pathname])
   const bare = ['/links', '/card'].includes(loc.pathname)
-  const immersive = bare || loc.pathname === '/universe' || loc.pathname.startsWith('/simcha/')
+  const immersive = bare || loc.pathname === '/universe' || loc.pathname === '/light' || loc.pathname.startsWith('/simcha/')
   return (
     <div className="grain">
       <a href="#main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[300] btn btn-primary">Skip to content</a>
@@ -66,6 +67,7 @@ function PublicSite() {
               <Route path="/studio/:slug" element={<StudioItem />} />
               <Route path="/ideas" element={<Ideas />} />
               <Route path="/ideas/:slug" element={<Article />} />
+              <Route path="/light" element={<Light />} />
               <Route path="/lab" element={<Lab />} />
               <Route path="/lab/:slug" element={<LabItem />} />
               <Route path="/timeline" element={<Timeline />} />
