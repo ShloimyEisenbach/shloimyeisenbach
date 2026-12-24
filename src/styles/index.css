@@ -150,8 +150,8 @@ html.lenis, html.lenis body { height: auto; }
 }
 
 /* Ambient light behind everything, so the glass has something to bend */
-body::before {
-  content: ""; position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
+.ambient {
+  position: fixed; inset: -20vmax; z-index: -1; pointer-events: none;
   background:
     radial-gradient(38vmax 38vmax at 15% 20%, var(--amb-1), transparent 70%),
     radial-gradient(34vmax 34vmax at 85% 30%, var(--amb-2), transparent 70%),
@@ -225,21 +225,22 @@ body::before {
 
 /* People who ask their system for less transparency get calm frosted surfaces */
 @media (prefers-reduced-transparency: reduce) {
-  body::before { display: none; }
+  .ambient { display: none; }
 }
 @layer components { @media (prefers-reduced-transparency: reduce) {
   .glass, .tile, .btn-ghost, .btn-icon, .chip, .lg, .input { background: var(--surface-2); -webkit-backdrop-filter: none; backdrop-filter: none; }
   .glass::after, .tile::after, .btn-ghost::after, .btn-icon::after, .chip::after, .lg::after { display: none; }
   .glass { background: var(--bg); }
 } }
-@media (prefers-reduced-motion: reduce) { body::before { animation: none; } }
-@media print { body::before { display: none; } }
+@media (prefers-reduced-motion: reduce) { .ambient { animation: none; } }
+@media print { .ambient { display: none; } }
 
 /* ───────────────────────── V2: cinematic layer ───────────────────────── */
-:root { --accent-2: #8fa3c7; --scroll-p: 0; }
+:root { --accent-2: #8fa3c7; }
 
 /* The ambient light shifts and cools as the page scrolls */
-body::before { translate: 0 calc(var(--scroll-p) * -12vmax); filter: hue-rotate(calc(var(--scroll-p) * 40deg)); }
+/* (the scroll-linked shift is written straight onto the .ambient layer by ScrollVars) */
+.ambient { will-change: transform, translate, filter; }
 
 /* Light that follows the cursor */
 .cursor-light { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent); mix-blend-mode: screen; will-change: transform; }
@@ -272,9 +273,21 @@ body::before { translate: 0 calc(var(--scroll-p) * -12vmax); filter: hue-rotate(
 /* "View" cursor over the gallery */
 .view-cursor { will-change: transform; }
 
+/* Off-screen decorations rest (see lib/perf.ts) */
+[data-anim-off], [data-anim-off]::after, [data-anim-off]::before { animation-play-state: paused !important; }
+
+/* Phones and tablets: keep the look, drop the effects that make scrolling heavy */
+@media (hover: none) and (pointer: coarse) {
+  .ambient { animation: none; }
+  .liquid-metal { animation: none; background-position: 35% 50%; }
+  .chrome-sweep.loop::after { animation: none; opacity: 0; }
+  :root, [data-theme] { --lg-blur: blur(10px) saturate(160%); }
+  .input { -webkit-backdrop-filter: none; backdrop-filter: none; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .chrome-sweep::after, .liquid-metal, .scroll-cue::after { animation: none !important; }
-  body::before { translate: none; filter: none; }
+  .ambient { translate: none; filter: none; }
 }
 /* Sections that are always dark (space): keep the bright chrome in light mode too */
 .on-dark { --chrome: linear-gradient(100deg, #ffffff 0%, #8b9099 20%, #f4f5f7 38%, #5f636b 56%, #e6e8eb 74%, #9ea3ab 100%); --fg: #f5f5f7; --muted: #8e8e93; }

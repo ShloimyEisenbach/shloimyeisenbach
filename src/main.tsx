@@ -2,6 +2,7 @@ import { eraseOldDeviceData } from './lib/storage'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import App from './App'
+import { pauseOffscreenAnimations } from './lib/perf'
 import './styles/index.css'
 import { initialTheme } from './lib/theme'
 
@@ -21,6 +22,7 @@ if (location.pathname === '/' && /(^#|&)(access_token|error_description)=/.test(
   history.replaceState(history.state, '', '/account' + location.hash)
 }
 
+pauseOffscreenAnimations()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 
 eraseOldDeviceData()

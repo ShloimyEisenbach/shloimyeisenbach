@@ -10,7 +10,7 @@ export const getLenis = () => lenis
 export function SmoothScroll() {
   useEffect(() => {
     if (prefersReducedMotion() || matchMedia('(pointer: coarse)').matches) return
-    lenis = new Lenis({ duration: 1.1, easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)) })
+    lenis = new Lenis({ lerp: 0.16, wheelMultiplier: 1 }) // close behind the wheel, so it feels smooth but never late
     // keep GSAP ScrollTrigger (if a page uses it) in step with the smoothed scroll
     import('gsap/ScrollTrigger').then(({ ScrollTrigger }) => lenis?.on('scroll', ScrollTrigger.update)).catch(() => {})
     let raf = 0
