@@ -10,8 +10,8 @@ import { authHeaders, supaUrl, type Env } from './_lib'
 export const ETSY_API = 'https://api.etsy.com/v3/application'
 const AUTHORIZE = 'https://www.etsy.com/oauth/connect'
 const TOKEN = 'https://api.etsy.com/v3/public/oauth/token'
-/** Read-only: orders, listings and shop details. */
-export const ETSY_SCOPES = ['transactions_r', 'listings_r', 'shops_r']
+/** Read orders, listings and shop details, and edit listings (the owner's choice). No permission to delete listings. */
+export const ETSY_SCOPES = ['transactions_r', 'listings_r', 'listings_w', 'shops_r']
 
 const RENEW_BEFORE = 5 * 60_000
 const REFRESH_LIFE = 90 * 86400_000
