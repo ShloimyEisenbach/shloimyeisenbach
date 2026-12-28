@@ -31,6 +31,22 @@ export async function loadShop(): Promise<Shop> {
   return { orders, listings, sync: sync[0] ?? null, now }
 }
 
+/** Asks the server with the person's own sign-in. Null when it couldn't be reached. */
+async function post(body: unknown): Promise<Response | null> {
+  const { data } = await db().auth.getSession()
+  return fetch('/api/etsy/shop', {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` }, body: JSON.stringify(body),
+  }).catch(() => null)
+}
+
+export interface SyncStep { done?: boolean; busy?: boolean; recent?: boolean; wait?: number; orders?: number; listings?: number; error?: string }
+/** Copies the next part of the shop from Etsy. */
+export async function syncOnce(): Promise<SyncStep> {
+  const r = await post({ action: 'sync' })
+  const j = r && ((await r.json().catch(() => null)) as SyncStep | null)
+  return j && (r!.ok || j.error) ? j : { error: 'Couldn’t reach the server. Try again in a minute.' }
+}
+
 export type Saved = Omit<EtsyListing, 'image_url'>
 /** `error` is a sentence to show as it is. `listing` is what Etsy has now, also with some errors. */
 export interface SaveResult { listing?: Saved; error?: string }
@@ -38,11 +54,7 @@ export interface SaveResult { listing?: Saved; error?: string }
 /** Sends an edit to the live shop. The server refuses it if the values the person saw are no longer true. */
 export async function saveListing(l: EtsyListing, changes: ListingChanges, confirmBigPrice = false): Promise<SaveResult> {
   const unsure = { error: 'Couldn’t tell whether the change was saved. Check the listing on Etsy before trying again.' }
-  const { data } = await db().auth.getSession()
-  const r = await fetch('/api/etsy/shop', {
-    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
-    body: JSON.stringify({ action: 'update_listing', listing_id: l.listing_id, expected: { title: l.title, price: l.price, quantity: l.quantity }, changes, ...(confirmBigPrice ? { confirm_big_price: true } : {}) }),
-  }).catch(() => null)
+  const r = await post({ action: 'update_listing', listing_id: l.listing_id, expected: { title: l.title, price: l.price, quantity: l.quantity }, changes, ...(confirmBigPrice ? { confirm_big_price: true } : {}) })
   const j = r && ((await r.json().catch(() => null)) as SaveResult | null)
   if (!r || !j || (r.ok ? !j.listing : !j.error)) return unsure
   return r.ok ? { listing: j.listing } : { error: j.error, listing: j.listing }

@@ -44,7 +44,7 @@ describe('what a manager may do', () => {
   })
   it('can never connect or disconnect Etsy, or manage managers', async () => {
     for (role of ['viewer', 'editor']) {
-      for (const action of ['connect', 'disconnect', 'anything']) expect((await shop({ action })).status).toBe(403)
+      for (const action of ['connect', 'disconnect', 'sync', 'anything']) expect((await shop({ action })).status).toBe(403)
       for (const action of ['list', 'invite', 'set_edit', 'remove']) expect((await managers({ action, id: ID, email: 'a@b.co', can_edit: true })).status).toBe(403)
     }
     expect(calls).toEqual([])
