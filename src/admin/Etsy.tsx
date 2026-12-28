@@ -235,7 +235,7 @@ function Overview({ orders, listings, known, now, go, sync }: { sync: EtsySync; 
     const seen = new Set(orders.map((o) => o.receipt_id)) // the two lists can overlap by a day around midnight
     return summarize([...orders, ...(older ?? []).filter((o) => !seen.has(o.receipt_id))], Number(period), now)
   }, [orders, older, year, period, now])
-  const currency = orders[0]?.currency ?? 'USD'
+  const currency = (orders[0] ?? (year ? older?.[0] : undefined))?.currency ?? 'USD'
   const open = orders.filter((o) => orderState(o) === 'open').sort((a, b) => (a.ship_by ?? '').localeCompare(b.ship_by ?? ''))
   const late = open.filter((o) => isLate(o, now)).length
   const low = listings.filter((l) => isLow(l) || l.state === 'sold_out').sort((a, b) => a.quantity - b.quantity)
