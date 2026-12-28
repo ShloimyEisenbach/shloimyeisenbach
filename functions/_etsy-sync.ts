@@ -16,6 +16,10 @@ const TIMEOUT = 20_000
 const DONE_FOR = 3600 // a copy finished within the last hour doesn't need another try
 /** Most pages per run. Each page takes two requests: one to Etsy, one to save it. */
 export const MAX_PAGES = { orders: 6, listings: 10 }
+/** "Sync now" uses smaller runs, one after the other, so the page can show progress. */
+const MANUAL_PAGES = { orders: 3, listings: 5 }
+const AGAIN_AFTER = 300 // "Sync now" leaves alone what was copied within this time, so repeated presses don't reach Etsy
+const RETRY_AFTER = 30 // and waits this long after a failed copy
 const RECHECK = 600 // re-read the last 10 minutes of order changes, in case Etsy lists one late
 export const LISTING_STATES = ['active', 'sold_out', 'inactive', 'draft', 'expired']
 
@@ -31,7 +35,7 @@ export interface Listing {
   listing_id: number; title?: string; state?: string; quantity?: number; price?: Money; url?: string; skus?: string[]; views?: number; num_favorers?: number
   created_timestamp?: number; updated_timestamp?: number; ending_timestamp?: number; images?: { url_170x135?: string }[]
 }
-interface Status { shop_id: number; orders_checked_at: string | null; listings_checked_at: string | null }
+interface Status { shop_id: number; last_run_at: string | null; last_error: string | null; orders_checked_at: string | null; listings_checked_at: string | null }
 interface Place { run: string; orders_since: number; orders_offset: number; listings_state: string; listings_offset: number }
 
 const cents = (m?: Money) => (m?.amount ? Math.round((m.amount * 100) / (m.divisor || 100)) : 0)
@@ -85,9 +89,17 @@ export function nextListings(count: number, state: string, offset: number) {
 class SyncError extends Error {}
 const why = (status: number) => status === 401 || status === 403 ? 'Etsy refused access. Reconnect Etsy.' : status === 429 ? 'Etsy’s request limit was reached. The next run will try again.' : `Etsy answered with error ${status}. The next run will try again.`
 
-export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000)): Promise<void> {
+/** What a run did. `complete` is false when another run is needed to finish the copy. */
+export type SyncResult =
+  | { state: 'ran'; complete: boolean; orders: number; listings: number; errors: string[] }
+  | { state: 'busy' } | { state: 'not_connected' }
+  | { state: 'recent'; wait: number } // seconds until "Sync now" may ask Etsy again
+  | { state: 'failed'; error: string }
+
+/** `manual` is for "Sync now": smaller runs, which the page repeats until the copy is complete. */
+export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000), manual = false): Promise<SyncResult> {
   const url = supaUrl(env), secret = env.SUPABASE_SERVICE_ROLE_KEY
-  if (!url || !secret) return
+  if (!url || !secret) return { state: 'not_connected' }
   let access: Awaited<ReturnType<typeof getEtsyAccess>>
   try { access = await getEtsyAccess(env) } // renews the Etsy sign-in when it is about to run out
   catch (e) {
@@ -95,9 +107,9 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000))
     const last_error = code === 'reconnect' ? 'Etsy needs you to sign in again.' : code === 'keys' ? 'Etsy didn’t accept the app keys.' : 'Couldn’t renew the Etsy sign-in. The next run will try again.'
     console.error('Etsy sync: sign-in renewal failed:', code)
     await etsyDb(env, 'etsy_sync_status?id=eq.true', { method: 'PATCH', prefer: 'return=minimal', body: { last_run_at: new Date(now * 1000).toISOString(), last_error } }).catch(() => {})
-    return
+    return { state: 'failed', error: last_error }
   }
-  if (!access) return // not set up or not connected
+  if (!access) return { state: 'not_connected' } // not set up or not connected
 
   const rpc = async <T>(fn: string, args: unknown): Promise<T> => {
     const r = await fetch(`${url}/rest/v1/rpc/${fn}`, { method: 'POST', headers: authHeaders(secret), body: JSON.stringify(args), signal: AbortSignal.timeout(TIMEOUT) })
@@ -113,15 +125,28 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000))
     return body.results
   }
 
-  // What this 2-hourly copy still has to do. If the status can't be read, only the first try of the hour runs.
-  const status = await etsyDb<Status>(env, 'etsy_sync_status?id=eq.true&select=shop_id,orders_checked_at,listings_checked_at').catch(() => null)
+  // What this copy still has to do. If the status can't be read, only the first try of the hour runs.
+  const status = await etsyDb<Status>(env, 'etsy_sync_status?id=eq.true&select=shop_id,last_run_at,last_error,orders_checked_at,listings_checked_at').catch(() => null)
   const row = status?.find((s) => Number(s.shop_id) === access.shopId)
-  const due = (checked?: string | null) => status ? !checked || now - Date.parse(checked) / 1000 > DONE_FOR : new Date(now * 1000).getUTCMinutes() === 0
+  const age = (t?: string | null) => (t ? now - Date.parse(t) / 1000 : Infinity)
+  if (manual && row) {
+    const wait = row.last_error ? RETRY_AFTER - age(row.last_run_at) : AGAIN_AFTER - Math.max(age(row.orders_checked_at), age(row.listings_checked_at))
+    if (wait > 0) return { state: 'recent', wait: Math.ceil(wait) }
+  }
+  const due = (checked?: string | null) => manual ? age(checked) >= AGAIN_AFTER : status ? !checked || now - Date.parse(checked) / 1000 > DONE_FOR : new Date(now * 1000).getUTCMinutes() === 0
   const todo = { orders: due(row?.orders_checked_at), listings: due(row?.listings_checked_at) }
-  if (!todo.orders && !todo.listings) return
+  const did = { orders: 0, listings: 0 }
+  if (!todo.orders && !todo.listings) return { state: 'ran', complete: true, ...did, errors: [] }
 
-  const at = await rpc<Place | null>('etsy_sync_begin', { p_shop: access.shopId })
-  if (!at) return // another run is still going
+  let at: Place
+  try {
+    const place = await rpc<Place | null>('etsy_sync_begin', { p_shop: access.shopId })
+    if (!place) return { state: 'busy' } // another run is still going
+    at = place
+  } catch (e) {
+    console.error('Etsy sync: couldn’t start:', e instanceof Error ? e.message : 'unknown')
+    return { state: 'failed', error: 'Couldn’t reach the database. Try again in a minute.' }
+  }
 
   /** Each reads and saves one page, moves the place forward, and returns whether the copy is complete. */
   const orders = async () => {
@@ -132,6 +157,7 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000))
     const next = nextOrders(page, since, offset, now)
     const rows = page.filter((r) => orderedAt(r) >= oldest).map(orderRow)
     if (!(await rpc<boolean>('etsy_sync_save_orders', { p_run: at.run, p_rows: rows, p_since: next.since, p_offset: next.offset, p_done: next.done }))) return true // disconnected meanwhile
+    did.orders += rows.length
     at.orders_since = next.since; at.orders_offset = next.offset
     return next.done
   }
@@ -139,16 +165,21 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000))
     const page = await etsy<Listing>('listings', { state: at.listings_state, limit: PAGE, offset: at.listings_offset, includes: 'Images' })
     const next = nextListings(page.length, at.listings_state, at.listings_offset)
     if (!(await rpc<boolean>('etsy_sync_save_listings', { p_run: at.run, p_rows: page.map((l) => listingRow(l, at.listings_state)), p_state: next.state, p_offset: next.offset, p_done: next.done }))) return true
+    did.listings += page.length
     at.listings_state = next.state; at.listings_offset = next.offset
     return next.done
   }
 
   // A problem with one shouldn't stop the other
-  const errors: string[] = []
+  const errors: string[] = [], pages = manual ? MANUAL_PAGES : MAX_PAGES
+  let complete = true
   for (const [name, key, job] of [['Orders', 'orders', orders], ['Listings', 'listings', listings]] as const) {
     if (!todo[key]) continue
-    try { for (let n = 0; n < MAX_PAGES[key]; n++) if (await job()) break } catch (e) { errors.push(`${name}: ${e instanceof SyncError ? e.message : 'Couldn’t reach Etsy or the database.'}`) }
+    let finished = false
+    try { for (let n = 0; n < pages[key] && !finished; n++) finished = await job() } catch (e) { errors.push(`${name}: ${e instanceof SyncError ? e.message : 'Couldn’t reach Etsy or the database.'}`) }
+    complete &&= finished
   }
-  await rpc('etsy_sync_finish', { p_run: at.run, p_error: errors.length ? errors.join(' ') : null })
+  await rpc('etsy_sync_finish', { p_run: at.run, p_error: errors.length ? errors.join(' ') : null }).catch(() => console.error('Etsy sync: couldn’t record the end of the run'))
   if (errors.length) console.error('Etsy sync:', errors.join(' '))
+  return { state: 'ran', complete, ...did, errors }
 }

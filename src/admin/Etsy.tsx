@@ -5,7 +5,8 @@ import { cn } from '@/lib/utils'
 import { isEtsyHost } from '@/lib/etsyHost'
 import { Bars, Card, ago, countryName, flag } from './Visitors'
 import { Field, Modal, useToast } from './ui'
-import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
+import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, plural, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
+import { SyncNow } from './etsy/SyncNow'
 import { NotSetUp, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
 
 type View = 'overview' | 'orders' | 'listings'
@@ -13,7 +14,6 @@ const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'],
 const PERIOD: Record<Period, string> = { '7': '7 days', '30': '30 days', '84': '12 weeks' }
 const day = (d: string | Date) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const LATER = 'Not available until the next sync.'
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 function Badge({ tone, children }: { tone?: 'warn' | 'bad'; children: ReactNode }) {
   return <span className={cn('inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium', tone === 'bad' ? 'bg-red-500/15' : tone === 'warn' ? 'bg-amber-500/20' : 'bg-[var(--surface-2)]')}>{children}</span>
@@ -243,8 +243,8 @@ function Overview({ orders, listings, known, now, go }: { known: { orders: boole
 
 const Notice = ({ children }: { children: ReactNode }) => <div role="status" className="grid gap-1 rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]">{children}</div>
 
-/** `editable` is false for managers who may only look. The server refuses their edits too. */
-export function EtsyAdmin({ editable = true }: { editable?: boolean }) {
+/** `editable` is false for managers who may only look, and only the owner can start a sync. The server checks both too. */
+export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolean; owner?: boolean }) {
   const [params, setParams] = useSearchParams()
   const view = VIEWS.find(([v]) => v === params.get('view'))?.[0] ?? 'overview'
   const go = (v: View) => { setParams(v === 'overview' ? {} : { view: v }); window.scrollTo(0, 0) }
@@ -275,14 +275,15 @@ export function EtsyAdmin({ editable = true }: { editable?: boolean }) {
           <h1 className="hidden text-3xl font-[640] tracking-[-0.04em] md:block">Etsy</h1>
           <p className="text-sm muted">
             {shop?.sync ? <>Synced from Etsy: orders {shop.sync.orders_checked_at ? ago(shop.sync.orders_checked_at) : 'not yet'}, listings {shop.sync.listings_checked_at ? ago(shop.sync.listings_checked_at) : 'not yet'}. </> : 'Orders, stock and revenue in one place. '}
-            {shop && <button className="underline" onClick={load} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>}
+            {shop && !owner && <button className="underline" onClick={load} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>}
           </p>
+          {owner && shop && <SyncNow onSynced={load} />}
         </div>
         {shop?.sync && <div className="w-full sm:w-[22rem]"><Seg label="View" value={view} onChange={go} options={VIEWS} /></div>}
       </div>
       {err === 'setup' ? <Notice>Run <b className="font-[620]">supabase/migrations/0018_etsy_sync.sql</b> in the Supabase SQL Editor, then refresh this page.</Notice>
         : err === 'failed' ? <Notice><span>Couldn’t load your shop{shop && ', so this may be out of date'}. <button className="underline" onClick={load}>Try again</button></span></Notice> : null}
-      {!shop ? !err && <p className="muted">Loading…</p> : !shop.sync ? <Notice><span>Nothing has been copied from Etsy yet. Check that your shop is connected {settings}, then wait for the next sync.</span></Notice> : (
+      {!shop ? !err && <p className="muted">Loading…</p> : !shop.sync ? <Notice><span>Nothing has been copied from Etsy yet. Check that your shop is connected {settings}, then {owner ? 'press Sync now' : 'wait for the next sync'}.</span></Notice> : (
         <>
           {notes.length > 0 && <Notice>{notes.map((n) => <p key={n}>{n}</p>)}</Notice>}
           {view === 'overview' && <Overview known={{ orders: haveOrders, listings: haveListings }} orders={shop.orders} listings={shop.listings} now={shop.now} go={go} />}
