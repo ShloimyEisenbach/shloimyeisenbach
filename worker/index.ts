@@ -13,6 +13,8 @@ import { onRequestGet as youtube } from '../functions/api/youtube'
 import { onRequestPost as collect } from '../functions/api/collect'
 import { onRequestPost as adminUsers } from '../functions/api/admin-users'
 import { onRequestGet as adminClarity } from '../functions/api/admin-clarity'
+import { onRequestPost as adminEtsy } from '../functions/api/admin-etsy'
+import { onRequestGet as etsyCallback } from '../functions/api/etsy-callback'
 import { onRequestPost as shortCreate, openShortLink } from '../functions/api/short'
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
 import { json, type Env } from '../functions/_lib'
@@ -29,6 +31,8 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/collect': { POST: collect },
   '/api/admin/users': { POST: adminUsers },
   '/api/admin/clarity': { GET: adminClarity },
+  '/api/admin/etsy': { POST: adminEtsy },
+  '/api/etsy/callback': { GET: etsyCallback },
   '/api/short': { POST: shortCreate },
   '/api/admin/trust': { POST: trustHandler },
   '/api/react': { GET: reactGet, POST: reactPost },

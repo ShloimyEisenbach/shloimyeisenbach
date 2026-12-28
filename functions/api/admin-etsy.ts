@@ -1,0 +1,70 @@
+import { anonKey, json, sha256, supaUrl, type Env } from '../_lib'
+import { updateListing } from '../_etsy-listings'
+import { authorizeUrl, callbackUrl, etsyDb, EtsyError, etsyKeys, getEtsyAccess, pkceChallenge, randomToken, readConnection, siteOrigin } from '../_etsy'
+
+/**
+ * POST /api/admin/etsy: { action: 'status' | 'connect' | 'disconnect' | 'update_listing' }. Admins only: the caller's own
+ * sign-in token is checked by the database. Tokens and keys are never part of an answer.
+ * "connect" returns Etsy's sign-in address; Etsy then sends the browser to /api/etsy/callback (etsy-callback.ts).
+ */
+export const STATE_COOKIE = 'se_etsy'
+export const COOKIE_ATTRS = 'Path=/api/etsy/callback; HttpOnly; Secure; SameSite=Lax'
+const MINUTES = 10
+
+const MESSAGE: Partial<Record<EtsyError['code'], string>> = {
+  setup: 'The database needs migration 0017_etsy_connection.sql first.',
+  database: 'Couldn’t reach the database. Try again.',
+}
+
+export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+  const url = supaUrl(env), anon = anonKey(env)
+  if (!url || !anon || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'The server isn’t configured.' }, 503)
+  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  if (!token) return json({ error: 'Sign in again.' }, 401)
+  const check = await fetch(`${url}/rest/v1/rpc/is_admin`, { method: 'POST', headers: { apikey: anon, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}' })
+  if (!check.ok || (await check.json().catch(() => false)) !== true) return json({ error: 'Not allowed.' }, 403)
+
+  const body = ((await request.json().catch(() => null)) ?? {}) as { action?: string }
+  const { action } = body
+  const keys = etsyKeys(env)
+  const answer = (data: unknown, status = 200, headers: Record<string, string> = {}) => json(data, status, { 'cache-control': 'no-store', ...headers })
+  try {
+    if (action === 'status') {
+      const base = { configured: !!keys, callback_url: callbackUrl(request, env) }
+      // Renews the sign-in if it's due, so opening this page keeps the connection alive. A failure shows in the row read next.
+      if (keys) await getEtsyAccess(env).catch(() => {})
+      const row = await readConnection(env).catch((e) => { if (e instanceof EtsyError && e.code === 'setup') return 'setup' as const; throw e })
+      if (row === 'setup') return answer({ ...base, database_ready: false, connected: false })
+      if (!row) return answer({ ...base, database_ready: true, connected: false })
+      return answer({
+        ...base, database_ready: true, connected: true, shop_id: row.shop_id, shop_name: row.shop_name, scopes: row.scopes.split(' ').filter(Boolean), connected_at: row.connected_at,
+        needs_reconnect: row.needs_reconnect || new Date(row.refresh_expires_at).getTime() < Date.now(),
+      })
+    }
+
+    if (action === 'connect') {
+      if (!keys) return answer({ error: 'Add ETSY_KEYSTRING and ETSY_SHARED_SECRET in Cloudflare first.' }, 409)
+      // Etsy returns to the main address, and the cookie below only exists on the address it was set on
+      const site = siteOrigin(request, env)
+      if (new URL(request.url).origin !== site) return answer({ error: `Open the admin at ${site}/admin/settings to connect Etsy.` }, 409)
+      const state = randomToken(), verifier = randomToken()
+      await etsyDb(env, `etsy_sign_ins?expires_at=lt.${new Date().toISOString()}`, { method: 'DELETE', prefer: 'return=minimal' })
+      await etsyDb(env, 'etsy_sign_ins', { method: 'POST', prefer: 'return=minimal', body: { state_hash: await sha256(state), verifier, expires_at: new Date(Date.now() + MINUTES * 60_000).toISOString() } })
+      return answer({ url: authorizeUrl({ keystring: keys.keystring, redirect: callbackUrl(request, env), state, challenge: await pkceChallenge(verifier) }) }, 200, { 'set-cookie': `${STATE_COOKIE}=${state}; Max-Age=${MINUTES * 60}; ${COOKIE_ATTRS}` })
+    }
+
+    if (action === 'update_listing') {
+      const r = await updateListing(env, body)
+      return answer(r.body, r.status)
+    }
+
+    if (action === 'disconnect') {
+      await etsyDb(env, 'etsy_connection?id=eq.1', { method: 'DELETE', prefer: 'return=minimal' })
+      return answer({ ok: true })
+    }
+    return answer({ error: 'Unknown action.' }, 400)
+  } catch (e) {
+    if (e instanceof EtsyError) return answer({ error: MESSAGE[e.code] ?? 'That didn’t work. Try again.' }, 503)
+    throw e
+  }
+}

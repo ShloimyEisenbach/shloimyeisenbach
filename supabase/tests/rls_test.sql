@@ -87,3 +87,27 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin if exists (select 1 from public.simcha_shares where title = 'pwned') then raise exception 'FAIL: share was changed by a stranger'; end if; end $$;
+
+-- Etsy tokens: only the server can touch them, not visitors and not even a signed-in admin
+set role service_role;
+insert into public.etsy_connection (user_id, shop_id, access_token, access_expires_at, refresh_token, refresh_expires_at) values (1, 2, 'test', now(), 'test', now());
+insert into public.etsy_sign_ins (state_hash, verifier, expires_at) values (repeat('a', 64), 'test', now());
+reset role;
+-- (this file grants every table to both roles at the top, so this checks the rules hold even if rights are ever given back)
+create or replace function pg_temp.etsy_closed() returns void language plpgsql as $$ begin
+  if exists (select 1 from public.etsy_connection) or exists (select 1 from public.etsy_sign_ins) then raise exception 'FAIL: % can read Etsy tokens', current_user; end if;
+  delete from public.etsy_connection; delete from public.etsy_sign_ins;
+  begin insert into public.etsy_sign_ins (state_hash, verifier, expires_at) values (repeat('b', 64), 'x', now()); raise exception 'FAIL: % can add an Etsy sign-in', current_user;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+select pg_temp.etsy_closed();
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.etsy_closed();
+reset role;
+do $$ begin
+  if (select count(*) from public.etsy_connection) <> 1 or (select count(*) from public.etsy_sign_ins) <> 1 then raise exception 'FAIL: Etsy tokens were deleted from outside the server'; end if;
+  raise notice 'etsy token checks passed';
+end $$;

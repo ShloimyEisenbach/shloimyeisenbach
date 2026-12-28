@@ -3,6 +3,7 @@ import type { NavItem, SiteSettings, SocialLink } from '@/lib/types'
 import { seedBundle } from '@/lib/seed'
 import { IconTrash } from '@/components/Icons'
 import { db, must } from './api'
+import { EtsyConnect } from './EtsyConnect'
 import { MediaField } from './Media'
 import { RichEditor } from './RichEditor'
 import { validClarityId, validGaId } from '@/lib/thirdParty'
@@ -112,6 +113,7 @@ export function SettingsAdmin() {
         <Field label="Accent color" hint="Used for highlights. Silver keeps the original look."><div className="flex gap-2"><input type="color" className="input !w-16 shrink-0" value={s.accent} onChange={(e) => set('accent', e.target.value)} /><input className="input" value={s.accent} onChange={(e) => set('accent', e.target.value)} /></div></Field>
         <Field label="Media storage limit (MB)" hint="Uploads are refused above this. The free plan includes 1024 MB."><input type="number" min={50} max={1000} className="input" value={s.media_quota_mb ?? 800} onChange={(e) => set('media_quota_mb', Math.min(1000, Math.max(50, Number(e.target.value))))} /></Field>
       </section>
+      <EtsyConnect />
       <div><button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button></div>
     </div>
   )
