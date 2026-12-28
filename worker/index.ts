@@ -68,7 +68,7 @@ export default {
     return middleware(context as never)
   },
   /** Runs on the timer in wrangler.toml ([triggers]) */
-  async scheduled(_event: ScheduledController, env: Env): Promise<void> {
-    await runEtsySync(env)
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
+    await runEtsySync(env, Math.floor(event.scheduledTime / 1000))
   },
 } satisfies ExportedHandler<Env>

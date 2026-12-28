@@ -4,13 +4,18 @@ import { authHeaders, supaUrl, type Env } from './_lib'
 
 /**
  * Copies Etsy orders and listings into Supabase for the admin dashboard. The timer in wrangler.toml
- * runs this every 10 minutes. Each run reads one page of orders and one page of listings and saves
- * its place, because the free Cloudflare plan allows very little work per run.
+ * starts a copy every 2 hours. A run saves its place after every page and stops after a set number, because
+ * the free Cloudflare plan allows little work per run (50 requests). The timer therefore tries again every
+ * 10 minutes within that hour, which finishes a long copy or repeats a failed one. Once the copy is complete,
+ * the other tries don't contact Etsy.
  * Buyer names, emails, addresses and messages are dropped here and never stored.
  */
 export const PAGE = 50
 const KEEP = 180 * 86400 // the database removes older orders too (0018)
 const TIMEOUT = 20_000
+const DONE_FOR = 3600 // a copy finished within the last hour doesn't need another try
+/** Most pages per run. Each page takes two requests: one to Etsy, one to save it. */
+export const MAX_PAGES = { orders: 6, listings: 10 }
 const RECHECK = 600 // re-read the last 10 minutes of order changes, in case Etsy lists one late
 export const LISTING_STATES = ['active', 'sold_out', 'inactive', 'draft', 'expired']
 
@@ -26,6 +31,7 @@ export interface Listing {
   listing_id: number; title?: string; state?: string; quantity?: number; price?: Money; url?: string; skus?: string[]; views?: number; num_favorers?: number
   created_timestamp?: number; updated_timestamp?: number; ending_timestamp?: number; images?: { url_170x135?: string }[]
 }
+interface Status { shop_id: number; orders_checked_at: string | null; listings_checked_at: string | null }
 interface Place { run: string; orders_since: number; orders_offset: number; listings_state: string; listings_offset: number }
 
 const cents = (m?: Money) => (m?.amount ? Math.round((m.amount * 100) / (m.divisor || 100)) : 0)
@@ -64,7 +70,7 @@ export function listingRow(l: Listing, state: string) {
 export function nextOrders(page: Receipt[], since: number, offset: number, now: number) {
   const done = page.length < PAGE
   const last = page.length ? updatedAt(page[page.length - 1]) - 1 : since
-  if (done) return { since: Math.max(since, Math.min(last, now - RECHECK)), offset: 0, done }
+  if (done) return { since: Math.min(Math.max(since, last), now - RECHECK), offset: 0, done }
   return last > since ? { since: last, offset: 0, done } : { since, offset: offset + PAGE / 2, done }
 }
 
@@ -107,9 +113,17 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000))
     return body.results
   }
 
+  // What this 2-hourly copy still has to do. If the status can't be read, only the first try of the hour runs.
+  const status = await etsyDb<Status>(env, 'etsy_sync_status?id=eq.true&select=shop_id,orders_checked_at,listings_checked_at').catch(() => null)
+  const row = status?.find((s) => Number(s.shop_id) === access.shopId)
+  const due = (checked?: string | null) => status ? !checked || now - Date.parse(checked) / 1000 > DONE_FOR : new Date(now * 1000).getUTCMinutes() === 0
+  const todo = { orders: due(row?.orders_checked_at), listings: due(row?.listings_checked_at) }
+  if (!todo.orders && !todo.listings) return
+
   const at = await rpc<Place | null>('etsy_sync_begin', { p_shop: access.shopId })
   if (!at) return // another run is still going
 
+  /** Each reads and saves one page, moves the place forward, and returns whether the copy is complete. */
   const orders = async () => {
     const oldest = now - KEEP
     const since = Math.max(at.orders_since, oldest)
@@ -117,18 +131,23 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000))
     const page = await etsy<Receipt>('receipts', { min_last_modified: since, sort_on: 'updated', sort_order: 'asc', limit: PAGE, offset })
     const next = nextOrders(page, since, offset, now)
     const rows = page.filter((r) => orderedAt(r) >= oldest).map(orderRow)
-    await rpc('etsy_sync_save_orders', { p_run: at.run, p_rows: rows, p_since: next.since, p_offset: next.offset, p_done: next.done })
+    if (!(await rpc<boolean>('etsy_sync_save_orders', { p_run: at.run, p_rows: rows, p_since: next.since, p_offset: next.offset, p_done: next.done }))) return true // disconnected meanwhile
+    at.orders_since = next.since; at.orders_offset = next.offset
+    return next.done
   }
   const listings = async () => {
     const page = await etsy<Listing>('listings', { state: at.listings_state, limit: PAGE, offset: at.listings_offset, includes: 'Images' })
     const next = nextListings(page.length, at.listings_state, at.listings_offset)
-    await rpc('etsy_sync_save_listings', { p_run: at.run, p_rows: page.map((l) => listingRow(l, at.listings_state)), p_state: next.state, p_offset: next.offset, p_done: next.done })
+    if (!(await rpc<boolean>('etsy_sync_save_listings', { p_run: at.run, p_rows: page.map((l) => listingRow(l, at.listings_state)), p_state: next.state, p_offset: next.offset, p_done: next.done }))) return true
+    at.listings_state = next.state; at.listings_offset = next.offset
+    return next.done
   }
 
   // A problem with one shouldn't stop the other
   const errors: string[] = []
-  for (const [name, job] of [['Orders', orders], ['Listings', listings]] as const) {
-    try { await job() } catch (e) { errors.push(`${name}: ${e instanceof SyncError ? e.message : 'Couldn’t reach Etsy or the database.'}`) }
+  for (const [name, key, job] of [['Orders', 'orders', orders], ['Listings', 'listings', listings]] as const) {
+    if (!todo[key]) continue
+    try { for (let n = 0; n < MAX_PAGES[key]; n++) if (await job()) break } catch (e) { errors.push(`${name}: ${e instanceof SyncError ? e.message : 'Couldn’t reach Etsy or the database.'}`) }
   }
   await rpc('etsy_sync_finish', { p_run: at.run, p_error: errors.length ? errors.join(' ') : null })
   if (errors.length) console.error('Etsy sync:', errors.join(' '))
