@@ -136,6 +136,14 @@ describe('saving an Etsy listing', () => {
     admin = true; await save({ price: 4000 }, { ...at(2300), confirm_big_price: true })
     admin = false; expect((await save({ price: 4500 }, at(4000))).status).toBe(200)
   })
+  it('stops a manager after very many price edits in a day, which would hide the first price', async () => {
+    admin = false; role = 'editor'
+    edits = Array.from({ length: 200 }, () => ({ by_owner: false, price_from: 2400, price_to: 2400 }))
+    expect((await save({ price: 2500 })).error).toContain('too many times')
+    expect(writes).toEqual([])
+    admin = true
+    expect((await save({ price: 2500 })).status).toBe(200)
+  })
   it('saves nothing for a manager when it can’t be recorded, but the owner can still edit', async () => {
     for (logStatus of [404, 500]) {
       admin = false; role = 'editor'

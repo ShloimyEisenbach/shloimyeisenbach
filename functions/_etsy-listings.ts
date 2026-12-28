@@ -12,6 +12,7 @@ export interface ListingFields { title?: string; price?: number; quantity?: numb
 export interface Editor { id: string | null; email: string; owner: boolean }
 /** A price change this large (30%) is often a slipped digit. Same number as BIG_PRICE in src/admin/etsy/data.ts. */
 const BIG_PRICE = 0.3
+const MAX_DAY = 200 // price edits of one listing in 24 hours
 const isBig = (from: number, to: number) => Math.abs(to - from) >= from * BIG_PRICE
 /** Same names as the columns of etsy_listings. */
 export interface SavedListing { listing_id: number; title: string; state: string; quantity: number; price: number; currency: string; views: number; favorites: number; url: string | null }
@@ -88,7 +89,9 @@ function only(inv: Inventory) {
 /** The price before the managers' own edits of the last 24 hours, so a big change can't be made in small steps. */
 async function priceBefore(env: Env, id: number, now: number): Promise<number> {
   const since = new Date(Date.now() - 86400_000).toISOString()
-  const rows = await etsyDb<{ by_owner: boolean; price_from: number; price_to: number }>(env, `etsy_edits?listing_id=eq.${id}&price_to=not.is.null&at=gt.${since}&select=by_owner,price_from,price_to&order=at.desc,id.desc&limit=200`)
+  const rows = await etsyDb<{ by_owner: boolean; price_from: number; price_to: number }>(env, `etsy_edits?listing_id=eq.${id}&price_to=not.is.null&at=gt.${since}&select=by_owner,price_from,price_to&order=at.desc,id.desc&limit=${MAX_DAY}`)
+  // With part of the day missing, the starting price is unknown
+  if (rows.length >= MAX_DAY) throw new Refuse(409, 'This price was changed too many times today. Ask the owner to make this change.')
   let price = now
   for (const r of rows) {
     if (Number(r.price_to) !== price) continue // never reached Etsy, or was replaced
