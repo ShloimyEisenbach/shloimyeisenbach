@@ -5,14 +5,14 @@ import { cn } from '@/lib/utils'
 import { isEtsyHost } from '@/lib/etsyHost'
 import { Bars, Card, ago, countryName, flag } from './Visitors'
 import { Field, Modal, useToast } from './ui'
-import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, plural, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
+import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, plural, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type EtsySync, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
 import { SyncNow } from './etsy/SyncNow'
-import { NotSetUp, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
+import { NotSetUp, loadOlderOrders, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
 
 type SaveEdit = (l: EtsyListing, c: ListingChanges, confirmBigPrice: boolean) => Promise<SaveResult>
 type View = 'overview' | 'orders' | 'listings'
 const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings']]
-const PERIOD: Record<Period, string> = { '7': '7 days', '30': '30 days', '84': '12 weeks' }
+const PERIOD: Record<Period, string> = { '7': '7 days', '30': '30 days', '84': '12 weeks', '365': '1 year' }
 const day = (d: string | Date) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const LATER = 'Not available until the next sync.'
 
@@ -24,11 +24,17 @@ function Empty({ children }: { children: ReactNode }) {
   return <p className="tile rounded-2xl p-8 text-center muted">{children}</p>
 }
 
-function RevenueChart({ buckets, currency }: { buckets: Bucket[]; currency: string }) {
+type Unit = ReturnType<typeof summarize>['unit']
+const monthOf = (d: Date) => d.toLocaleDateString('en-US', { month: 'short', year: 'numeric' })
+function RevenueChart({ buckets, unit, currency }: { buckets: Bucket[]; unit: Unit; currency: string }) {
   const [picked, setPicked] = useState<number | null>(null)
   const max = niceMax(Math.max(...buckets.map((b) => b.revenue)))
-  const weekly = buckets.length > 1 && buckets[0].to.getTime() - buckets[0].from.getTime() > 2 * 86_400_000
-  const name = (b: Bucket) => (weekly ? `${day(b.from)} – ${day(new Date(b.to.getTime() - 1))}` : day(b.from))
+  const name = (b: Bucket) => {
+    if (unit === 'day') return day(b.from)
+    if (unit === 'month' && b.from.getDate() === 1 && b.to.getDate() === 1) return monthOf(b.from)
+    const last = new Date(b.to.getTime() - 1)
+    return `${day(b.from)} – ${day(last)}${unit === 'month' ? `, ${last.getFullYear()}` : ''}`
+  }
   const at = picked !== null ? buckets[picked] : undefined
   const keys = (e: KeyboardEvent) => {
     const move = e.key === 'ArrowLeft' ? -1 : e.key === 'ArrowRight' ? 1 : 0
@@ -37,7 +43,7 @@ function RevenueChart({ buckets, currency }: { buckets: Bucket[]; currency: stri
     setPicked((p) => (p === null ? buckets.length - 1 : Math.min(buckets.length - 1, Math.max(0, p + move))))
   }
   return (
-    <Card title={weekly ? 'Revenue per week' : 'Revenue per day'}>
+    <Card title={`Revenue per ${unit}`}>
       <p className="mb-3 text-sm muted" aria-live="polite">{at ? <><b className="font-[620] text-[var(--fg)]">{money(at.revenue, currency)}</b> · {name(at)} · {plural(at.orders, 'order')}</> : 'Point at or tap a bar to see its amount.'}</p>
       <div className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-3">
         <div aria-hidden className="flex h-36 flex-col justify-between text-right text-xs tabular-nums muted"><span className="-mt-2">{money(max, currency, true)}</span><span>{money(max / 2, currency, true)}</span><span className="-mb-2">{money(0, currency, true)}</span></div>
@@ -51,13 +57,13 @@ function RevenueChart({ buckets, currency }: { buckets: Bucket[]; currency: stri
             ))}
           </div>
         </div>
-        <div aria-hidden className="col-start-2 mt-2 flex justify-between text-xs muted"><span>{day(buckets[0].from)}</span><span>{weekly ? 'This week' : 'Today'}</span></div>
+        <div aria-hidden className="col-start-2 mt-2 flex justify-between text-xs muted"><span>{unit === 'month' ? monthOf(buckets[0].from) : day(buckets[0].from)}</span><span>{{ day: 'Today', week: 'This week', month: 'This month' }[unit]}</span></div>
       </div>
       <details className="mt-3 text-sm">
         <summary className="cursor-pointer py-1 muted">Show as a table</summary>
         <div className="mt-2 max-h-64 overflow-y-auto" data-lenis-prevent>
           <table className="w-full text-left tabular-nums">
-            <thead><tr className="muted"><th className="py-1 font-medium">{weekly ? 'Week' : 'Day'}</th><th className="py-1 text-right font-medium">Orders</th><th className="py-1 text-right font-medium">Revenue</th></tr></thead>
+            <thead><tr className="muted"><th className="py-1 font-medium">{{ day: 'Day', week: 'Week', month: 'Month' }[unit]}</th><th className="py-1 text-right font-medium">Orders</th><th className="py-1 text-right font-medium">Revenue</th></tr></thead>
             <tbody>{[...buckets].reverse().map((b) => <tr key={b.from.getTime()} className="border-t hairline"><td className="py-1.5">{name(b)}</td><td className="py-1.5 text-right">{b.orders}</td><td className="py-1.5 text-right">{money(b.revenue, currency)}</td></tr>)}</tbody>
           </table>
         </div>
@@ -205,15 +211,38 @@ function Listings({ listings, sold, owner, onSave }: { listings: EtsyListing[]; 
   )
 }
 
-function Overview({ orders, listings, known, now, go }: { known: { orders: boolean; listings: boolean }; orders: EtsyOrder[]; listings: EtsyListing[]; now: Date; go: (v: View) => void }) {
+/** Orders from before the ones the page always loads. Read when `on`, and again after a sync or an hour, so old copies don't linger. */
+function useOlderOrders(on: boolean, now: Date, sync: EtsySync) {
+  const [got, setGot] = useState<{ rows: EtsyOrder[]; now: Date } | null>(null)
+  const [failed, setFailed] = useState(false)
+  const [tries, setTries] = useState(0)
+  const key = `${now.toDateString()} ${now.getHours()} ${sync.history_until} ${sync.orders_checked_at}`
+  useEffect(() => {
+    if (!on) return
+    let here = true
+    setFailed(false)
+    loadOlderOrders(now).then((rows) => here && setGot({ rows, now }), () => { if (here) { setGot(null); setFailed(true) } })
+    return () => { here = false }
+    // `now` changes with every refresh of the page; `key` says when that matters here
+  }, [on, key, tries]) // eslint-disable-line react-hooks/exhaustive-deps
+  return { older: got?.rows ?? null, failed, retry: () => setTries((t) => t + 1) }
+}
+
+function Overview({ orders, listings, known, now, go, sync }: { sync: EtsySync; known: { orders: boolean; listings: boolean }; orders: EtsyOrder[]; listings: EtsyListing[]; now: Date; go: (v: View) => void }) {
   const [period, setPeriod] = useState<Period>('30')
-  const s = useMemo(() => summarize(orders, Number(period), now), [orders, period, now])
-  const currency = orders[0]?.currency ?? 'USD'
+  const year = period === '365'
+  const { older, failed, retry } = useOlderOrders(year, now, sync)
+  const s = useMemo(() => {
+    if (!year) return summarize(orders, Number(period), now)
+    const seen = new Set(orders.map((o) => o.receipt_id)) // the two lists can overlap by a day around midnight
+    return summarize([...orders, ...(older ?? []).filter((o) => !seen.has(o.receipt_id))], Number(period), now)
+  }, [orders, older, year, period, now])
+  const currency = (orders[0] ?? (year ? older?.[0] : undefined))?.currency ?? 'USD'
   const open = orders.filter((o) => orderState(o) === 'open').sort((a, b) => (a.ship_by ?? '').localeCompare(b.ship_by ?? ''))
   const late = open.filter((o) => isLate(o, now)).length
   const low = listings.filter((l) => isLow(l) || l.state === 'sold_out').sort((a, b) => a.quantity - b.quantity)
   const tiles: [string, string, string][] = [
-    ['Revenue', money(s.revenue, currency), s.change === null ? 'No earlier period to compare' : `${s.change > 0 ? 'Up ' : s.change < 0 ? 'Down ' : ''}${Math.abs(s.change)}%${s.change === 0 ? ' change' : ''} vs previous ${PERIOD[period]}`],
+    ['Revenue', money(s.revenue, currency), year ? 'In the last 12 months' : s.change === null ? 'No earlier period to compare' : `${s.change > 0 ? 'Up ' : s.change < 0 ? 'Down ' : ''}${Math.abs(s.change)}%${s.change === 0 ? ' change' : ''} vs previous ${PERIOD[period]}`],
     ['Orders', String(s.orders), 'Without canceled or refunded'],
     ['Average order', money(s.average, currency), 'Including shipping'],
   ]
@@ -231,13 +260,18 @@ function Overview({ orders, listings, known, now, go }: { known: { orders: boole
         </Card>
       </div>
       {known.orders && <>
-      <div className="w-full sm:w-[20rem] [&_button]:whitespace-nowrap"><Seg label="Period" value={period} onChange={setPeriod} options={Object.entries(PERIOD) as [Period, string][]} /></div>
+      <div className="w-full sm:w-[24rem] [&_button]:whitespace-nowrap"><Seg label="Period" value={period} onChange={setPeriod} options={Object.entries(PERIOD) as [Period, string][]} /></div>
+      {year && !older ? <p role="status" className="text-sm muted">{failed ? <>Couldn’t load the older sales. <button className="underline" onClick={retry}>Try again</button></> : 'Loading the older sales…'}</p> : <>
+      {year && sync.history_until !== null && <Notice>{sync.history_until === undefined
+        ? <span>Older sales aren’t copied yet, so this isn’t a full year. Run <b className="font-[620]">supabase/migrations/0021_etsy_year.sql</b> in the Supabase SQL Editor.</span>
+        : <span>Older sales are still being copied, so this isn’t a full year yet. So far it goes back to {new Date(sync.history_until * 1000).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}.</span>}</Notice>}
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {tiles.map(([l, n, note], i) => <div key={l} className={cn('tile rounded-2xl p-4', i === 0 && 'col-span-2 lg:col-span-1')}><div className="text-sm muted">{l}</div><div className="mt-1 text-3xl font-[650] tracking-[-0.03em]">{n}</div><div className="mt-1 text-xs muted">{note}</div></div>)}
       </div>
-      <RevenueChart key={period} buckets={s.buckets} currency={currency} />
+      <RevenueChart key={period} buckets={s.buckets} unit={s.unit} currency={currency} />
       <Card title="Best sellers, by items sold"><Bars rows={s.sold.slice(0, 5)} label={(r: (typeof s.sold)[number]) => r.title} value={(r: (typeof s.sold)[number]) => r.n} /></Card>
       <p className="text-sm muted">Revenue is items plus shipping, without sales tax. Canceled and fully refunded orders are left out. Etsy’s fees and partial refunds are not taken off. “Low” means {LOW_STOCK} or fewer left.</p>
+      </>}
       </>}
     </div>
   )
@@ -288,7 +322,7 @@ export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolea
       {!shop ? !err && <p className="muted">Loading…</p> : !shop.sync ? <Notice><span>Nothing has been copied from Etsy yet. Check that your shop is connected {settings}, then {owner ? 'press Sync now' : 'wait for the next sync'}.</span></Notice> : (
         <>
           {notes.length > 0 && <Notice>{notes.map((n) => <p key={n}>{n}</p>)}</Notice>}
-          {view === 'overview' && <Overview known={{ orders: haveOrders, listings: haveListings }} orders={shop.orders} listings={shop.listings} now={shop.now} go={go} />}
+          {view === 'overview' && <Overview known={{ orders: haveOrders, listings: haveListings }} orders={shop.orders} listings={shop.listings} now={shop.now} go={go} sync={shop.sync} />}
           {view === 'orders' && (haveOrders ? <Orders orders={shop.orders} now={shop.now} /> : <Empty>{LATER}</Empty>)}
           {view === 'listings' && (haveListings ? <Listings listings={shop.listings} sold={sold} owner={owner} onSave={editable ? save : undefined} /> : <Empty>{LATER}</Empty>)}
         </>

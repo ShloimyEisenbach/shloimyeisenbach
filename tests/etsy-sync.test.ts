@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const access = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('../functions/_etsy', async (original) => ({ ...(await original<object>()), getEtsyAccess: access.get }))
 import { EtsyError } from '../functions/_etsy'
-import { LISTING_STATES, listingRow, MAX_PAGES, nextListings, nextOrders, orderRow, PAGE, runEtsySync, type Receipt } from '../functions/_etsy-sync'
+import { LISTING_STATES, listingRow, MAX_PAGES, nextHistory, nextListings, nextOrders, orderRow, PAGE, runEtsySync, type Receipt } from '../functions/_etsy-sync'
 
 const NOW = 1_800_000_000
 const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', ASSETS: { fetch } } as never
@@ -174,6 +174,12 @@ describe('etsy sync paging', () => {
     expect(nextOrders(page(1, () => NOW), 500, 0, NOW)).toEqual({ since: NOW - 600, offset: 0, done: true })
     expect(nextOrders([], 500, PAGE, NOW)).toEqual({ since: 500, offset: 0, done: true })
   })
+  it('goes back through older orders, newest first', () => {
+    const old = (n: number, t: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ receipt_id: i, created_timestamp: t(i) }))
+    expect(nextHistory(old(PAGE, (i) => 5000 - i), 9000, 0)).toEqual({ until: 5000 - PAGE + 2, offset: 0 })
+    expect(nextHistory(old(PAGE, () => 8999), 9000, 0)).toEqual({ until: 9000, offset: PAGE })
+    expect(nextHistory(old(3, () => 5000), 9000, 0)).toEqual({ until: null, offset: 0 })
+  })
   it('goes through every listing state, then starts over', () => {
     let s = { state: LISTING_STATES[0], offset: 0, done: false }
     s = nextListings(PAGE, s.state, 0); expect(s).toEqual({ state: 'active', offset: PAGE, done: false })
@@ -229,5 +235,65 @@ describe('sync now', () => {
     world({ status: row({}), receiptStatus: 429 }); expect(await press()).toMatchObject({ complete: false, errors: [expect.stringContaining('request limit')] })
     access.get.mockRejectedValue(new EtsyError('reconnect', 'x')); expect(await press()).toMatchObject({ state: 'failed', error: expect.stringContaining('sign in again') })
     access.get.mockResolvedValue(null); expect(await press()).toEqual({ state: 'not_connected' })
+  })
+})
+
+describe('older orders', () => {
+  const ok = { accessToken: 't', shopId: 77, apiKey: 'a:b' }
+  const DAY = 86400
+  /** A shop with 2 orders a day for 500 days, whose last 180 days have been copied. */
+  function shop({ orders = true, failing = false } = {}) {
+    const all = Array.from({ length: 1000 }, (_, i) => ({ receipt_id: i, created_timestamp: NOW - i * DAY / 2, updated_timestamp: NOW - i * DAY / 2 }))
+    const got = new Set<number>(), checked = new Date((NOW - 100) * 1000).toISOString()
+    const status: any = { shop_id: 77, last_error: null, orders_checked_at: orders ? checked : null, listings_checked_at: checked, history_until: NOW - 179 * DAY }
+    const place: any = { orders_since: NOW - 600, orders_offset: 0, listings_state: 'active', listings_offset: 0, history_until: status.history_until, history_offset: 0 }
+    const asked: URLSearchParams[] = []
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
+      const url = new URL(u), q = url.searchParams, fn = url.pathname.split('/').pop()!
+      if (url.host !== 'x.supabase.co') {
+        asked.push(q)
+        if (failing) return new Response('', { status: 429 })
+        const min = Number(q.get('min_created') ?? 0), max = Number(q.get('max_created') ?? NOW), changed = Number(q.get('min_last_modified') ?? 0), from = Number(q.get('offset'))
+        return Response.json({ results: all.filter((o) => o.created_timestamp >= min && o.created_timestamp <= max && o.updated_timestamp >= changed).slice(from, from + PAGE) })
+      }
+      if (!init.body) return Response.json([status])
+      const b = JSON.parse(init.body as string)
+      if (fn === 'etsy_sync_begin') return Response.json({ run: 'r', ...place })
+      if (fn === 'etsy_sync_save_history') { b.p_rows.forEach((o: any) => got.add(o.receipt_id)); place.history_until = status.history_until = b.p_until; place.history_offset = b.p_offset }
+      return fn === 'etsy_sync_finish' ? new Response(null, { status: 204 }) : Response.json(true)
+    }))
+    return { got, asked, status, place }
+  }
+  it('copies the rest of the year over several runs, then stops asking', async () => {
+    access.get.mockResolvedValue(ok)
+    const w = shop()
+    expect(await runEtsySync(env, NOW)).toMatchObject({ complete: false, orders: MAX_PAGES.orders * PAGE })
+    expect(w.asked).toHaveLength(MAX_PAGES.orders)
+    expect(await runEtsySync(env, NOW + 600)).toMatchObject({ complete: true, errors: [] })
+    expect([...w.got].sort((a, b) => a - b)).toEqual(Array.from({ length: 382 }, (_, i) => 358 + i)) // 179 to 370 days ago
+    const before = w.asked.length
+    expect(await runEtsySync(env, NOW + 1200)).toMatchObject({ complete: true, orders: 0 }); expect(w.asked).toHaveLength(before)
+  })
+  it('is continued by "Sync now", even if the rest was just copied', async () => {
+    access.get.mockResolvedValue(ok)
+    const w = shop()
+    let rounds = 0
+    for (let r = await runEtsySync(env, NOW, true); r.state === 'ran' && !r.complete; r = await runEtsySync(env, NOW, true)) expect(++rounds).toBeLessThan(10)
+    expect(w.got.size).toBe(383) // the order placed exactly 370 days ago still counts here
+    expect(await runEtsySync(env, NOW, true)).toMatchObject({ state: 'recent' })
+  })
+  it('stays within the order pages of a run, and waits when Etsy has a problem', async () => {
+    access.get.mockResolvedValue(ok)
+    let w = shop({ orders: false })
+    await runEtsySync(env, NOW)
+    expect(w.asked).toHaveLength(MAX_PAGES.orders); expect(w.asked[0].has('min_last_modified')).toBe(true); expect(w.asked[1].has('max_created')).toBe(true)
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    w = shop({ orders: false, failing: true })
+    expect(await runEtsySync(env, NOW)).toMatchObject({ complete: false }); expect(w.asked).toHaveLength(1)
+  })
+  it('does nothing extra until 0021 has been run', async () => {
+    access.get.mockResolvedValue(ok)
+    const w = shop(); delete w.status.history_until; delete w.place.history_until
+    expect(await runEtsySync(env, NOW)).toMatchObject({ complete: true, orders: 0 }); expect(w.asked).toHaveLength(0)
   })
 })

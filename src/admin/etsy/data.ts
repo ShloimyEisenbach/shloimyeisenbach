@@ -36,12 +36,16 @@ export interface EtsyListing {
 
 /** Guess: a listing is "low" at this many left or fewer. */
 export const LOW_STOCK = 3
-export type Period = '7' | '30' | '84'
-/** The longest period on screen plus the one before it, which it is compared with. */
+export type Period = '7' | '30' | '84' | '365'
+export const YEAR = 365
+/** 12 weeks plus the 12 before, which they are compared with. Older orders are only loaded for the 1-year view. */
 export const ORDER_DAYS = 168
 
 /** The one row of `etsy_sync_status`. */
-export interface EtsySync { last_run_at: string | null; last_error: string | null; orders_checked_at: string | null; listings_checked_at: string | null }
+export interface EtsySync { last_run_at: string | null; last_error: string | null; orders_checked_at: string | null; listings_checked_at: string | null
+  /** Unix time. Orders placed before it are still being copied; null when the whole year is in, missing until 0021 has been run. */
+  history_until?: number | null
+}
 const HOUR = 3_600_000
 const olderThan = (iso: string, hours: number, now: Date) => now.getTime() - new Date(iso).getTime() > hours * HOUR
 
@@ -85,14 +89,17 @@ function total(orders: EtsyOrder[], from: Date, to: Date) {
 
 export interface Bucket { from: Date; to: Date; revenue: number; orders: number }
 
-/** Totals for the last N days including today, the N days before that, and bars per day (per week for 12 weeks). */
+/** Totals for the last N days including today, the N days before that, and bars per day (per week for 12 weeks, per month for a year). */
 export function summarize(orders: EtsyOrder[], days: number, now: Date) {
-  const end = addDays(now, 1), start = addDays(end, -days)
-  const current = total(orders, start, end), previous = total(orders, addDays(start, -days), start)
-  const step = days > 31 ? 7 : 1
+  const unit = days === YEAR ? 'month' as const : days > 31 ? 'week' as const : 'day' as const
+  const end = addDays(now, 1), start = unit === 'month' ? new Date(end.getFullYear() - 1, end.getMonth(), end.getDate()) : addDays(end, -days)
+  // Only one year is kept, so a year has nothing to be compared with
+  const current = total(orders, start, end), previous = unit === 'month' ? { revenue: 0 } : total(orders, addDays(start, -days), start)
   const buckets: Bucket[] = []
-  for (let i = 0; i < days; i += step) {
-    const from = addDays(start, i), to = addDays(start, i + step), t = total(current.list, from, to)
+  for (let from = start, to: Date; from < end; from = to) {
+    // Calendar months, so the first and the last are usually partial
+    to = unit === 'month' ? new Date(Math.min(new Date(from.getFullYear(), from.getMonth() + 1, 1).getTime(), end.getTime())) : addDays(from, unit === 'week' ? 7 : 1)
+    const t = total(current.list, from, to)
     buckets.push({ from, to, revenue: t.revenue, orders: t.orders })
   }
   const sold = new Map<number | string, { listing_id: number | null; title: string; n: number }>()
@@ -106,7 +113,7 @@ export function summarize(orders: EtsyOrder[], days: number, now: Date) {
     average: current.orders ? Math.round(current.revenue / current.orders) : 0,
     /** Percent change against the period before, or null when there is nothing to compare with. */
     change: previous.revenue ? Math.round(((current.revenue - previous.revenue) / previous.revenue) * 100) : null,
-    buckets, sold: [...sold.values()].sort((a, b) => b.n - a.n),
+    unit, buckets, sold: [...sold.values()].sort((a, b) => b.n - a.n),
   }
 }
 
