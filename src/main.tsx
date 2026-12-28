@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client'
 import App from './App'
 import { pauseOffscreenAnimations } from './lib/perf'
 import './styles/index.css'
+import { isEtsyHost } from './lib/etsyHost'
 import { initialTheme } from './lib/theme'
 
 document.documentElement.dataset.theme = initialTheme()
@@ -18,7 +19,7 @@ window.addEventListener('vite:preloadError', (e) => {
 })
 // A sign-in link (invite, confirmation, password reset) that fell back to the homepage:
 // send it to the account page, where it finishes signing in.
-if (location.pathname === '/' && /(^#|&)(access_token|error_description)=/.test(location.hash)) {
+if (!isEtsyHost(location.hostname) && location.pathname === '/' && /(^#|&)(access_token|error_description)=/.test(location.hash)) {
   history.replaceState(history.state, '', '/account' + location.hash)
 }
 

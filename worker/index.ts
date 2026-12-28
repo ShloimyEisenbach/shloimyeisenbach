@@ -14,12 +14,14 @@ import { onRequestPost as collect } from '../functions/api/collect'
 import { onRequestPost as adminUsers } from '../functions/api/admin-users'
 import { onRequestGet as adminClarity } from '../functions/api/admin-clarity'
 import { onRequestPost as adminEtsy } from '../functions/api/admin-etsy'
+import { onRequestPost as adminEtsyManagers } from '../functions/api/admin-etsy-managers'
 import { onRequestGet as etsyCallback } from '../functions/api/etsy-callback'
 import { onRequestPost as shortCreate, openShortLink } from '../functions/api/short'
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
-import { json, type Env } from '../functions/_lib'
+import { json, withSecurity, type Env } from '../functions/_lib'
 import { afterAdmin, guard, trustHandler } from '../functions/_guard'
 import { runEtsySync } from '../functions/_etsy-sync'
+import { isEtsyHost } from '../src/lib/etsyHost'
 
 type Handler = (ctx: any) => Promise<Response> | Response
 const routes: Record<string, Partial<Record<string, Handler>>> = {
@@ -33,11 +35,16 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/admin/users': { POST: adminUsers },
   '/api/admin/clarity': { GET: adminClarity },
   '/api/admin/etsy': { POST: adminEtsy },
+  '/api/admin/etsy-managers': { POST: adminEtsyManagers },
+  '/api/etsy/shop': { POST: adminEtsy },
   '/api/etsy/callback': { GET: etsyCallback },
   '/api/short': { POST: shortCreate },
   '/api/admin/trust': { POST: trustHandler },
   '/api/react': { GET: reactGet, POST: reactPost },
 }
+
+/** All the Etsy dashboard's own address answers. The rest of the site's API, the admin's included, is only on the main address. */
+const ETSY_HOST_API = new Set(['/api/config', '/api/etsy/shop'])
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -45,6 +52,9 @@ export default {
     const context = { request, env, waitUntil: (p: Promise<unknown>) => ctx.waitUntil(p), next: () => env.ASSETS.fetch(request), params: {}, data: {} }
     const stop = await guard(request, env, context.waitUntil)
     if (stop) return stop
+    if (isEtsyHost(url.hostname) && !ETSY_HOST_API.has(url.pathname)) {
+      return url.pathname.startsWith('/api/') || url.pathname === '/sitemap.xml' ? json({ error: 'Not found' }, 404) : withSecurity(await env.ASSETS.fetch(request))
+    }
     const route = routes[url.pathname]
     if (route) {
       const h = route[request.method]

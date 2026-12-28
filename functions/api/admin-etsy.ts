@@ -1,10 +1,13 @@
 import { anonKey, json, sha256, supaUrl, type Env } from '../_lib'
 import { updateListing } from '../_etsy-listings'
+import { bearer, etsyRole } from '../_etsy-role'
 import { authorizeUrl, callbackUrl, etsyDb, EtsyError, etsyKeys, getEtsyAccess, pkceChallenge, randomToken, readConnection, siteOrigin } from '../_etsy'
 
 /**
- * POST /api/admin/etsy: { action: 'status' | 'connect' | 'disconnect' | 'update_listing' }. Admins only: the caller's own
- * sign-in token is checked by the database. Tokens and keys are never part of an answer.
+ * POST /api/admin/etsy: { action: 'status' | 'connect' | 'disconnect' | 'update_listing' }. The caller's own sign-in token
+ * is checked by the database. Tokens and keys are never part of an answer. Etsy managers may use 'status', and
+ * 'update_listing' if the owner lets them edit; the rest is for the owner. The dashboard calls the same handler at
+ * /api/etsy/shop, because refusals under /api/admin/ count as break-in attempts (afterAdmin in _guard.ts).
  * "connect" returns Etsy's sign-in address; Etsy then sends the browser to /api/etsy/callback (etsy-callback.ts).
  */
 export const STATE_COOKIE = 'se_etsy'
@@ -19,18 +22,24 @@ const MESSAGE: Partial<Record<EtsyError['code'], string>> = {
 export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const url = supaUrl(env), anon = anonKey(env)
   if (!url || !anon || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'The server isn’t configured.' }, 503)
-  const token = (request.headers.get('authorization') || '').replace(/^Bearer\s+/i, '')
+  const token = bearer(request)
   if (!token) return json({ error: 'Sign in again.' }, 401)
-  const check = await fetch(`${url}/rest/v1/rpc/is_admin`, { method: 'POST', headers: { apikey: anon, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}' })
-  if (!check.ok || (await check.json().catch(() => false)) !== true) return json({ error: 'Not allowed.' }, 403)
+  const role = await etsyRole(env, token)
+  if (!role) return json({ error: 'Not allowed.' }, 403)
 
   const body = ((await request.json().catch(() => null)) ?? {}) as { action?: string }
   const { action } = body
+  if (role !== 'owner' && action !== 'status' && action !== 'update_listing') return json({ error: 'Only the owner can do this.' }, 403)
+  if (role === 'viewer' && action === 'update_listing') return json({ error: 'You can look at listings but not change them. Ask the owner for edit access.' }, 403)
   const keys = etsyKeys(env)
   const answer = (data: unknown, status = 200, headers: Record<string, string> = {}) => json(data, status, { 'cache-control': 'no-store', ...headers })
   try {
     if (action === 'status') {
-      const base = { configured: !!keys, callback_url: callbackUrl(request, env) }
+      if (role !== 'owner') {
+        const row = await readConnection(env).catch((e) => { if (e instanceof EtsyError && e.code === 'setup') return null; throw e })
+        return answer({ role, connected: !!row, shop_name: row?.shop_name ?? '', needs_reconnect: !!row && (row.needs_reconnect || new Date(row.refresh_expires_at).getTime() < Date.now()) })
+      }
+      const base = { role, configured: !!keys, callback_url: callbackUrl(request, env) }
       // Renews the sign-in if it's due, so opening this page keeps the connection alive. A failure shows in the row read next.
       if (keys) await getEtsyAccess(env).catch(() => {})
       const row = await readConnection(env).catch((e) => { if (e instanceof EtsyError && e.code === 'setup') return 'setup' as const; throw e })
