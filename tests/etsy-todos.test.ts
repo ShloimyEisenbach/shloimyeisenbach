@@ -47,9 +47,9 @@ describe('after a sync', () => {
     await afterEtsySync(env, { state: 'not_connected' })
     return { asked, logged: log.mock.calls.length }
   }
-  it('runs the workflows', async () => { expect(await run(200)).toEqual({ asked: ['https://x.supabase.co/rest/v1/rpc/etsy_run_workflows'], logged: 0 }) })
+  it('runs the workflows', async () => { expect(await run(200)).toEqual({ asked: ['etsy_run_workflows', 'etsy_printer_find'].map((f) => `https://x.supabase.co/rest/v1/rpc/${f}`), logged: 0 }) })
   it('stays quiet before the migration, and never throws', async () => {
     expect((await run(404)).logged).toBe(0)
-    expect((await run(500)).logged).toBe(1)
+    expect(await run(500)).toMatchObject({ asked: { length: 2 }, logged: 2 }) // one that fails doesn't stop the next
   })
 })

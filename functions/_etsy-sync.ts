@@ -1,6 +1,7 @@
 import { ADS_KEEP, ADS_PAGE, adRow, adsWindow, nextAds, type LedgerEntry } from './_etsy-ads'
 import { ETSY_API, etsyDb, EtsyError, getEtsyAccess } from './_etsy'
 import { plainTitle } from './_etsy-listings'
+import { personalization, type Variation } from './_etsy-personalization'
 import { authHeaders, supaUrl, type Env } from './_lib'
 
 /**
@@ -10,7 +11,7 @@ import { authHeaders, supaUrl, type Env } from './_lib'
  * 10 minutes within that hour, which finishes a long copy or repeats a failed one. Once the copy is complete,
  * the other tries don't contact Etsy.
  * Orders are followed by when they last changed. The part of the year before that is read once, newest first (0021).
- * Buyer names, emails, addresses and messages are dropped here and never stored.
+ * Buyer names, emails, addresses and messages are dropped here and never stored. Of a personalization, only that there is one is kept.
  */
 export const PAGE = 50
 const KEEP = 370 * 86400 // a year and a few days to spare; the database removes older orders too (0021)
@@ -27,7 +28,7 @@ const RECHECK = 600 // re-read the last 10 minutes of order changes, in case Ets
 export const LISTING_STATES = ['active', 'sold_out', 'inactive', 'draft', 'expired']
 
 interface Money { amount?: number; divisor?: number; currency_code?: string }
-interface Transaction { transaction_id: number; listing_id?: number | null; title?: string; sku?: string | null; quantity?: number; price?: Money; expected_ship_date?: number | null }
+interface Transaction { transaction_id: number; listing_id?: number | null; title?: string; sku?: string | null; quantity?: number; price?: Money; expected_ship_date?: number | null; variations?: Variation[] | null }
 export interface Receipt {
   receipt_id: number; status?: string; is_paid?: boolean; is_shipped?: boolean; country_iso?: string | null
   created_timestamp?: number; create_timestamp?: number; updated_timestamp?: number; update_timestamp?: number
@@ -50,7 +51,7 @@ const updatedAt = (r: Receipt) => r.updated_timestamp ?? r.update_timestamp ?? 0
 const orderedAt = (r: Receipt) => r.created_timestamp ?? r.create_timestamp ?? 0
 
 export function orderRow(r: Receipt) {
-  const items = (r.transactions || []).map((t) => ({ transaction_id: t.transaction_id, listing_id: t.listing_id ?? null, title: plainTitle(t.title || ''), sku: t.sku || null, quantity: t.quantity ?? 1, price: cents(t.price) }))
+  const items = (r.transactions || []).map((t) => ({ transaction_id: t.transaction_id, listing_id: t.listing_id ?? null, title: plainTitle(t.title || ''), sku: t.sku || null, quantity: t.quantity ?? 1, price: cents(t.price), ...(personalization(t.variations).length ? { personalized: true } : {}) }))
   const shipBy = (r.transactions || []).map((t) => t.expected_ship_date || 0).filter(Boolean)
   return {
     receipt_id: r.receipt_id, status: (r.status || '').toLowerCase(), is_paid: !!r.is_paid, is_shipped: !!r.is_shipped,

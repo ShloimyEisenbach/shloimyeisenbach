@@ -137,6 +137,13 @@ The site asks Etsy for permission to read orders, listings and shop details, and
 
 **Ad costs.** Run `supabase/migrations/0022_etsy_ads.sql` after 0019. The sync then also copies what Etsy charged for Etsy Ads and Offsite Ads from the shop's payment account (180 days, nothing else from that account), and the dashboard's **Ads** tab shows it. Etsy's API has no ad views, clicks or sales from Etsy Ads. Until this file has been run, the sync skips ads.
 
+**Emails to the printing company (optional).** On the Etsy dashboard, **Printer** lists every paid order with a personalization. You check the email, add the shipping label (PDF, PNG or JPG) and press Send. Nothing is sent by itself, and it is off until you switch it on; only orders placed after that are listed. The personalization text is read from Etsy when needed and the label is passed straight on, so neither is stored. To set it up:
+
+1. In Cloudflare, open **Compute > Email Service > Email Sending**, choose **Onboard Domain** and pick `shloimyeisenbach.com`.
+2. Under **Email Routing > Destination Addresses**, add the printing company's address and your own (for test emails). Each gets an email from Cloudflare with a link that its owner has to press once. Sending to addresses confirmed this way is free; any other address needs Cloudflare's paid plan.
+3. Run `supabase/migrations/0023_etsy_printer.sql` in the Supabase SQL Editor.
+4. Open **Printer** on the Etsy dashboard, fill in the address, send yourself a test, then switch it on.
+
 ### 4c. Etsy dashboard for managers (optional)
 
 The dashboard has its own address, `https://shop.shloimyeisenbach.com` (set in `src/lib/etsyHost.ts`). The same Worker serves it, but there it shows only the dashboard. Managers are not admins: the database lets them read the copied Etsy tables and nothing else, and the server lets them change listings only if you allow it for that person.

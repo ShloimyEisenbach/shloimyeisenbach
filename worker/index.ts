@@ -15,6 +15,7 @@ import { onRequestPost as adminUsers } from '../functions/api/admin-users'
 import { onRequestGet as adminClarity } from '../functions/api/admin-clarity'
 import { onRequestPost as adminEtsy } from '../functions/api/admin-etsy'
 import { onRequestPost as adminEtsyManagers } from '../functions/api/admin-etsy-managers'
+import { onRequestPost as etsyPrinter } from '../functions/api/etsy-printer'
 import { onRequestGet as etsyCallback } from '../functions/api/etsy-callback'
 import { onRequestPost as shortCreate, openShortLink } from '../functions/api/short'
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
@@ -38,6 +39,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/admin/etsy': { POST: adminEtsy },
   '/api/admin/etsy-managers': { POST: adminEtsyManagers },
   '/api/etsy/shop': { POST: adminEtsy },
+  '/api/etsy/printer': { POST: etsyPrinter },
   '/api/etsy/callback': { GET: etsyCallback },
   '/api/short': { POST: shortCreate },
   '/api/admin/trust': { POST: trustHandler },
@@ -45,7 +47,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
 }
 
 /** All the Etsy dashboard's own address answers. The rest of the site's API, the admin's included, is only on the main address. */
-const ETSY_HOST_API = new Set(['/api/config', '/api/etsy/shop'])
+const ETSY_HOST_API = new Set(['/api/config', '/api/etsy/shop', '/api/etsy/printer'])
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {

@@ -11,6 +11,8 @@ export interface Env {
   CLARITY_API_TOKEN?: string
   ETSY_KEYSTRING?: string
   ETSY_SHARED_SECRET?: string
+  /** Cloudflare Email Service ([[send_email]] in wrangler.toml) */
+  EMAIL?: import('@cloudflare/workers-types').SendEmail
   ASSETS: { fetch: typeof fetch }
 }
 

@@ -7,13 +7,14 @@ import { Bars, Card, ago, countryName, flag } from './Visitors'
 import { Field, Modal, useToast } from './ui'
 import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, plural, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type EtsySync, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
 import { Ads } from './etsy/Ads'
+import { Printer } from './etsy/Printer'
 import { SyncNow } from './etsy/SyncNow'
 import { AddTodo, TodoCard, Todos } from './etsy/Todos'
 import { NotSetUp, loadOlderOrders, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
 
 type SaveEdit = (l: EtsyListing, c: ListingChanges, confirmBigPrice: boolean) => Promise<SaveResult>
-type View = 'overview' | 'orders' | 'listings' | 'ads' | 'todos'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings'], ['ads', 'Ads'], ['todos', 'To-dos']]
+type View = 'overview' | 'orders' | 'listings' | 'ads' | 'todos' | 'printer'
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings'], ['ads', 'Ads'], ['todos', 'To-dos'], ['printer', 'Printer']]
 const PERIOD: Record<Period, string> = { '7': '7 days', '30': '30 days', '84': '12 weeks', '365': '1 year' }
 const day = (d: string | Date) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const LATER = 'Not available until the next sync.'
@@ -288,7 +289,8 @@ const Notice = ({ children }: { children: ReactNode }) => <div role="status" cla
 /** `editable` is false for managers who may only look, and `owner` is false for all managers: only the owner can start a sync or confirm a big price change. The server checks all of this too. */
 export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolean; owner?: boolean }) {
   const [params, setParams] = useSearchParams()
-  const view = VIEWS.find(([v]) => v === params.get('view'))?.[0] ?? 'overview'
+  const views = owner ? VIEWS : VIEWS.filter(([v]) => v !== 'printer')
+  const view = views.find(([v]) => v === params.get('view'))?.[0] ?? 'overview'
   const go = (v: View) => { setParams(v === 'overview' ? {} : { view: v }); window.scrollTo(0, 0) }
   const [shop, setShop] = useState<Shop | null>(null)
   const [err, setErr] = useState<'' | 'setup' | 'failed'>('')
@@ -321,7 +323,7 @@ export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolea
           </p>
           {owner && shop && <SyncNow onSynced={load} />}
         </div>
-        {shop?.sync && <div className="w-full sm:w-[22rem]"><Seg label="View" value={view} onChange={go} options={VIEWS} /></div>}
+        {shop?.sync && <div className="w-full sm:w-[27rem]"><Seg label="View" value={view} onChange={go} options={views} /></div>}
       </div>
       {err === 'setup' ? <Notice>Run <b className="font-[620]">supabase/migrations/0018_etsy_sync.sql</b> in the Supabase SQL Editor, then refresh this page.</Notice>
         : err === 'failed' ? <Notice><span>Couldn’t load your shop{shop && ', so this may be out of date'}. <button className="underline" onClick={load}>Try again</button></span></Notice> : null}
@@ -334,6 +336,7 @@ export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolea
           {view === 'listings' && (haveListings ? <Listings listings={shop.listings} sold={sold} owner={owner} onSave={editable ? save : undefined} /> : <Empty>{LATER}</Empty>)}
           {view === 'ads' && <Ads orders={shop.orders} ordersKnown={haveOrders} now={shop.now} />}
           {view === 'todos' && <Todos shop={shop} owner={owner} />}
+          {view === 'printer' && <Printer orders={shop.orders} />}
         </>
       )}
       <p className="text-xs muted">The term “Etsy” is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.</p>

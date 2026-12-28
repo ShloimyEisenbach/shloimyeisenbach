@@ -1,5 +1,6 @@
 import type { Env } from './_lib'
 import { etsyDb, EtsyError } from './_etsy'
+import { findPrinterOrders } from './_etsy-printer'
 import type { SyncResult } from './_etsy-sync'
 
 /**
@@ -11,6 +12,8 @@ import type { SyncResult } from './_etsy-sync'
 const STEPS: [string, (env: Env, result: SyncResult) => Promise<unknown>][] = [
   // Creates to-dos (migration 0024). Also runs when nothing was copied, for workflows that follow the calendar.
   ['workflows', (env) => etsyDb(env, 'rpc/etsy_run_workflows', { method: 'POST', body: {} })],
+  // Puts new personalized orders on the owner's Printer list (migration 0023)
+  ['printer orders', findPrinterOrders],
 ]
 
 export async function afterEtsySync(env: Env, result: SyncResult): Promise<void> {
