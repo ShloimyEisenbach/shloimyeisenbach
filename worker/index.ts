@@ -10,6 +10,7 @@ import { onRequestPost as contact } from '../functions/api/contact'
 import { onRequestPost as track } from '../functions/api/track'
 import { onRequestGet as sitemap } from '../functions/sitemap.xml'
 import { onRequestGet as youtube } from '../functions/api/youtube'
+import { onRequestGet as instagram } from '../functions/api/instagram'
 import { onRequestPost as collect } from '../functions/api/collect'
 import { onRequestPost as adminUsers } from '../functions/api/admin-users'
 import { onRequestGet as adminClarity } from '../functions/api/admin-clarity'
@@ -35,6 +36,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/track': { POST: track },
   '/sitemap.xml': { GET: sitemap },
   '/api/youtube': { GET: youtube },
+  '/api/instagram': { GET: instagram },
   '/api/collect': { POST: collect },
   '/api/admin/users': { POST: adminUsers },
   '/api/admin/clarity': { GET: adminClarity },

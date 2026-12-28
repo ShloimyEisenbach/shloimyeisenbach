@@ -6,6 +6,7 @@ import { pauseOffscreenAnimations } from './lib/perf'
 import './styles/index.css'
 import { isEtsyHost } from './lib/etsyHost'
 import { initialTheme } from './lib/theme'
+import { listenInstagramHeights } from './lib/instagram'
 
 document.documentElement.dataset.theme = initialTheme()
 
@@ -21,6 +22,7 @@ if (!isEtsyHost(location.hostname) && location.pathname === '/' && /(^#|&)(acces
 }
 
 pauseOffscreenAnimations()
+listenInstagramHeights()
 createRoot(document.getElementById('root')!).render(<StrictMode><App /></StrictMode>)
 
 eraseOldDeviceData()

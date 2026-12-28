@@ -90,7 +90,7 @@ html.lenis, html.lenis body { height: auto; }
   .chip { display: inline-flex; align-items: center; height: 2rem; padding-inline: .85rem; border-radius: 999px; font-size: .82rem; font-weight: 520; background: var(--surface-2); color: var(--muted); transition: all .2s; }
   .chip[aria-pressed="true"], .chip.active { background: var(--fg); color: var(--bg); }
 
-  .prose-se { font-family: var(--font-serif); font-size: 1.2rem; line-height: 1.72; max-width: 66ch; font-variation-settings: "opsz" 18; }
+  .prose-se { width: 100%; font-family: var(--font-serif); font-size: 1.2rem; line-height: 1.72; max-width: 66ch; font-variation-settings: "opsz" 18; }
   .prose-se > * + * { margin-top: 1.15em; }
   .prose-se h2 { font-family: var(--font-sans); font-size: 1.7rem; font-weight: 620; letter-spacing: -0.03em; line-height: 1.15; margin-top: 2em; }
   .prose-se h3 { font-family: var(--font-sans); font-size: 1.3rem; font-weight: 600; letter-spacing: -0.02em; margin-top: 1.6em; }
@@ -99,6 +99,8 @@ html.lenis, html.lenis body { height: auto; }
   .prose-se blockquote { border-left: 2px solid var(--fg); padding-left: 1.1em; font-style: italic; color: var(--muted); }
   .prose-se img { border-radius: 18px; width: 100%; }
   .prose-se iframe { width: 100%; aspect-ratio: 16/9; border-radius: 18px; border: 0; }
+  /* Instagram's player has a header and footer; it reports its height (see lib/instagram.ts) */
+  .prose-se iframe.ig-embed { display: block; aspect-ratio: auto; max-width: 440px; height: 780px; margin-inline: auto; background: var(--surface-2); }
   .prose-se pre { font-size: .9rem; background: var(--surface-2); border-radius: 12px; padding: 1rem; overflow-x: auto; font-family: ui-monospace, monospace; }
   .prose-se hr { border-color: var(--line); }
   .rtl { direction: rtl; }

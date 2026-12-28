@@ -37,6 +37,7 @@
     "tests/etsy-managers.test.ts",
     "tests/etsy-printer.test.ts",
     "tests/etsy-todos.test.ts",
-    "tests/etsy-reminders.test.ts"
+    "tests/etsy-reminders.test.ts",
+    "tests/functions-instagram.test.ts"
   ]
 }

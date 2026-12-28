@@ -7,6 +7,8 @@ import Youtube from '@tiptap/extension-youtube'
 import { useEffect, useState } from 'react'
 import { cn } from '@/lib/utils'
 import { MediaPicker } from './Media'
+import { Instagram } from './editor/instagram'
+import { isInstagram } from '@/lib/instagram'
 
 export function RichEditor({ value, onChange, placeholder = 'Start writing…' }: { value: string; onChange: (html: string) => void; placeholder?: string }) {
   const [picker, setPicker] = useState(false)
@@ -16,6 +18,7 @@ export function RichEditor({ value, onChange, placeholder = 'Start writing…' }
       Link.configure({ openOnClick: false, autolink: true, protocols: ['https', 'mailto'] }),
       Image.configure({ HTMLAttributes: { loading: 'lazy' } }),
       Youtube.configure({ nocookie: true, width: 1280, height: 720 }),
+      Instagram,
       Placeholder.configure({ placeholder }),
     ],
     content: value,
@@ -35,8 +38,10 @@ export function RichEditor({ value, onChange, placeholder = 'Start writing…' }
     else if (/^(https?:|mailto:|\/)/.test(url)) editor.chain().focus().extendMarkRange('link').setLink({ href: url }).run()
   }
   const video = () => {
-    const url = window.prompt('YouTube link')
-    if (url) editor.commands.setYoutubeVideo({ src: url })
+    const url = window.prompt('YouTube or Instagram link')?.trim()
+    if (!url) return
+    const ok = isInstagram(url) ? editor.chain().focus().setInstagram(url).run() : editor.commands.setYoutubeVideo({ src: url })
+    if (!ok) window.alert('That doesn’t look like a YouTube video or a public Instagram post or Reel link.')
   }
   return (
     <div className="overflow-hidden rounded-2xl border hairline">
@@ -50,7 +55,7 @@ export function RichEditor({ value, onChange, placeholder = 'Start writing…' }
         <B label="Quote" on={() => editor.chain().focus().toggleBlockquote().run()} active={editor.isActive('blockquote')}>“ ”</B>
         <B label="Link" on={link} active={editor.isActive('link')}>Link</B>
         <B label="Image" on={() => setPicker(true)}>Image</B>
-        <B label="YouTube video" on={video}>Video</B>
+        <B label="YouTube or Instagram video" on={video}>Video</B>
         <B label="Divider" on={() => editor.chain().focus().setHorizontalRule().run()}>—</B>
         <span className="flex-1" />
         <B label="Undo" on={() => editor.chain().focus().undo().run()}>↶</B>

@@ -1,5 +1,6 @@
 import DOMPurify from 'dompurify'
 import { drivePreview, imageUrl } from './drive'
+import { instagramEmbedUrl, isInstagramEmbedSrc } from './instagram'
 
 const ALLOWED_IFRAME_HOSTS = ['www.youtube.com', 'www.youtube-nocookie.com', 'player.vimeo.com', 'open.spotify.com', 'w.soundcloud.com', 'drive.google.com']
 
@@ -12,7 +13,9 @@ function hook() {
       const src = (node as Element).getAttribute('src') || ''
       try {
         const u = new URL(src)
-        if (u.protocol !== 'https:' || !ALLOWED_IFRAME_HOSTS.includes(u.hostname)) node.parentNode?.removeChild(node)
+        // Instagram is allowed only for its own player pages (/p|reel|tv/CODE/embed/)
+        const ok = u.protocol === 'https:' && (ALLOWED_IFRAME_HOSTS.includes(u.hostname) || isInstagramEmbedSrc(src))
+        if (!ok) node.parentNode?.removeChild(node)
       } catch { node.parentNode?.removeChild(node) }
     }
   })
@@ -30,7 +33,7 @@ export function sanitizeHtml(html: string): string {
   hook()
   return DOMPurify.sanitize(html, {
     ADD_TAGS: ['iframe'],
-    ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'target', 'loading'],
+    ADD_ATTR: ['allow', 'allowfullscreen', 'frameborder', 'target', 'loading', 'scrolling'],
     FORBID_TAGS: ['style', 'script', 'form', 'input', 'object', 'embed'],
     FORBID_ATTR: ['style', 'onerror', 'onload'],
   })
@@ -38,11 +41,13 @@ export function sanitizeHtml(html: string): string {
 
 export const ALLOWED_EMBED_HOSTS = ALLOWED_IFRAME_HOSTS
 
-/** Turn a YouTube/Vimeo/Spotify/SoundCloud share URL into a safe embed URL, or null. */
+/** Turn a YouTube/Vimeo/Instagram/Spotify/SoundCloud share URL into a safe embed URL, or null. */
 export function toEmbedUrl(raw: string | null | undefined): string | null {
   if (!raw) return null
   const drive = drivePreview(raw)
   if (drive) return drive
+  const ig = instagramEmbedUrl(raw)
+  if (ig) return ig
   try {
     const u = new URL(raw)
     if (u.hostname.includes('youtu')) {

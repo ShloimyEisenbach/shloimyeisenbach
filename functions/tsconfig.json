@@ -17,6 +17,7 @@
     "./**/*.ts",
     "../worker/**/*.ts",
     "../src/tools/slugs.ts",
-    "../src/lib/drive.ts"
+    "../src/lib/drive.ts",
+    "../src/lib/instagram-url.ts"
   ]
 }

@@ -3,6 +3,8 @@ import { drivePreview, driveStream, imageUrl, isDrive } from '@/lib/drive'
 import { toEmbedUrl } from '@/lib/sanitize'
 import { cn } from '@/lib/utils'
 import { logEvent } from '@/lib/analytics'
+import { isInstagram } from '@/lib/instagram'
+import { InstagramEmbed } from './InstagramEmbed'
 
 /** Reads a video's shape from its thumbnail so vertical clips get a vertical player. */
 const FIXED: Record<string, number> = { '9:16': 9 / 16, '4:5': 4 / 5, '1:1': 1, '16:9': 16 / 9 }
@@ -44,6 +46,8 @@ export function MediaPlayer({ media, embed, title, kind, aspect, maxHeight = '82
   const [loaded, setLoaded] = useState(false)
   useEffect(() => { setStreamFailed(false); setLoaded(false); setRatio(null) }, [media, embed])
   useEffect(() => { onShape?.(shape) }, [shape])
+  // Instagram plays in its own player, sized to the post (it has a header and footer around the video)
+  if (embed && isInstagram(embed)) return <InstagramEmbed url={embed} title={title} className={className} />
   if (kind === 'music' && external) return <iframe src={external} title={title} className={cn('h-40 w-full rounded-[24px]', className)} allow="autoplay; encrypted-media" loading="lazy" />
   if (kind === 'document' && iframeSrc) return <iframe src={iframeSrc} title={title} className={cn('h-[82svh] w-full rounded-[24px] bg-white', className)} allow="fullscreen" loading="lazy" />
   if (!stream && !iframeSrc) return null

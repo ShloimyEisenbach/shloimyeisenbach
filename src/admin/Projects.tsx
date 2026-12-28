@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { isInstagram } from '@/lib/instagram'
+import { InstagramEmbed } from '@/components/InstagramEmbed'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { Project } from '@/lib/types'
 import { formatDate, slugify } from '@/lib/utils'
@@ -113,7 +115,8 @@ export function ProjectEditor() {
           <Field label="Type"><select className="input" value={p.kind} onChange={(e) => set('kind', e.target.value as Project['kind'])}><option value="app">Application</option><option value="website">Website</option><option value="business">Business</option><option value="experiment">Experiment</option><option value="technology">Technology</option></select></Field>
           <Field label="Project status"><select className="input" value={p.status_label} onChange={(e) => set('status_label', e.target.value as Project['status_label'])}><option value="idea">Idea</option><option value="in-progress">In progress</option><option value="live">Live</option><option value="paused">Paused</option><option value="archived">Archived</option></select></Field>
           <MediaField label="Cover image" value={p.cover_url} onChange={(v) => set('cover_url', v)} />
-          <Field label="Video (YouTube, Vimeo or Google Drive link)"><input className="input" value={p.video_url || ''} onChange={(e) => set('video_url', e.target.value || null)} placeholder="https://" /></Field>
+          <Field label="Video (YouTube, Instagram, Vimeo or Google Drive link)"><input className="input" value={p.video_url || ''} onChange={(e) => set('video_url', e.target.value || null)} placeholder="https://" /></Field>
+          {isInstagram(p.video_url) && <InstagramEmbed url={p.video_url!} title={`${p.title || 'Project'} video`} maxWidth={320} className="items-start" />}
 <Field label="Video shape" hint="Auto reads it from the video. Pick one if it looks wrong.">
             <select className="input" value={p.media_aspect || 'auto'} onChange={(e) => set('media_aspect', e.target.value)}>
               <option value="auto">Auto</option><option value="9:16">Vertical (9:16) — phone, Reels, Shorts</option><option value="4:5">Portrait (4:5)</option><option value="1:1">Square (1:1)</option><option value="16:9">Wide (16:9)</option>

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
+import { isInstagram } from '@/lib/instagram'
+import { InstagramEmbed } from '@/components/InstagramEmbed'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import type { ContentItem, ContentType } from '@/lib/types'
 import { formatDate, readingTime, slugify } from '@/lib/utils'
@@ -157,7 +159,8 @@ export function ContentEditor() {
           {meta.subtypes && <Field label={type === 'now' ? 'Group' : type === 'lab' ? 'State' : 'Medium'}><select className="input" value={item.subtype || ''} onChange={(e) => set('subtype', e.target.value)}>{meta.subtypes.map(([k, l]) => <option key={k} value={k}>{l}</option>)}</select></Field>}
           {type !== 'now' && <MediaField label="Cover image" value={item.cover_url} onChange={(v) => set('cover_url', v)} />}
           {type === 'creative' && <MediaField label="Media file — Google Drive link or upload (image, video, music or PDF)" accept="any" value={item.media_url} onChange={(v) => set('media_url', v)} />}
-          {(type === 'creative' || type === 'lab') && <Field label={type === 'lab' ? 'Demo link or embed' : 'Embed (YouTube, Vimeo, Spotify, SoundCloud or Google Drive)'} hint={type === 'lab' ? 'A site path like /universe opens directly.' : 'Videos and music play from there, so they use no site storage.'}><input className="input" value={item.embed_url || ''} onChange={(e) => set('embed_url', e.target.value || null)} placeholder="https://" /></Field>}
+          {(type === 'creative' || type === 'lab') && <Field label={type === 'lab' ? 'Demo link or embed' : 'Embed (YouTube, Instagram, Vimeo, Spotify, SoundCloud or Google Drive)'} hint={type === 'lab' ? 'A site path like /universe opens directly.' : isInstagram(item.embed_url) ? 'Instagram doesn’t share titles, so the title above is the one shown. Add keywords as tags.' : 'Videos and music play from there, so they use no site storage.'}><input className="input" value={item.embed_url || ''} onChange={(e) => set('embed_url', e.target.value || null)} placeholder="https://" /></Field>}
+          {type === 'creative' && isInstagram(item.embed_url) && <InstagramEmbed url={item.embed_url!} title={item.title || 'Instagram video'} maxWidth={320} className="items-start" />}
           {(type === 'creative' || type === 'lab') && <Field label="Video shape" hint="Auto reads it from the video. Pick one if it looks wrong.">
             <select className="input" value={item.media_aspect || 'auto'} onChange={(e) => set('media_aspect', e.target.value)}>
               <option value="auto">Auto</option><option value="9:16">Vertical (9:16) — phone, Reels, Shorts</option><option value="4:5">Portrait (4:5)</option><option value="1:1">Square (1:1)</option><option value="16:9">Wide (16:9)</option>
