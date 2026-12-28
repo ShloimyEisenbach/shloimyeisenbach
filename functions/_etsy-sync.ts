@@ -211,8 +211,8 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000),
   const ads = async () => {
     const room = Math.min(pages.ads, 2 * (MAX_PAGES.orders + MAX_PAGES.listings - used) - 1)
     if (room < 1) return false // the next run has room
-    const oldest = now - ADS_KEEP
-    let next = adsAt.since >= oldest ? { since: adsAt.since, skip: adsAt.skip, done: false } : { since: oldest, skip: 0, done: false }
+    // A copy that has begun keeps its place, even once that is just over 180 days back: moving the start would reset the count
+    let next = { since: adsAt.since || now - ADS_KEEP, skip: adsAt.skip, done: false }
     const rows = new Map<number, NonNullable<ReturnType<typeof adRow>>>() // by number: a line on the edge of two stretches comes twice
     for (let n = 0; n < room && !next.done; n++) {
       const page = await etsy<LedgerEntry>('payment-account/ledger-entries', { min_created: next.since, max_created: adsWindow(next.since, now), limit: ADS_PAGE, offset: next.skip })
