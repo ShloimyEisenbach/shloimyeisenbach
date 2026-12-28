@@ -133,6 +133,8 @@ The contact form already has a hidden honeypot field, a typing-time check, link 
 
 The site asks Etsy for read-only access to orders, listings and shop details. The tokens are kept in a table that only the server can open, and are renewed automatically. Etsy ends a connection that hasn't been renewed for about 90 days; then press **Connect again**.
 
+**Orders and listings sync.** Run `supabase/migrations/0018_etsy_sync.sql` too, after 0017. Once Etsy is connected, a timer (`[triggers]` in `wrangler.toml`) copies orders and listings into Supabase every 10 minutes, one page of 50 of each per run, so a first import takes a while. It keeps 180 days of orders and never stores buyer names, emails, addresses or messages. Etsy's terms don't allow showing listing details older than 6 hours or other data older than 24 hours, so the database hides rows past that until the sync works again; `etsy_sync_status` says when it last ran and what went wrong. Disconnecting Etsy deletes the copied data.
+
 ---
 
 ## Google Drive uploads (free)

@@ -111,3 +111,72 @@ do $$ begin
   if (select count(*) from public.etsy_connection) <> 1 or (select count(*) from public.etsy_sign_ins) <> 1 then raise exception 'FAIL: Etsy tokens were deleted from outside the server'; end if;
   raise notice 'etsy token checks passed';
 end $$;
+
+-- Etsy sync: the server writes, only the admin reads, and nobody sees rows older than Etsy's terms allow
+reset role;
+delete from public.etsy_connection;
+set role service_role;
+do $$ begin if public.etsy_sync_begin(77) is not null then raise exception 'FAIL: etsy sync started without a connection'; end if; end $$;
+reset role;
+insert into public.etsy_connection (user_id, shop_id, access_token, access_expires_at, refresh_token, refresh_expires_at) values (5, 77, 'a', now(), 'r', now());
+set role service_role;
+do $$ declare s jsonb; run uuid; begin
+  s := public.etsy_sync_begin(77); run := (s->>'run')::uuid;
+  if run is null then raise exception 'FAIL: etsy sync did not start'; end if;
+  if public.etsy_sync_begin(77) is not null then raise exception 'FAIL: two etsy syncs at once'; end if;
+  if not public.etsy_sync_save_orders(run, '[{"receipt_id":1,"status":"paid","is_paid":true,"is_shipped":false,"currency":"USD","grand_total":1234,"subtotal":1000,"shipping_total":234,"tax_total":0,"discount_total":0,"item_count":1,"items":[],"ordered_at":"2099-01-01T00:00:00Z","updated_at":"2099-01-01T00:00:00Z"}]', 5, 0, true) then raise exception 'FAIL: etsy orders not saved'; end if;
+  if not public.etsy_sync_save_listings(run, '[{"listing_id":9,"title":"Mug","state":"active","quantity":1,"price":1000,"currency":"USD","skus":["A"],"views":0,"favorites":0}]', 'sold_out', 0, false) then raise exception 'FAIL: etsy listings not saved'; end if;
+  perform public.etsy_sync_finish(run, null);
+  if public.etsy_sync_save_orders(run, '[]', 0, 0, true) then raise exception 'FAIL: finished etsy run can still write'; end if;
+  s := public.etsy_sync_begin(77);
+  if (s->>'orders_since')::bigint <> 5 or s->>'listings_state' <> 'sold_out' then raise exception 'FAIL: etsy sync lost its place'; end if;
+end $$;
+reset role;
+set role anon;
+do $$ begin
+  if exists (select 1 from public.etsy_orders) or exists (select 1 from public.etsy_listings) then raise exception 'FAIL: anon can read etsy data'; end if;
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ begin
+  if exists (select 1 from public.etsy_orders) or exists (select 1 from public.etsy_listings) or exists (select 1 from public.etsy_sync_status) then raise exception 'FAIL: non-admin can read etsy data'; end if;
+  begin perform public.etsy_clear_synced(); raise exception 'FAIL: non-admin can clear etsy data';
+  exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if (select grand_total from public.etsy_orders where receipt_id = 1) is distinct from 1234 then raise exception 'FAIL: admin cannot read etsy orders'; end if;
+  if (select skus from public.etsy_listings where listing_id = 9) is distinct from array['A'] then raise exception 'FAIL: admin cannot read etsy listings'; end if;
+  update public.etsy_orders set status = 'x';
+  if exists (select 1 from public.etsy_orders where status = 'x') then raise exception 'FAIL: etsy orders can be changed outside the sync'; end if;
+end $$;
+reset role;
+update public.etsy_orders set synced_at = now() - interval '2 days';
+update public.etsy_listings set synced_at = now() - interval '7 hours';
+set role authenticated;
+do $$ begin
+  if not exists (select 1 from public.etsy_orders) then raise exception 'FAIL: unchanged etsy orders hidden although just checked'; end if;
+  if exists (select 1 from public.etsy_listings) then raise exception 'FAIL: etsy listing older than 6 hours shown'; end if;
+end $$;
+reset role;
+update public.etsy_sync_status set orders_checked_at = now() - interval '25 hours';
+set role authenticated;
+do $$ begin if exists (select 1 from public.etsy_orders) then raise exception 'FAIL: etsy orders older than 24 hours shown'; end if; end $$;
+reset role;
+-- A listing not seen for two whole passes is removed; disconnecting removes everything
+update public.etsy_sync_status set listings_prev_pass_at = now() - interval '1 hour', run_id = '00000000-0000-0000-0000-0000000000aa';
+set role service_role;
+do $$ begin perform public.etsy_sync_save_listings('00000000-0000-0000-0000-0000000000aa', '[]', 'active', 0, true); end $$;
+reset role;
+do $$ begin if exists (select 1 from public.etsy_listings) then raise exception 'FAIL: removed etsy listing kept'; end if; end $$;
+set role service_role;
+do $$ begin
+  perform public.etsy_clear_synced();
+  if public.etsy_sync_save_orders('00000000-0000-0000-0000-0000000000aa', '[]', 0, 0, true) then raise exception 'FAIL: a run can write after disconnect'; end if;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.etsy_orders) or exists (select 1 from public.etsy_sync_status) then raise exception 'FAIL: etsy data left after disconnect'; end if;
+  raise notice 'etsy sync checks passed';
+end $$;

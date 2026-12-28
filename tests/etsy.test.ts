@@ -23,6 +23,7 @@ beforeEach(() => {
     calls.push({ url: String(input), init })
     await new Promise((r) => setTimeout(r, 1))
     if (url.pathname.endsWith('/rpc/is_admin')) return reply(admin)
+    if (url.pathname.endsWith('/rpc/etsy_clear_synced')) return reply(null, 204)
     if (url.hostname === 'api.etsy.com') return url.pathname.endsWith('/oauth/token') ? token(new URLSearchParams(init.body)) : shop()
     const body = init.body ? JSON.parse(init.body) : null
     if (url.pathname.endsWith('/etsy_sign_ins')) {
@@ -148,5 +149,6 @@ describe('Etsy sign-in', () => {
     connected(30)
     expect((await post('disconnect')).status).toBe(200)
     expect(row).toBeNull()
+    expect(calls.at(-1)!.url).toContain('/rpc/etsy_clear_synced') // copied orders and listings go too
   })
 })

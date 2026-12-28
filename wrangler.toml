@@ -14,5 +14,9 @@ run_worker_first = ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studi
   # Addresses only hacking tools ask for, so the Worker can block them (functions/_guard.ts)
   "/wp-*", "/wordpress*", "/.env*", "/.git*", "/.svn*", "/.aws*", "/.ssh*", "/.ht*", "/phpmyadmin*", "/pma/*", "/myadmin*", "/xmlrpc*", "/cgi-bin*", "/vendor/*", "/server-status*", "/actuator*", "/boaform*", "/owa/*", "/ecp/*", "/autodiscover*", "/config.*", "/backup*", "/shell*", "/*.php", "/*.php5", "/*.php7", "/*.asp", "/*.aspx", "/*.jsp", "/*.cgi", "/*.env", "/*.sql", "/*.bak", "/*.ini", "/*.log"]
 
+# Copy Etsy orders and listings into Supabase every 10 minutes (functions/_etsy-sync.ts). Does nothing until Etsy is connected.
+[triggers]
+crons = ["*/10 * * * *"]
+
 [observability]
 enabled = true

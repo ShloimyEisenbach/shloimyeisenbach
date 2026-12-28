@@ -51,6 +51,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
     if (action === 'disconnect') {
       await etsyDb(env, 'etsy_connection?id=eq.1', { method: 'DELETE', prefer: 'return=minimal' })
+      // Also remove the orders and listings the sync copied. "setup" means migration 0018 isn't there, so nothing was copied.
+      await etsyDb(env, 'rpc/etsy_clear_synced', { method: 'POST', body: {} }).catch((e) => { if (!(e instanceof EtsyError && e.code === 'setup')) throw e })
       return answer({ ok: true })
     }
     return answer({ error: 'Unknown action.' }, 400)
