@@ -88,7 +88,7 @@ export function Nav() {
         <div className="wrap pt-3">
           <nav aria-label="Main" className={cn('glass lg-refract flex h-14 items-center justify-between gap-4 rounded-full px-2.5 pl-5 transition-all duration-500', scrolled ? 'shadow-[0_10px_40px_-12px_rgb(0_0_0/0.4)]' : '!shadow-none')}>
             <motion.span style={{ opacity: navLogo }}>
-              <Link id="nav-logo" to="/" className="whitespace-nowrap text-[15px] font-[650] tracking-[-0.03em]" aria-label="Home">Shloimy<span className="muted hidden font-[450] min-[400px]:inline"> Eisenbach</span></Link>
+              <Link id="nav-logo" to="/" className="-my-3 inline-block py-3 whitespace-nowrap text-[15px] font-[650] tracking-[-0.03em]" aria-label="Home">Shloimy<span className="muted hidden font-[450] min-[400px]:inline"> Eisenbach</span></Link>
             </motion.span>
             <ul className="hidden items-center gap-1 lg:flex">
               {main.map(link)}

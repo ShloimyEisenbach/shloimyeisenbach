@@ -75,18 +75,18 @@ export default function Light() {
         <div className="pointer-events-auto mx-auto w-full max-w-xl">
           <form className="flex items-center gap-2 rounded-full border border-white/12 bg-white/[0.06] p-1.5 pl-5 backdrop-blur-md" onSubmit={(e) => { e.preventDefault(); write(draft) }}>
             <input value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={18} dir="auto" aria-label="Your word" placeholder="Type a name or a word"
-              className="min-w-0 flex-1 bg-transparent text-[17px] text-white outline-none placeholder:text-white/35" />
+              className="min-w-0 flex-1 bg-transparent text-[17px] min-h-10 text-white outline-none placeholder:text-white/35" />
             <button className="h-10 shrink-0 rounded-full bg-white px-5 text-[15px] font-[600] text-black transition-transform active:scale-95">Write</button>
           </form>
           <div className="mt-3 flex flex-wrap justify-center gap-2">
             {IDEAS.filter((w) => w !== word).slice(0, 5).map((w) => (
-              <button key={w} dir="auto" onClick={() => write(w)} className="rounded-full border border-white/10 px-3.5 py-1.5 text-[13.5px] text-white/70 transition-colors hover:border-white/30 hover:text-white">{w}</button>
+              <button key={w} dir="auto" onClick={() => write(w)} className="min-h-10 rounded-full border border-white/10 px-3.5 py-1.5 text-[13.5px] text-white/70 transition-colors hover:border-white/30 hover:text-white">{w}</button>
             ))}
           </div>
-          <div className="mt-5 flex flex-wrap justify-center gap-x-5 gap-y-2 text-[13.5px] text-white/60">
-            <button className="hover:text-white" onClick={async () => { try { await navigator.clipboard.writeText(link()); flash('Link copied') } catch { flash(link()) } }}>Copy link</button>
-            <a className="hover:text-white" href={whatsappUrl(`${word} ✨ ${link()}`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
-            <button className="hover:text-white" onClick={async () => { const img = eng.current?.snapshot(); if (img) downloadBlob(await dataUrlToBlob(img), `${word.replace(/[^\p{L}\p{N}]+/gu, '-') || 'light'}.png`) }}>Save picture</button>
+          <div className="mt-3 flex flex-wrap justify-center gap-x-1 text-[13.5px] text-white/60">
+            <button className="min-h-11 rounded-full px-3 hover:text-white" onClick={async () => { try { await navigator.clipboard.writeText(link()); flash('Link copied') } catch { flash(link()) } }}>Copy link</button>
+            <a className="inline-flex min-h-11 items-center rounded-full px-3 hover:text-white" href={whatsappUrl(`${word} ✨ ${link()}`)} target="_blank" rel="noopener noreferrer">WhatsApp</a>
+            <button className="min-h-11 rounded-full px-3 hover:text-white" onClick={async () => { const img = eng.current?.snapshot(); if (img) downloadBlob(await dataUrlToBlob(img), `${word.replace(/[^\p{L}\p{N}]+/gu, '-') || 'light'}.png`) }}>Save picture</button>
           </div>
           <p role="status" className="mt-3 h-5 text-center text-[13px] text-white/70">{msg}</p>
         </div>

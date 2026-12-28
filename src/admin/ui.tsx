@@ -1,3 +1,4 @@
+import { useDialog } from '@/lib/dialog'
 import { DndContext, KeyboardSensor, PointerSensor, closestCenter, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core'
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable'
 import { CSS } from '@dnd-kit/utilities'
@@ -87,12 +88,13 @@ export function SortableList<T extends { id: string }>({ items, onReorder, rende
 }
 
 export function Modal({ open, onClose, title, children, wide }: { open: boolean; onClose: () => void; title: string; children: ReactNode; wide?: boolean }) {
+  const dialog = useDialog<HTMLDivElement>(!!open, onClose)
   return (
     <AnimatePresence>
       {open && (
         <motion.div className="fixed inset-0 z-[200] grid items-end p-0 sm:place-items-center sm:p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={onClose} />
-          <motion.div role="dialog" aria-modal aria-label={title} className={cn('relative flex max-h-[92svh] w-full flex-col overflow-hidden rounded-t-[24px] bg-[var(--bg)] sm:rounded-[24px] shadow-2xl ring-1 ring-[var(--line)]', wide ? 'max-w-5xl' : 'max-w-lg')} initial={{ scale: 0.97, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.97 }}>
+          <motion.div ref={dialog} tabIndex={-1} role="dialog" aria-modal aria-label={title} className={cn('relative flex max-h-[92svh] w-full flex-col overflow-hidden rounded-t-[24px] bg-[var(--bg)] sm:rounded-[24px] shadow-2xl ring-1 ring-[var(--line)]', wide ? 'max-w-5xl' : 'max-w-lg')} initial={{ scale: 0.97, y: 10 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.97 }}>
             <div className="flex items-center justify-between border-b hairline px-6 py-4"><h2 className="font-[620] tracking-[-0.02em]">{title}</h2><button className="btn-icon" onClick={onClose} aria-label="Close"><IconClose /></button></div>
             <div className="overflow-y-auto p-4 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:p-6" data-lenis-prevent>{children}</div>
           </motion.div>

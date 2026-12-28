@@ -71,7 +71,7 @@ export default function Invoice() {
           <div className="flex flex-wrap items-center gap-2">
             <label className="btn btn-ghost btn-sm cursor-pointer">{c.logo ? 'Change logo' : 'Add logo'}<input type="file" accept="image/*" className="sr-only" onChange={async (e) => { const f = e.target.files?.[0]; if (f) set('logo', await readFileAsDataUrl(f)) }} /></label>
             {c.logo && <button className="btn btn-ghost btn-sm" onClick={() => set('logo', '')}>Remove logo</button>}
-            <label className="ml-auto flex items-center gap-2 text-sm muted">Color<input type="color" className="h-8 w-10 rounded" value={c.accent} onChange={(e) => set('accent', e.target.value)} /></label>
+            <label className="ml-auto flex items-center gap-2 text-sm muted">Color<input type="color" className="h-11 w-12 cursor-pointer rounded" aria-label="Accent colour" value={c.accent} onChange={(e) => set('accent', e.target.value)} /></label>
           </div>
         </Group>
         <Group title={c.kind === 'receipt' ? 'Received from' : 'Bill to'}>
@@ -121,7 +121,7 @@ export default function Invoice() {
           </div>
 
           <div className="mt-10">
-            <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">{c.kind === 'receipt' ? 'Received from' : c.kind === 'quote' ? 'Prepared for' : 'Bill to'}</div>
+            <div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">{c.kind === 'receipt' ? 'Received from' : c.kind === 'quote' ? 'Prepared for' : 'Bill to'}</div>
             <div className="mt-1 font-semibold text-neutral-900">{c.toName}</div>
             <div className="whitespace-pre-line text-neutral-500">{c.toDetails}</div>
           </div>
@@ -145,7 +145,7 @@ export default function Invoice() {
 
           {c.kind === 'receipt' && <div className="pointer-events-none absolute right-16 top-[300px] rotate-[-12deg] rounded-xl border-4 px-5 py-1 text-4xl font-black tracking-widest opacity-25" style={{ borderColor: c.accent, color: c.accent }}>PAID</div>}
 
-          {c.notes && <div className="mt-auto border-t border-neutral-200 pt-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-400">Notes</div><div className="mt-1 whitespace-pre-line text-neutral-600">{c.notes}</div></div>}
+          {c.notes && <div className="mt-auto border-t border-neutral-200 pt-4"><div className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">Notes</div><div className="mt-1 whitespace-pre-line text-neutral-600">{c.notes}</div></div>}
         </div>
         </div>
       </div>

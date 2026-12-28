@@ -43,6 +43,8 @@
   color-scheme: dark;
 }
 
+button:not(:disabled), [role="button"], summary, label:has(> input[type="checkbox"]), select { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
 html { background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 body { font-family: var(--font-sans); font-feature-settings: "ss01", "cv11"; min-height: 100dvh; overflow-x: hidden; }
 ::selection { background: var(--fg); color: var(--bg); }

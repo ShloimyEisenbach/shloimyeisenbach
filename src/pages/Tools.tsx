@@ -139,7 +139,7 @@ export function ToolPage() {
     <div className="pb-10 pt-28 md:pt-32">
       <div className="wrap mb-8 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Link to="/tools" className="text-sm muted hover:text-[var(--fg)]">Shloimy’s Toolbox</Link>
+          <Link to="/tools" className="inline-block py-2 text-sm muted hover:text-[var(--fg)]">Shloimy’s Toolbox</Link>
           <h1 className="mt-2 text-[clamp(2rem,4vw,3.2rem)] font-[620] leading-none tracking-[-0.045em]">{tool.title}</h1>
           <p className="mt-3 max-w-2xl muted">{tool.description}</p>
         </div>

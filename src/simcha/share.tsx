@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { useDialog } from '@/lib/dialog'
 import { createPortal } from 'react-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { visitorClient } from '@/lib/account'
@@ -88,6 +89,7 @@ export function ShareDesign({ t, renderPreview, shareKey }: { t: Template; rende
   const [copied, setCopied] = useState(false)
   const uploaded = useRef(new Map<string, string>())
   const qr = useQrDataUrl(open && state.url ? state.url : '', { size: 800, ecl: 'L' })
+  const dialog = useDialog<HTMLDivElement>(open, () => setOpen(false))
 
   const make = async () => {
     setOpen(true); setCopied(false); setState({ busy: true })
@@ -110,7 +112,7 @@ export function ShareDesign({ t, renderPreview, shareKey }: { t: Template; rende
           {open && (
             <motion.div className="fixed inset-0 z-[150] grid place-items-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
               <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
-              <motion.div role="dialog" aria-modal aria-label="Share your design" className="relative w-full max-w-md rounded-[26px] bg-[var(--bg)] p-6 shadow-2xl ring-1 ring-[var(--line)]" initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }}>
+              <motion.div ref={dialog} tabIndex={-1} role="dialog" aria-modal aria-label="Share your design" className="relative w-full max-w-md rounded-[26px] bg-[var(--bg)] p-6 shadow-2xl ring-1 ring-[var(--line)]" initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }}>
                 <div className="flex items-start justify-between gap-3"><h2 className="min-w-0 text-xl font-[620] tracking-[-0.02em]">Share your design</h2><button className="btn-icon shrink-0" onClick={() => setOpen(false)} aria-label="Close"><IconClose /></button></div>
                 <p className="mt-2 text-sm muted">Anyone with the link can see this design and download it. Sharing again later updates the same link.</p>
                 {state.busy && <p className="mt-5 flex h-11 items-center gap-3 text-sm muted" role="status"><span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />Making your link…</p>}

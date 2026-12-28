@@ -1,3 +1,4 @@
+import { useDialog } from '@/lib/dialog'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
 import { createPortal } from 'react-dom'
@@ -116,6 +117,7 @@ async function makeShortLink(target: string, title: string, description: string,
  */
 export function ShareLink({ path, data, title, label = 'Share link', description = '', preview }: { path: string; data: unknown; title: string; label?: string; description?: string; preview?: ReactNode }) {
   const [open, setOpen] = useState(false)
+  const dialog = useDialog<HTMLDivElement>(open, () => setOpen(false))
   const [copied, setCopied] = useState(false)
   const [short, setShort] = useState<string | null | undefined>(undefined) // undefined = still making it
   const shot = useRef<HTMLDivElement>(null)
@@ -144,7 +146,7 @@ export function ShareLink({ path, data, title, label = 'Share link', description
         {open && (
           <motion.div className="fixed inset-0 z-[150] grid place-items-center p-4" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
             <div className="absolute inset-0 bg-black/50 backdrop-blur-sm" onClick={() => setOpen(false)} />
-            <motion.div role="dialog" aria-modal aria-label="Share" className="relative w-full max-w-md rounded-[26px] bg-[var(--bg)] p-6 shadow-2xl ring-1 ring-[var(--line)]" initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }}>
+            <motion.div ref={dialog} tabIndex={-1} role="dialog" aria-modal aria-label="Share" className="relative w-full max-w-md rounded-[26px] bg-[var(--bg)] p-6 shadow-2xl ring-1 ring-[var(--line)]" initial={{ y: 16, scale: 0.98 }} animate={{ y: 0, scale: 1 }}>
               <div className="flex items-start justify-between gap-3"><h2 className="min-w-0 text-xl font-[620] tracking-[-0.02em]">Share “{title}”</h2><button className="btn-icon shrink-0" onClick={() => setOpen(false)} aria-label="Close"><IconClose /></button></div>
               <p className="mt-2 text-sm muted">{short ? 'A short link with a preview picture, so it looks good in WhatsApp and messages. Anyone with the link can see it, so don’t include private details.' : 'Everything is stored inside the link itself. Anyone with the link can see it, so don’t include private details.'}</p>
               {tooLong ? <p className="mt-4 rounded-xl bg-amber-500/15 p-3 text-sm">This creation is too large to fit in a link (uploaded photos can’t be shared this way). Download it instead.</p> : !ready ? (

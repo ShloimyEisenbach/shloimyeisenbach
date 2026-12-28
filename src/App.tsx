@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect } from 'react'
+import { lazy, Suspense, useEffect, useRef} from 'react'
 import { logEvent } from '@/lib/analytics'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from '@/components/Footer'
@@ -38,6 +38,13 @@ const Admin = lazy(() => import('@/admin/AdminApp'))
 function PublicSite() {
   const loc = useLocation()
   useEffect(() => { logEvent('page') }, [loc.pathname])
+  // Moving to another page puts keyboard and screen-reader focus at the start of its content (not on the old link)
+  const firstRoute = useRef(true)
+  useEffect(() => {
+    if (firstRoute.current) { firstRoute.current = false; return }
+    const id = requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }))
+    return () => cancelAnimationFrame(id)
+  }, [loc.pathname])
   const bare = ['/links', '/card'].includes(loc.pathname)
   const immersive = bare || loc.pathname === '/universe' || loc.pathname === '/light' || loc.pathname.startsWith('/simcha/')
   return (
@@ -55,7 +62,7 @@ function PublicSite() {
       <CursorLight />
       <ScrollToTop />
       {!bare && <Nav />}
-      <main id="main" className="min-h-[70vh]">
+      <main id="main" tabIndex={-1} className="min-h-[70vh] outline-none">
         <PageTransition>
           <Suspense fallback={<div className="min-h-screen" />}>
             <Routes location={loc}>

@@ -50,7 +50,7 @@ function EmailSignIn() {
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-sm muted' : 'text-sm text-red-500'}>{msg.text}</p>}
       {unconfirmed && <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={resend}>Resend confirmation email</button>}
       <button className="btn btn-ghost w-full" disabled={busy}>{busy ? 'One moment…' : mode === 'signin' ? 'Sign in with email' : 'Email me a link'}</button>
-      <button type="button" className="w-fit text-sm underline muted" onClick={() => { setMode(mode === 'signin' ? 'forgot' : 'signin'); setMsg(null) }}>{mode === 'signin' ? 'Forgot your password?' : 'Back to sign in'}</button>
+      <button type="button" className="w-fit py-2 text-sm underline muted" onClick={() => { setMode(mode === 'signin' ? 'forgot' : 'signin'); setMsg(null) }}>{mode === 'signin' ? 'Forgot your password?' : 'Back to sign in'}</button>
     </form>
   )
 }

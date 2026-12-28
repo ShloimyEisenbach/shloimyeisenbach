@@ -94,7 +94,7 @@ function Milestone({ e, side, year }: { e: TimelineEntry; side: 'left' | 'right'
         )}
         {e.link && (/^https?:/.test(e.link)
           ? <a href={e.link} target="_blank" rel="noopener noreferrer" className="link-u mt-4 inline-block text-sm font-medium">Open link ↗</a>
-          : <Link to={e.link} className="link-u mt-4 inline-block text-sm font-medium">Read more →</Link>)}
+          : <Link to={e.link} className="link-u mt-3 inline-block py-1.5 text-sm font-medium">Read more →</Link>)}
       </motion.div>
       </div>
     </li>

@@ -50,14 +50,14 @@ export function Footer() {
               <p className="mt-3 max-w-sm text-[15px] muted">{s.tagline}</p>
               <NyClock location={s.location} />
             </div>
-            <nav aria-label="Footer" className="grid content-start gap-2 text-[15px]">
-              {s.nav.filter((n) => n.enabled).map((n) => <Link key={n.path} to={n.path} className="link-u muted hover:text-[var(--fg)] w-fit">{n.label}</Link>)}
+            <nav aria-label="Footer" className="grid content-start gap-0 text-[15px] sm:gap-2">
+              {s.nav.filter((n) => n.enabled).map((n) => <Link key={n.path} to={n.path} className="link-u muted hover:text-[var(--fg)] w-fit py-2.5 sm:py-0">{n.label}</Link>)}
             </nav>
-            <div className="grid content-start gap-2 text-[15px]">
-              {s.socials.map((l) => <a key={l.url} href={safeHref(l.url)} target={l.url.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="link-u muted hover:text-[var(--fg)] w-fit">{l.label}</a>)}
-              <Link to="/universe" className="link-u muted hover:text-[var(--fg)] w-fit">Explore my universe</Link>
-              <Link to="/new" className="link-u muted hover:text-[var(--fg)] w-fit">What’s new</Link>
-              <Link to="/privacy" className="link-u muted hover:text-[var(--fg)] w-fit">Privacy</Link>
+            <div className="grid content-start gap-0 text-[15px] sm:gap-2">
+              {s.socials.map((l) => <a key={l.url} href={safeHref(l.url)} target={l.url.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="link-u muted hover:text-[var(--fg)] w-fit py-2.5 sm:py-0">{l.label}</a>)}
+              <Link to="/universe" className="link-u muted hover:text-[var(--fg)] w-fit py-2.5 sm:py-0">Explore my universe</Link>
+              <Link to="/new" className="link-u muted hover:text-[var(--fg)] w-fit py-2.5 sm:py-0">What’s new</Link>
+              <Link to="/privacy" className="link-u muted hover:text-[var(--fg)] w-fit py-2.5 sm:py-0">Privacy</Link>
             </div>
             <div className="content-start">
               <Magnetic><button onClick={top} className="group grid h-20 w-20 place-items-center rounded-full border hairline transition-colors hover:bg-[var(--fg)] hover:text-[var(--bg)]" aria-label="Back to top">

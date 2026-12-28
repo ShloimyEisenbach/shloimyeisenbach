@@ -44,8 +44,8 @@ export function AboutStatement() {
         {pinned && m.effects && <motion.div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: light }} />}
         <div className="wrap relative grid items-center gap-12 md:grid-cols-[1fr_auto]">
           <div>
-          <p aria-label={text} className="max-w-[22ch] text-[clamp(2rem,5vw,4.6rem)] font-[600] leading-[1.06] tracking-[-0.045em]">
-            {words.map((w, i) => <Word key={i} p={p} range={[0.1 + (i / words.length) * 0.65, 0.1 + ((i + 1) / words.length) * 0.65]} still={!pinned}>{w}</Word>)}
+          <p className="max-w-[22ch] text-[clamp(2rem,5vw,4.6rem)] font-[600] leading-[1.06] tracking-[-0.045em]">
+            <span className="sr-only">{text}</span><span aria-hidden>{words.map((w, i) => <Word key={i} p={p} range={[0.1 + (i / words.length) * 0.65, 0.1 + ((i + 1) / words.length) * 0.65]} still={!pinned}>{w}</Word>)}</span>
           </p>
           <motion.div className="relative mt-12" style={pinned ? { opacity: tail, y: tailY } : undefined}>
             {stats.length > 1 && (

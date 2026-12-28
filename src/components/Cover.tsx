@@ -13,7 +13,7 @@ export function Cover({ src, seed, alt = '', className, label }: { src?: string 
   const a = h % 360, b = (h >> 8) % 100, c = (h >> 16) % 100
   const shape = h % 3
   return (
-    <div role="img" aria-label={alt || label || ''} className={cn('relative h-full w-full overflow-hidden', className)}
+    <div {...(alt || label ? { role: 'img', 'aria-label': alt || label } : { 'aria-hidden': true })} className={cn('relative h-full w-full overflow-hidden', className)}
       style={{ background: `conic-gradient(from ${a}deg at ${20 + b * 0.6}% ${30 + c * 0.4}%, #0d0e10, #6b7079, #e9ebee, #3d4046, #0d0e10)` }}>
       <div className="absolute inset-0" style={{ background: `radial-gradient(circle at ${100 - b}% ${c}%, rgb(255 255 255 / .35), transparent 40%)`, mixBlendMode: 'overlay' }} />
       {shape === 0 && <div className="absolute rounded-full border border-white/30" style={{ width: '70%', aspectRatio: '1', left: `${b / 3}%`, top: `${c / 4}%` }} />}
