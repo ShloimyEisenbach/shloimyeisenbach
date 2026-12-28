@@ -244,3 +244,49 @@ do $$ begin
   if (public.etsy_invite_lookup('Owner@example.com')->>'admin')::boolean is not true or (public.etsy_invite_lookup('other-manager@example.com')->>'confirmed')::boolean then raise exception 'FAIL: invite lookup is wrong'; end if;
   raise notice 'etsy manager checks passed';
 end $$;
+
+-- Etsy ad costs: the server saves them, the Etsy team reads them, and disconnecting removes them
+reset role;
+select public.etsy_clear_synced();
+delete from public.etsy_connection;
+insert into public.etsy_connection (user_id, shop_id, access_token, access_expires_at, refresh_token, refresh_expires_at) values (5, 77, 'a', now(), 'r', now());
+set role service_role;
+do $$ declare run uuid := (public.etsy_sync_begin(77)->>'run')::uuid; begin
+  if public.etsy_sync_save_ads(gen_random_uuid(), '[]', 5, 0, true) then raise exception 'FAIL: ad costs saved without a run'; end if;
+  if not public.etsy_sync_save_ads(run, jsonb_build_array(jsonb_build_object('entry_id', 1, 'kind', 'etsy_ads', 'cost', 100, 'currency', 'USD', 'charged_at', now()),
+    jsonb_build_object('entry_id', 2, 'kind', 'offsite_ads', 'cost', 100, 'currency', 'USD', 'charged_at', now() - interval '200 days')), 5, 100, false) then raise exception 'FAIL: ad costs not saved'; end if;
+  if (select checked_at from public.etsy_ads_sync) is not null then raise exception 'FAIL: unfinished ad costs count as complete'; end if;
+  perform public.etsy_sync_save_ads(run, jsonb_build_array(jsonb_build_object('entry_id', 1, 'kind', 'etsy_ads', 'cost', 250, 'currency', 'USD', 'charged_at', now())), 9, 0, true);
+  if (select since from public.etsy_ads_sync) <> 9 or (select checked_at from public.etsy_ads_sync) is null then raise exception 'FAIL: ads lost their place'; end if;
+end $$;
+reset role;
+do $$ begin if (select sum(cost) from public.etsy_ad_charges) <> 250 then raise exception 'FAIL: ad cost doubled, or older than 180 days kept'; end if; end $$;
+set role anon;
+do $$ begin
+  begin if exists (select 1 from public.etsy_ad_charges) then raise exception 'FAIL: anon can read ad costs'; end if; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ begin
+  if exists (select 1 from public.etsy_ad_charges) or exists (select 1 from public.etsy_ads_sync) then raise exception 'FAIL: non-admin can read ad costs'; end if;
+  begin perform public.etsy_sync_save_ads(gen_random_uuid(), '[]', 0, 0, true); raise exception 'FAIL: non-admin can save ad costs'; exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if not exists (select 1 from public.etsy_ad_charges) then raise exception 'FAIL: admin cannot read ad costs'; end if;
+  begin delete from public.etsy_ad_charges; if not exists (select 1 from public.etsy_ad_charges) then raise exception 'FAIL: ad costs can be removed outside the sync'; end if; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+update public.etsy_ad_charges set synced_at = now() - interval '25 hours';
+update public.etsy_ads_sync set checked_at = now() - interval '25 hours';
+set role authenticated;
+do $$ begin if exists (select 1 from public.etsy_ad_charges) then raise exception 'FAIL: ad costs older than 24 hours shown'; end if; end $$;
+reset role;
+set role service_role;
+select public.etsy_clear_synced();
+reset role;
+do $$ begin
+  if exists (select 1 from public.etsy_ad_charges) or exists (select 1 from public.etsy_ads_sync) then raise exception 'FAIL: ad costs left after disconnect'; end if;
+  raise notice 'etsy ads checks passed';
+end $$;

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { canEdit, checkDraft, isLate, isLow, money, niceMax, listingsKnown, ordersKnown, rebaseDraft, summarize, syncNotes, toDraft, type EtsyListing, type EtsyOrder } from '../src/admin/etsy/data'
+import { summarizeAds, type AdCharge } from '../src/admin/etsy/adsData'
 
 const now = new Date(2026, 11, 28, 14, 0)
 const order = (daysAgo: number, amount: number, extra: Partial<EtsyOrder> = {}): EtsyOrder => ({
@@ -24,6 +25,19 @@ describe('Etsy summary', () => {
     expect(s.orders).toBe(84)
     expect(s.buckets).toHaveLength(12)
     expect(s.buckets.reduce((n, b) => n + b.revenue, 0)).toBe(s.revenue)
+  })
+})
+
+describe('Etsy ad costs', () => {
+  const charge = (daysAgo: number, cost: number, extra: Partial<AdCharge> = {}): AdCharge => ({ entry_id: 1, kind: 'etsy_ads', cost, currency: 'USD', reference_id: null, charged_at: new Date(2026, 11, 28 - daysAgo, 9, 0).toISOString(), ...extra })
+  it('adds up each kind, takes refunds off and compares with the period before', () => {
+    const s = summarizeAds([charge(0, 100), charge(6, 200), charge(1, 150, { kind: 'offsite_ads', reference_id: 1 }), charge(1, -50, { kind: 'offsite_ads' }), charge(7, 200)], [order(1, 900)], 7, now)
+    expect(s).toMatchObject({ total: 400, etsy: 300, offsite: 100, change: 100, share: 40, offsiteSales: 1000 })
+    expect(s.offsiteOrders).toMatchObject([{ fee: 150, order: { receipt_id: 1 } }])
+    expect(s.buckets).toHaveLength(7); expect(s.buckets[5]).toMatchObject({ etsy: 0, offsite: 100 })
+  })
+  it('claims nothing about orders it can’t match, or a share without revenue', () => {
+    expect(summarizeAds([charge(0, 150, { kind: 'offsite_ads', reference_id: 99 })], [], 30, now)).toMatchObject({ total: 150, offsiteOrders: [], share: null, change: null })
   })
 })
 

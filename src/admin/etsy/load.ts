@@ -8,7 +8,7 @@ type Reply<T> = PromiseLike<{ data: T[] | null; error: { message: string; code?:
 /** The tables from migration 0018 don't exist yet. */
 export class NotSetUp extends Error {}
 
-async function all<T>(page: (from: number, to: number) => Reply<T>): Promise<T[]> {
+export async function all<T>(page: (from: number, to: number) => Reply<T>): Promise<T[]> {
   const rows: T[] = []
   for (;;) {
     const { data, error } = await page(rows.length, rows.length + PAGE - 1)
