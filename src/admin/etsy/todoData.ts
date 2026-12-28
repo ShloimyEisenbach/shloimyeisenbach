@@ -59,11 +59,11 @@ export async function loadTodos(): Promise<TodoData> {
     db().from('etsy_todos').select(COLUMNS).is('done_at', null).order('due_on', { nullsFirst: false }).order('id').limit(1000),
     db().from('etsy_todos').select(COLUMNS).not('done_at', 'is', null).order('done_at', { ascending: false }).limit(100),
     db().rpc('etsy_team'),
-    db().from('etsy_todo_comments').select('todo_id,created_by,created_at').order('created_at', { ascending: false }).limit(1000),
+    all<CommentHead>((a, b) => db().from('etsy_todo_comments').select('todo_id,created_by,created_at').order('id', { ascending: false }).range(a, b)),
     db().auth.getSession(),
   ])
-  for (const r of [open, done, team, comments]) check(r.error)
-  return { todos: [...(open.data as Todo[]), ...(done.data as Todo[])], team: team.data as Member[], comments: comments.data as CommentHead[], me: session.data.session?.user.id ?? null }
+  for (const r of [open, done, team]) check(r.error)
+  return { todos: [...(open.data as Todo[]), ...(done.data as Todo[])], team: team.data as Member[], comments, me: session.data.session?.user.id ?? null }
 }
 
 /** Without an answer row nothing was saved, for instance because someone else deleted it. */
