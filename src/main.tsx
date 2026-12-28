@@ -9,13 +9,10 @@ import { initialTheme } from './lib/theme'
 
 document.documentElement.dataset.theme = initialTheme()
 
-// After a new version is published, a tab that was already open may ask for page files that
-// no longer exist. Reload once to pick up the new version instead of showing a blank page.
+// After a new version is published, a tab that was already open may ask for page files that no longer
+// exist. Load the page again to pick up the new version instead of showing a blank page (public/theme-init.js).
 window.addEventListener('vite:preloadError', (e) => {
-  try {
-    const last = Number(sessionStorage.getItem('se:reloaded') || 0)
-    if (Date.now() - last > 30000) { sessionStorage.setItem('se:reloaded', String(Date.now())); e.preventDefault(); location.reload() }
-  } catch { location.reload() }
+  if ((window as { seRecover?: () => boolean }).seRecover?.()) e.preventDefault()
 })
 // A sign-in link (invite, confirmation, password reset) that fell back to the homepage:
 // send it to the account page, where it finishes signing in.
