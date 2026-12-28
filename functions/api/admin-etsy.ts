@@ -76,7 +76,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUnti
     }
 
     if (action === 'sync') {
-      const run = runEtsySync(env, undefined, true).then(async (r) => { await afterEtsySync(env, r); return r })
+      const run = runEtsySync(env, undefined, true).then(async (r) => { if (r.state === 'ran' || r.state === 'recent') await afterEtsySync(env, r); return r })
       waitUntil?.(run.then(() => {}, () => {})) // finish and release the run even if the page is closed
       const r = await run
       if (r.state === 'not_connected') return answer({ error: 'Connect your Etsy shop in Site settings first.' }, 409)

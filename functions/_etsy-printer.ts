@@ -1,4 +1,4 @@
-import { ETSY_API, etsyDb, EtsyError, getEtsyAccess, readConnection, type EtsyAccess } from './_etsy'
+import { ETSY_API, etsyDb, readConnection, type EtsyAccess } from './_etsy'
 import { plainTitle } from './_etsy-listings'
 import { options, personalization, type Answer, type Variation } from './_etsy-personalization'
 import { esc, sha256, type Env } from './_lib'
@@ -120,7 +120,4 @@ export async function sendClaimed(env: Env, id: number, mail: PrinterMail, shop:
 export const shopName = async (env: Env) => (await readConnection(env))?.shop_name || 'Etsy shop'
 
 /** The step after a sync: puts new personalized orders on the owner's list. One request; sends nothing. */
-export async function findPrinterOrders(env: Env): Promise<void> {
-  try { await etsyDb(env, 'rpc/etsy_printer_find', { method: 'POST', prefer: 'return=minimal', body: {} }) }
-  catch (e) { if (!(e instanceof EtsyError && e.code === 'setup')) throw e } // migration 0023 hasn't been run
-}
+export const findPrinterOrders = (env: Env) => etsyDb(env, 'rpc/etsy_printer_find', { method: 'POST', prefer: 'return=minimal', body: {} })

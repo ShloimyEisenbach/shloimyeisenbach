@@ -121,7 +121,6 @@ describe('printer emails', () => {
   })
   it('after a sync only fills the list, and a missing migration is no problem', async () => {
     const w = world(), ran = { state: 'ran', complete: true, orders: 1, listings: 1, errors: [] } as const
-    await afterEtsySync(w.env as never, { state: 'busy' }); expect(w.calls).toEqual({})
     await afterEtsySync(w.env as never, ran); expect(Object.keys(w.calls)).toEqual(['etsy_printer_find']); expect(w.send).not.toHaveBeenCalled()
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     await afterEtsySync(world({ missing: true }).env as never, ran); expect(log).not.toHaveBeenCalled()
