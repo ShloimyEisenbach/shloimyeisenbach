@@ -1,4 +1,5 @@
 import { ETSY_API, etsyDb, EtsyError, getEtsyAccess } from './_etsy'
+import { plainTitle } from './_etsy-listings'
 import { authHeaders, supaUrl, type Env } from './_lib'
 
 /**
@@ -30,14 +31,11 @@ interface Place { run: string; orders_since: number; orders_offset: number; list
 const cents = (m?: Money) => (m?.amount ? Math.round((m.amount * 100) / (m.divisor || 100)) : 0)
 const iso = (s?: number | null) => (s ? new Date(s * 1000).toISOString() : null)
 const https = (u?: string) => (u?.startsWith('https://') ? u : null)
-// Etsy can send titles with HTML codes in them (&#39; for an apostrophe)
-const CODES: Record<string, string> = { '&quot;': '"', '&#39;': "'", '&lt;': '<', '&gt;': '>', '&amp;': '&' }
-const text = (s?: string) => (s || '').replace(/&(?:quot|#39|lt|gt|amp);/g, (c) => CODES[c])
 const updatedAt = (r: Receipt) => r.updated_timestamp ?? r.update_timestamp ?? 0
 const orderedAt = (r: Receipt) => r.created_timestamp ?? r.create_timestamp ?? 0
 
 export function orderRow(r: Receipt) {
-  const items = (r.transactions || []).map((t) => ({ transaction_id: t.transaction_id, listing_id: t.listing_id ?? null, title: text(t.title), sku: t.sku || null, quantity: t.quantity ?? 1, price: cents(t.price) }))
+  const items = (r.transactions || []).map((t) => ({ transaction_id: t.transaction_id, listing_id: t.listing_id ?? null, title: plainTitle(t.title || ''), sku: t.sku || null, quantity: t.quantity ?? 1, price: cents(t.price) }))
   const shipBy = (r.transactions || []).map((t) => t.expected_ship_date || 0).filter(Boolean)
   return {
     receipt_id: r.receipt_id, status: (r.status || '').toLowerCase(), is_paid: !!r.is_paid, is_shipped: !!r.is_shipped,
@@ -50,7 +48,7 @@ export function orderRow(r: Receipt) {
 
 export function listingRow(l: Listing, state: string) {
   return {
-    listing_id: l.listing_id, title: text(l.title), state: l.state || state, quantity: l.quantity ?? 0, price: cents(l.price), currency: l.price?.currency_code || '',
+    listing_id: l.listing_id, title: plainTitle(l.title || ''), state: l.state || state, quantity: l.quantity ?? 0, price: cents(l.price), currency: l.price?.currency_code || '',
     url: https(l.url), image_url: https(l.images?.[0]?.url_170x135), skus: l.skus || [], views: l.views ?? 0, favorites: l.num_favorers ?? 0,
     created_at: iso(l.created_timestamp), updated_at: iso(l.updated_timestamp), ends_at: iso(l.ending_timestamp),
   }

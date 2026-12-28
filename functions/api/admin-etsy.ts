@@ -1,8 +1,9 @@
 import { anonKey, json, sha256, supaUrl, type Env } from '../_lib'
+import { updateListing } from '../_etsy-listings'
 import { authorizeUrl, callbackUrl, etsyDb, EtsyError, etsyKeys, getEtsyAccess, pkceChallenge, randomToken, readConnection, siteOrigin } from '../_etsy'
 
 /**
- * POST /api/admin/etsy: { action: 'status' | 'connect' | 'disconnect' }. Admins only: the caller's own
+ * POST /api/admin/etsy: { action: 'status' | 'connect' | 'disconnect' | 'update_listing' }. Admins only: the caller's own
  * sign-in token is checked by the database. Tokens and keys are never part of an answer.
  * "connect" returns Etsy's sign-in address; Etsy then sends the browser to /api/etsy/callback (etsy-callback.ts).
  */
@@ -23,7 +24,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const check = await fetch(`${url}/rest/v1/rpc/is_admin`, { method: 'POST', headers: { apikey: anon, authorization: `Bearer ${token}`, 'content-type': 'application/json' }, body: '{}' })
   if (!check.ok || (await check.json().catch(() => false)) !== true) return json({ error: 'Not allowed.' }, 403)
 
-  const { action } = ((await request.json().catch(() => null)) ?? {}) as { action?: string }
+  const body = ((await request.json().catch(() => null)) ?? {}) as { action?: string }
+  const { action } = body
   const keys = etsyKeys(env)
   const answer = (data: unknown, status = 200, headers: Record<string, string> = {}) => json(data, status, { 'cache-control': 'no-store', ...headers })
   try {
@@ -49,6 +51,16 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
       await etsyDb(env, `etsy_sign_ins?expires_at=lt.${new Date().toISOString()}`, { method: 'DELETE', prefer: 'return=minimal' })
       await etsyDb(env, 'etsy_sign_ins', { method: 'POST', prefer: 'return=minimal', body: { state_hash: await sha256(state), verifier, expires_at: new Date(Date.now() + MINUTES * 60_000).toISOString() } })
       return answer({ url: authorizeUrl({ keystring: keys.keystring, redirect: callbackUrl(request, env), state, challenge: await pkceChallenge(verifier) }) }, 200, { 'set-cookie': `${STATE_COOKIE}=${state}; Max-Age=${MINUTES * 60}; ${COOKIE_ATTRS}` })
+    }
+
+    if (action === 'update_listing') {
+      const r = await updateListing(env, body)
+      if ('listing' in r.body) {
+        // Keep the synced copy in step. If this fails, the next sync puts it right, and the change is already on Etsy.
+        const { listing_id, title, state, quantity, price } = r.body.listing
+        await etsyDb(env, `etsy_listings?listing_id=eq.${listing_id}`, { method: 'PATCH', prefer: 'return=minimal', body: { title, state, quantity, price } }).catch(() => {})
+      }
+      return answer(r.body, r.status)
     }
 
     if (action === 'disconnect') {
