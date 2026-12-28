@@ -1,13 +1,15 @@
 import { anonKey, json, sha256, supaUrl, type Env } from '../_lib'
+import { runEtsySync } from '../_etsy-sync'
 import { updateListing } from '../_etsy-listings'
 import { bearer, etsyRole } from '../_etsy-role'
 import { authorizeUrl, callbackUrl, etsyDb, EtsyError, etsyKeys, getEtsyAccess, pkceChallenge, randomToken, readConnection, siteOrigin } from '../_etsy'
 
 /**
- * POST /api/admin/etsy: { action: 'status' | 'connect' | 'disconnect' | 'update_listing' }. The caller's own sign-in token
+ * POST /api/admin/etsy: { action: 'status' | 'connect' | 'disconnect' | 'update_listing' | 'sync' }. The caller's own sign-in token
  * is checked by the database. Tokens and keys are never part of an answer. Etsy managers may use 'status', and
  * 'update_listing' if the owner lets them edit; the rest is for the owner. The dashboard calls the same handler at
  * /api/etsy/shop, because refusals under /api/admin/ count as break-in attempts (afterAdmin in _guard.ts).
+ * "sync" copies the next part of the shop; the page repeats it until `done`. How often it may ask Etsy is decided in _etsy-sync.ts.
  * "connect" returns Etsy's sign-in address; Etsy then sends the browser to /api/etsy/callback (etsy-callback.ts).
  */
 export const STATE_COOKIE = 'se_etsy'
@@ -19,7 +21,7 @@ const MESSAGE: Partial<Record<EtsyError['code'], string>> = {
   database: 'Couldn’t reach the database. Try again.',
 }
 
-export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
+export const onRequestPost: PagesFunction<Env> = async ({ request, env, waitUntil }) => {
   const url = supaUrl(env), anon = anonKey(env)
   if (!url || !anon || !env.SUPABASE_SERVICE_ROLE_KEY) return json({ error: 'The server isn’t configured.' }, 503)
   const token = bearer(request)
@@ -70,6 +72,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
         await etsyDb(env, `etsy_listings?listing_id=eq.${listing_id}`, { method: 'PATCH', prefer: 'return=minimal', body: { title, state, quantity, price } }).catch(() => {})
       }
       return answer(r.body, r.status)
+    }
+
+    if (action === 'sync') {
+      const run = runEtsySync(env, undefined, true)
+      waitUntil?.(run.then(() => {}, () => {})) // finish and release the run even if the page is closed
+      const r = await run
+      if (r.state === 'not_connected') return answer({ error: 'Connect your Etsy shop in Site settings first.' }, 409)
+      if (r.state === 'failed') return answer({ error: r.error }, 503)
+      if (r.state === 'busy') return answer({ busy: true })
+      if (r.state === 'recent') return answer({ recent: true, wait: r.wait })
+      if (r.errors.length) return answer({ error: r.errors.join(' ') }, 502)
+      return answer({ done: r.complete, orders: r.orders, listings: r.listings })
     }
 
     if (action === 'disconnect') {

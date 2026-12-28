@@ -182,3 +182,52 @@ describe('etsy sync paging', () => {
     expect(seen).toEqual(LISTING_STATES); expect(s.state).toBe('active')
   })
 })
+
+describe('sync now', () => {
+  const ok = { accessToken: 't', shopId: 77, apiKey: 'a:b' }
+  const ago = (sec: number) => new Date((NOW - sec) * 1000).toISOString()
+  const row = (o: object) => [{ shop_id: 77, last_run_at: ago(1000), last_error: null, orders_checked_at: ago(1000), listings_checked_at: ago(1000), ...o }]
+  const press = () => runEtsySync(env, NOW, true)
+  it('copies right away, although the timer wouldn’t yet', async () => {
+    access.get.mockResolvedValue(ok)
+    world({ status: row({}) }); expect(await runEtsySync(env, NOW)).toMatchObject({ complete: true, orders: 0 })
+    const { asked } = world({ status: row({}) })
+    expect(await press()).toEqual({ state: 'ran', complete: true, orders: 1, listings: 1, errors: [] })
+    expect(asked).toHaveLength(2)
+  })
+  it('doesn’t ask Etsy again within 5 minutes of a complete copy, or 30 seconds of a failed one', async () => {
+    access.get.mockResolvedValue(ok)
+    let w = world({ status: row({ orders_checked_at: ago(100), listings_checked_at: ago(90) }) })
+    expect(await press()).toEqual({ state: 'recent', wait: 200 }); expect(w.asked).toEqual([])
+    w = world({ status: row({ last_run_at: ago(10), last_error: 'x' }) })
+    expect(await press()).toEqual({ state: 'failed', error: expect.stringMatching(/^The last sync failed\. x .*20 seconds/) }); expect(w.asked).toEqual([])
+    w = world({ status: row({ last_run_at: ago(40), last_error: 'x' }) })
+    expect(await press()).toMatchObject({ state: 'ran' })
+  })
+  it('doesn’t repeat a failed sign-in renewal right away', async () => {
+    access.get.mockRejectedValue(new EtsyError('unavailable', 'x'))
+    world({ status: row({ last_run_at: ago(10), last_error: 'x' }) })
+    expect(await press()).toMatchObject({ state: 'failed' }); expect(access.get).not.toHaveBeenCalled()
+  })
+  it('says another run is going, rather than repeating the error from before it', async () => {
+    access.get.mockResolvedValue(ok)
+    const { asked } = world({ status: row({ last_run_at: ago(10), last_error: 'x', run_until: ago(-290) }) })
+    expect(await press()).toEqual({ state: 'busy' }); expect(asked).toEqual([])
+  })
+  it('continues a copy without repeating the part that is finished', async () => {
+    access.get.mockResolvedValue(ok)
+    world({ status: row({ orders_checked_at: ago(5) }) })
+    expect(await press()).toMatchObject({ complete: true, orders: 0, listings: 1 })
+  })
+  it('says when more runs are needed, when another run is going, and what went wrong', async () => {
+    access.get.mockResolvedValue(ok)
+    world({ status: row({}), place: { ...at, listings_state: 'active' } })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const full = Array.from({ length: PAGE }, (_, i) => ({ receipt_id: i, created_timestamp: NOW - 50, updated_timestamp: NOW - 500 + i }))
+    world({ status: row({}), receipts: full }); expect(await press()).toMatchObject({ state: 'ran', complete: false, orders: 3 * PAGE })
+    world({ status: row({}), place: null }); expect(await press()).toEqual({ state: 'busy' })
+    world({ status: row({}), receiptStatus: 429 }); expect(await press()).toMatchObject({ complete: false, errors: [expect.stringContaining('request limit')] })
+    access.get.mockRejectedValue(new EtsyError('reconnect', 'x')); expect(await press()).toMatchObject({ state: 'failed', error: expect.stringContaining('sign in again') })
+    access.get.mockResolvedValue(null); expect(await press()).toEqual({ state: 'not_connected' })
+  })
+})

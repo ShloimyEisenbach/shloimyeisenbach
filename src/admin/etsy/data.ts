@@ -159,3 +159,5 @@ export function checkDraft(l: EtsyListing, d: ListingDraft) {
   const bigPrice = changes.price !== undefined && Math.abs(changes.price - l.price) >= l.price * 0.3
   return { errors, changes, changed: Object.keys(changes).length > 0, bigPrice }
 }
+
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`

@@ -135,7 +135,7 @@ function Portal({ email, role }: { email: string; role: Role }) {
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-5 md:px-10 md:py-10">
-        <EtsyAdmin editable={role !== 'viewer'} />
+        <EtsyAdmin editable={role !== 'viewer'} owner={role === 'owner'} />
       </main>
     </div>
   )
