@@ -146,6 +146,12 @@ The dashboard has its own address, `https://shop.shloimyeisenbach.com` (set in `
 
 ---
 
+### 4d. Etsy to-dos and workflows (optional)
+
+Run `supabase/migrations/0024_etsy_todos.sql`, after 0019. It adds the **To-dos** view to the Etsy dashboard. Everyone with access, including people who can only look at listings, can add, assign, change and tick off to-dos. Only the owner can delete other people's to-dos and change workflows.
+
+Workflows create to-dos when a new order comes in, when an order has to ship soon, when a listing runs low, or on set days of the week. They run in the database after every sync (`functions/_etsy-after-sync.ts` calls `etsy_run_workflows`), act once per order or listing, and never change the Etsy shop or message anyone. Finished to-dos are removed after 90 days.
+
 ## Google Drive uploads (free)
 
 PDFs and documents uploaded in the admin go straight to a **ShloimyEisenbach.com** folder in your Google Drive and are shared as “Anyone with the link”. The site only gets permission to see files it created itself (`drive.file`).

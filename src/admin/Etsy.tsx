@@ -7,10 +7,11 @@ import { Bars, Card, ago, countryName, flag } from './Visitors'
 import { Field, Modal, useToast } from './ui'
 import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, plural, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
 import { SyncNow } from './etsy/SyncNow'
+import { AddTodo, TodoCard, Todos } from './etsy/Todos'
 import { NotSetUp, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
 
-type View = 'overview' | 'orders' | 'listings'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings']]
+type View = 'overview' | 'orders' | 'listings' | 'todos'
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings'], ['todos', 'To-dos']]
 const PERIOD: Record<Period, string> = { '7': '7 days', '30': '30 days', '84': '12 weeks' }
 const day = (d: string | Date) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const LATER = 'Not available until the next sync.'
@@ -72,6 +73,7 @@ function OrderRow({ o, now }: { o: EtsyOrder; now: Date }) {
       <div className="min-w-0 flex-1">
         <div className="font-medium">{o.items.map((i) => (i.quantity > 1 ? `${i.quantity} × ${i.title}` : i.title)).join(', ')}</div>
         <div className="mt-0.5 text-sm muted">#{o.receipt_id} · {day(o.ordered_at)}{o.ship_country && <> · {flag(o.ship_country)} {countryName(o.ship_country)}</>}{units(o) > 1 && ` · ${units(o)} items`}</div>
+        {state === 'open' && <AddTodo order={o.receipt_id} name={`order ${o.receipt_id}`} />}
       </div>
       <div className="grid shrink-0 justify-items-end gap-1">
         <span className="font-medium tabular-nums">{money(orderAmount(o), o.currency)}</span>
@@ -160,7 +162,10 @@ function ListingRow({ l, sold, onEdit }: { l: EtsyListing; sold: number; onEdit?
       <div className="min-w-0 flex-1">
         <div className="font-medium">{l.url ? <a href={l.url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">{l.title}</a> : l.title}</div>
         <div className="mt-0.5 text-sm muted">{sold} sold in 30 days · {plural(l.views, 'view')} · {plural(l.favorites, 'favorite')}</div>
-        {onEdit && canEdit(l) && <button className="btn btn-ghost btn-sm mt-2" onClick={onEdit} aria-label={`Edit ${l.title}`}>Edit</button>}
+        <div className="flex flex-wrap gap-2">
+          {onEdit && canEdit(l) && <button className="btn btn-ghost btn-sm mt-2" onClick={onEdit} aria-label={`Edit ${l.title}`}>Edit</button>}
+          <AddTodo listing={l.listing_id} name={l.title} />
+        </div>
       </div>
       <div className="grid shrink-0 justify-items-end gap-1"><span className="font-medium tabular-nums">{money(l.price, l.currency)}</span><StockBadge l={l} /></div>
     </li>
@@ -286,9 +291,11 @@ export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolea
       {!shop ? !err && <p className="muted">Loading…</p> : !shop.sync ? <Notice><span>Nothing has been copied from Etsy yet. Check that your shop is connected {settings}, then {owner ? 'press Sync now' : 'wait for the next sync'}.</span></Notice> : (
         <>
           {notes.length > 0 && <Notice>{notes.map((n) => <p key={n}>{n}</p>)}</Notice>}
+          {view === 'overview' && <TodoCard now={shop.now} />}
           {view === 'overview' && <Overview known={{ orders: haveOrders, listings: haveListings }} orders={shop.orders} listings={shop.listings} now={shop.now} go={go} />}
           {view === 'orders' && (haveOrders ? <Orders orders={shop.orders} now={shop.now} /> : <Empty>{LATER}</Empty>)}
           {view === 'listings' && (haveListings ? <Listings listings={shop.listings} sold={sold} onSave={editable ? save : undefined} /> : <Empty>{LATER}</Empty>)}
+          {view === 'todos' && <Todos shop={shop} owner={owner} />}
         </>
       )}
       <p className="text-xs muted">The term “Etsy” is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.</p>

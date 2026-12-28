@@ -21,6 +21,7 @@ import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functio
 import { json, withSecurity, type Env } from '../functions/_lib'
 import { afterAdmin, guard, trustHandler } from '../functions/_guard'
 import { runEtsySync } from '../functions/_etsy-sync'
+import { afterEtsySync } from '../functions/_etsy-after-sync'
 import { isEtsyHost } from '../src/lib/etsyHost'
 
 type Handler = (ctx: any) => Promise<Response> | Response
@@ -69,6 +70,6 @@ export default {
   },
   /** Runs on the timer in wrangler.toml ([triggers]) */
   async scheduled(event: ScheduledController, env: Env): Promise<void> {
-    await runEtsySync(env, Math.floor(event.scheduledTime / 1000))
+    await afterEtsySync(env, await runEtsySync(env, Math.floor(event.scheduledTime / 1000)))
   },
 } satisfies ExportedHandler<Env>

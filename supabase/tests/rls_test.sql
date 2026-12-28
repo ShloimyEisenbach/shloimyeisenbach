@@ -244,3 +244,103 @@ do $$ begin
   if (public.etsy_invite_lookup('Owner@example.com')->>'admin')::boolean is not true or (public.etsy_invite_lookup('other-manager@example.com')->>'confirmed')::boolean then raise exception 'FAIL: invite lookup is wrong'; end if;
   raise notice 'etsy manager checks passed';
 end $$;
+
+-- To-dos and workflows: the team shares to-dos, only the owner changes workflows, and each order or listing counts once
+delete from public.etsy_orders; delete from public.etsy_listings;
+insert into public.etsy_managers (user_id, email) values ('00000000-0000-0000-0000-000000000004', 'manager@example.com') on conflict do nothing;
+update public.etsy_sync_status set listings_checked_at = now();
+insert into public.etsy_listings (listing_id, state, quantity) values (20, 'active', 1), (21, 'active', 9);
+create or replace function pg_temp.todos_closed() returns void language plpgsql as $$ begin
+  if exists (select 1 from public.etsy_todos) or exists (select 1 from public.etsy_workflows) or exists (select 1 from public.etsy_workflow_hits) then raise exception 'FAIL: % can read to-dos', current_user; end if;
+  begin insert into public.etsy_todos (title) values ('x'); raise exception 'FAIL: % can add to-dos', current_user;
+  exception when insufficient_privilege then null; end;
+  begin perform public.etsy_run_workflows(); raise exception 'FAIL: % can run workflows', current_user;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into public.etsy_workflows (kind, steps, amount, due_days, assigned_to, tz) values
+  ('new_order', array['Make it', 'Pack it'], null, 2, '00000000-0000-0000-0000-000000000004', 'America/New_York'),
+  ('low_stock', array['Restock'], 3, null, null, 'Nowhere/Wrong'),
+  ('ship_soon', array['Ship it'], 1, null, null, 'UTC');
+insert into public.etsy_workflows (kind, steps, days) values ('weekly', array['Weekly check'], array[1,2,3,4,5,6,7]);
+insert into public.etsy_todos (title) values ('Owner to-do');
+do $$ begin
+  begin insert into public.etsy_todos (title, assigned_to) values ('x', '00000000-0000-0000-0000-000000000002'); raise exception 'FAIL: assigned to a stranger';
+  exception when check_violation then null; end;
+  begin insert into public.etsy_workflows (kind, steps) values ('low_stock', array['x']); raise exception 'FAIL: low stock without a number';
+  exception when check_violation then null; end;
+end $$;
+reset role;
+reset request.jwt.claim.sub; -- the server isn't a person
+insert into public.etsy_orders (receipt_id, status, is_paid, ordered_at, updated_at, ship_by) values
+  (100, 'paid', true, now() - interval '3 days', now(), now() + interval '9 days'), -- before the workflow existed
+  (101, 'paid', true, now() + interval '1 second', now(), now() + interval '9 days'),
+  (102, 'open', false, now() + interval '1 second', now(), null),
+  (103, 'canceled', true, now() + interval '1 second', now(), now()),
+  (104, 'paid', true, now() - interval '9 days', now(), now() - interval '1 day');
+insert into public.etsy_listings (listing_id, state, quantity) values (22, 'sold_out', 0);
+set role service_role;
+do $$ begin
+  if public.etsy_run_workflows() <> 5 then raise exception 'FAIL: wrong to-dos: %', (select string_agg(title || ' ' || coalesce(receipt_id, listing_id, 0), ', ') from public.etsy_todos); end if;
+  if public.etsy_run_workflows() <> 0 then raise exception 'FAIL: to-dos made twice'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select array_agg(title || coalesce(receipt_id, listing_id, 0) order by id) from public.etsy_todos where workflow_id is not null) <> array['Make it101', 'Pack it101', 'Restock22', 'Ship it104', 'Weekly check0'] then raise exception 'FAIL: wrong to-dos'; end if;
+  if (select due_on from public.etsy_todos where title = 'Pack it') <> (now() at time zone 'America/New_York')::date + 2 then raise exception 'FAIL: wrong due date'; end if;
+end $$;
+-- A deleted to-do stays gone, shipping ticks off the rest, and stock that comes back and drops again counts again
+delete from public.etsy_todos where title = 'Make it';
+update public.etsy_orders set is_shipped = true where receipt_id = 101;
+update public.etsy_orders set is_paid = true where receipt_id = 102;
+update public.etsy_listings set quantity = 9, state = 'active' where listing_id in (20, 22);
+do $$ begin
+  if public.etsy_run_workflows() <> 2 then raise exception 'FAIL: an order paid later should count once'; end if;
+  if (select count(*) from public.etsy_todos where done_at is not null and done_by is null) <> 2 then raise exception 'FAIL: not ticked off by itself'; end if;
+  update public.etsy_listings set quantity = 2 where listing_id in (20, 22);
+  if public.etsy_run_workflows() <> 2 then raise exception 'FAIL: low again should count again'; end if;
+end $$;
+-- A manager
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+update public.etsy_todos set done_at = '2000-01-01', title = 'Done by manager' where title = 'Owner to-do';
+insert into public.etsy_todos (title) values ('Manager to-do');
+do $$ begin
+  if (select array_agg(name) from public.etsy_team()) <> array['Owner', 'manager', 'other-manager'] then raise exception 'FAIL: wrong team'; end if;
+  begin insert into public.etsy_workflows (kind, steps, days) values ('weekly', array['x'], array[1]); raise exception 'FAIL: manager can add workflows';
+  exception when insufficient_privilege then null; end;
+  update public.etsy_workflows set steps = array['pwned'];
+  delete from public.etsy_workflows;
+  delete from public.etsy_todos where title = 'Done by manager';
+  if exists (select 1 from public.etsy_workflow_hits) then raise exception 'FAIL: hits are readable'; end if;
+  begin perform public.etsy_run_workflows(); raise exception 'FAIL: manager can run workflows'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if not exists (select 1 from public.etsy_todos where title = 'Done by manager' and done_at > now() - interval '1 hour' and done_by = '00000000-0000-0000-0000-000000000004' and created_by = '00000000-0000-0000-0000-000000000001') then raise exception 'FAIL: who and when can be faked'; end if;
+  if (select count(*) from public.etsy_workflows where 'pwned' <> all (steps)) <> 4 then raise exception 'FAIL: manager changed workflows'; end if;
+end $$;
+-- Strangers and visitors
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select pg_temp.todos_closed();
+do $$ begin if exists (select 1 from public.etsy_team()) then raise exception 'FAIL: stranger sees the team'; end if; end $$;
+reset role;
+reset request.jwt.claim.sub;
+set role anon;
+do $$ begin
+  begin perform 1 from public.etsy_todos; if found then raise exception 'FAIL: anon can read to-dos'; end if; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- Removing a manager unassigns open work; deleting a workflow keeps its to-dos
+delete from public.etsy_managers where email = 'manager@example.com';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+delete from public.etsy_workflows where kind = 'new_order';
+reset role;
+do $$ begin
+  if exists (select 1 from public.etsy_todos where assigned_to is not null and done_at is null) then raise exception 'FAIL: removed manager still has work'; end if;
+  if (select count(*) from public.etsy_todos where title = 'Pack it') <> 2 then raise exception 'FAIL: to-dos lost with their workflow'; end if;
+  raise notice 'etsy to-do checks passed';
+end $$;
