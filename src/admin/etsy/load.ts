@@ -20,16 +20,23 @@ async function all<T>(page: (from: number, to: number) => Reply<T>): Promise<T[]
 
 export interface Shop { orders: EtsyOrder[]; listings: EtsyListing[]; sync: EtsySync | null; now: Date }
 
+const ORDER_COLUMNS = 'receipt_id,ordered_at,status,is_paid,is_shipped,ship_by,ship_country,subtotal,shipping_total,currency,items'
+const firstDay = (now: Date) => addDays(now, -ORDER_DAYS).toISOString()
+
 /** Reads the synced copy of the shop with the person's own sign-in; the database decides what they may see. */
 export async function loadShop(): Promise<Shop> {
-  const now = new Date(), since = addDays(now, -ORDER_DAYS).toISOString()
+  const now = new Date()
   const [sync, orders, listings] = await Promise.all([
-    all<EtsySync>((a, b) => db().from('etsy_sync_status').select('last_run_at,last_error,orders_checked_at,listings_checked_at').range(a, b)),
-    all<EtsyOrder>((a, b) => db().from('etsy_orders').select('receipt_id,ordered_at,status,is_paid,is_shipped,ship_by,ship_country,subtotal,shipping_total,currency,items').gte('ordered_at', since).order('ordered_at', { ascending: false }).order('receipt_id').range(a, b)),
+    all<EtsySync>((a, b) => db().from('etsy_sync_status').select('*').range(a, b)),
+    all<EtsyOrder>((a, b) => db().from('etsy_orders').select(ORDER_COLUMNS).gte('ordered_at', firstDay(now)).order('ordered_at', { ascending: false }).order('receipt_id').range(a, b)),
     all<EtsyListing>((a, b) => db().from('etsy_listings').select('listing_id,title,state,quantity,price,currency,views,favorites,url,image_url').order('listing_id').range(a, b)),
   ])
   return { orders, listings, sync: sync[0] ?? null, now }
 }
+
+/** The rest of the year, from before what loadShop read at `now`. */
+export const loadOlderOrders = (now: Date) =>
+  all<EtsyOrder>((a, b) => db().from('etsy_orders').select(ORDER_COLUMNS).lt('ordered_at', firstDay(now)).order('ordered_at', { ascending: false }).order('receipt_id').range(a, b))
 
 /** Asks the server with the person's own sign-in. Null when it couldn't be reached. */
 async function post(body: unknown): Promise<Response | null> {

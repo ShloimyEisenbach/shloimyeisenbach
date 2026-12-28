@@ -25,6 +25,15 @@ describe('Etsy summary', () => {
     expect(s.buckets).toHaveLength(12)
     expect(s.buckets.reduce((n, b) => n + b.revenue, 0)).toBe(s.revenue)
   })
+  it('uses calendar months for a year, from the same date last year', () => {
+    const s = summarize(Array.from({ length: 370 }, (_, d) => order(d, 1000 + d)), 365, now)
+    expect(s).toMatchObject({ unit: 'month', orders: 365, change: null })
+    expect(s.buckets).toHaveLength(13)
+    expect(s.buckets[0].from).toEqual(new Date(2025, 11, 29)); expect(s.buckets[1]).toMatchObject({ from: new Date(2026, 0, 1), to: new Date(2026, 1, 1), orders: 31 })
+    expect(s.buckets.reduce((n, b) => n + b.revenue, 0)).toBe(s.revenue)
+    // On the last day of a month every bar is a whole month
+    expect(summarize([], 365, new Date(2026, 10, 30, 9)).buckets.map((b) => b.from.getDate())).toEqual(Array(12).fill(1))
+  })
 })
 
 describe('Etsy helpers', () => {

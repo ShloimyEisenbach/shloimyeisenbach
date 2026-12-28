@@ -130,6 +130,21 @@ do $$ declare s jsonb; run uuid; begin
   if public.etsy_sync_save_orders(run, '[]', 0, 0, true) then raise exception 'FAIL: finished etsy run can still write'; end if;
   s := public.etsy_sync_begin(77);
   if (s->>'orders_since')::bigint <> 5 or s->>'listings_state' <> 'sold_out' then raise exception 'FAIL: etsy sync lost its place'; end if;
+  -- Older orders (0021): start 179 days back, keep their own place, and a year is kept
+  run := (s->>'run')::uuid;
+  if (s->>'history_until')::bigint not between extract(epoch from now()) - 180 * 86400 and extract(epoch from now()) - 178 * 86400 then raise exception 'FAIL: older etsy orders start at the wrong time'; end if;
+  if not public.etsy_sync_save_history(run, jsonb_build_array(
+    jsonb_build_object('receipt_id', 2, 'status', 'completed', 'is_paid', true, 'is_shipped', true, 'currency', 'USD', 'grand_total', 1, 'subtotal', 1, 'shipping_total', 0, 'tax_total', 0, 'discount_total', 0, 'item_count', 1, 'items', '[]'::jsonb, 'ordered_at', now() - interval '360 days', 'updated_at', now() - interval '360 days'),
+    jsonb_build_object('receipt_id', 3, 'status', 'completed', 'is_paid', true, 'is_shipped', true, 'currency', 'USD', 'grand_total', 1, 'subtotal', 1, 'shipping_total', 0, 'tax_total', 0, 'discount_total', 0, 'item_count', 1, 'items', '[]'::jsonb, 'ordered_at', now() - interval '371 days', 'updated_at', now() - interval '371 days')), null, 0) then raise exception 'FAIL: older etsy orders not saved'; end if;
+  if not public.etsy_sync_save_orders(run, '[]', 5, 0, true) then raise exception 'FAIL: etsy orders not saved after the older ones'; end if;
+  perform public.etsy_sync_finish(run, null);
+  if public.etsy_sync_save_history(run, '[]', 1, 0) then raise exception 'FAIL: finished etsy run can still write older orders'; end if;
+  s := public.etsy_sync_begin(77);
+  if s->>'history_until' is not null then raise exception 'FAIL: older etsy orders start over'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select array_agg(receipt_id order by receipt_id) from public.etsy_orders) is distinct from array[1, 2]::bigint[] then raise exception 'FAIL: etsy orders are not kept for a year'; end if;
 end $$;
 reset role;
 set role anon;
@@ -142,6 +157,8 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
 do $$ begin
   if exists (select 1 from public.etsy_orders) or exists (select 1 from public.etsy_listings) or exists (select 1 from public.etsy_sync_status) then raise exception 'FAIL: non-admin can read etsy data'; end if;
   begin perform public.etsy_clear_synced(); raise exception 'FAIL: non-admin can clear etsy data';
+  exception when insufficient_privilege then null; end;
+  begin perform public.etsy_put_orders('[]'); raise exception 'FAIL: non-admin can write etsy orders';
   exception when insufficient_privilege then null; end;
 end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
