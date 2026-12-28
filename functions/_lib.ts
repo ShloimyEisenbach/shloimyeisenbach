@@ -9,6 +9,8 @@ export interface Env {
   SITE_URL?: string
   GOOGLE_CLIENT_ID?: string
   CLARITY_API_TOKEN?: string
+  ETSY_KEYSTRING?: string
+  ETSY_SHARED_SECRET?: string
   ASSETS: { fetch: typeof fetch }
 }
 

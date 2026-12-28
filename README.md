@@ -112,6 +112,8 @@ The project deploys as a Cloudflare **Worker with static assets** (`wrangler.tom
    | `SITE_URL` | `https://shloimyeisenbach.com` | Text |
    | `SUPABASE_SERVICE_ROLE_KEY` | service_role / secret key | **Secret** |
    | `TURNSTILE_SECRET_KEY` | optional | **Secret** |
+   | `ETSY_KEYSTRING` | optional, from your Etsy app (see 4b) | **Secret** |
+   | `ETSY_SHARED_SECRET` | optional, from your Etsy app (see 4b) | **Secret** |
 
    The browser gets the Supabase URL and anon key from `/api/config`, so no build-time variables are needed. Setting `VITE_SUPABASE_URL` / `VITE_SUPABASE_ANON_KEY` / `VITE_TURNSTILE_SITE_KEY` as **build** variables also works.
 4. Deploy. The site is live at `https://shloimyeisenbach.<your-subdomain>.workers.dev`.
@@ -121,6 +123,15 @@ Every push to `main` redeploys automatically. The free plan allows 100,000 Worke
 ### Optional: spam protection with Turnstile (free)
 
 The contact form already has a hidden honeypot field, a typing-time check, link limits and rate limits (3 messages per hour per visitor, 200 per day in total). For stronger protection, go to Cloudflare → **Turnstile → Add widget**, add your domain, choose **Managed** mode, and put the site key and secret key into the two variables above.
+
+### 4b. Etsy shop connection (optional)
+
+1. Run `supabase/migrations/0017_etsy_connection.sql` in the Supabase SQL Editor.
+2. In your Etsy app's settings, add the callback URL `https://shloimyeisenbach.com/api/etsy/callback`. It must match exactly, with no slash at the end. `SITE_URL` must be `https://shloimyeisenbach.com`.
+3. In Cloudflare, add `ETSY_KEYSTRING` and `ETSY_SHARED_SECRET` as **Secrets** and deploy.
+4. Open `/admin/settings` on the main domain, find **Etsy shop**, and press **Connect Etsy**.
+
+The site asks Etsy for read-only access to orders, listings and shop details. The tokens are kept in a table that only the server can open, and are renewed automatically. Etsy ends a connection that hasn't been renewed for about 90 days; then press **Connect again**.
 
 ---
 
