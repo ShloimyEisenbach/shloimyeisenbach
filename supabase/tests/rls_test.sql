@@ -87,3 +87,29 @@ do $$ begin
 end $$;
 reset role;
 do $$ begin if exists (select 1 from public.simcha_shares where title = 'pwned') then raise exception 'FAIL: share was changed by a stranger'; end if; end $$;
+
+-- Idea notebook: visitors see published, unhidden pages only and can't change anything
+reset role;
+insert into public.notebook_pages (title, question, style, published) values ('Draft page', 'Secret?', 'sketch', false);
+insert into public.notebook_pages (title, question, style, published, hidden) values ('Hidden page', 'Hidden?', 'sketch', true, true);
+set role anon;
+do $$ begin
+  if exists (select 1 from public.notebook_pages where not published or hidden) then raise exception 'FAIL: visitors see draft or hidden notebook pages'; end if;
+  if (select count(*) from public.notebook_settings) <> 1 then raise exception 'FAIL: notebook cover text not readable'; end if;
+  begin insert into public.notebook_pages (title) values ('x'); raise exception 'FAIL: visitor added a notebook page';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  update public.notebook_settings set cover_title = 'pwned';
+  raise notice 'notebook checks passed';
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000003';
+do $$ begin
+  update public.notebook_pages set title = 'pwned';
+  delete from public.notebook_pages;
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.notebook_settings where cover_title = 'pwned') or exists (select 1 from public.notebook_pages where title = 'pwned') then raise exception 'FAIL: notebook changed by a non-admin'; end if;
+  if (select count(*) from public.notebook_pages) < 4 then raise exception 'FAIL: non-admin deleted notebook pages'; end if;
+end $$;

@@ -26,10 +26,11 @@ import { Security } from './Security'
 import { setNoTrack } from '@/lib/analytics'
 import { LinksCard } from './LinksCard'
 import { SimchaAdmin, SimchaDesigner } from './SimchaAdmin'
+import { NotebookAdmin } from './NotebookAdmin'
 
 const NAV: [string, string][] = [
   ['Dashboard', '/admin'], ['Visitors', '/admin/visitors'], ['Users', '/admin/users'], ['Comments', '/admin/comments'], ['Security', '/admin/security'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
-  ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Appearance & Motion', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Simcha Studio', '/admin/simcha'], ['Inbox', '/admin/inbox'],
+  ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Appearance & Motion', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Simcha Studio', '/admin/simcha'], ['Notebook', '/admin/notebook'], ['Inbox', '/admin/inbox'],
 ]
 
 export default function AdminApp() {
@@ -211,6 +212,7 @@ function Layout({ email }: { email: string }) {
             <Route path="security" element={<Security />} />
             <Route path="links" element={<LinksCard />} />
             <Route path="simcha" element={<SimchaAdmin />} />
+            <Route path="notebook" element={<NotebookAdmin />} />
             <Route path="simcha/t/:slug" element={<SimchaDesigner />} />
           </Routes>
         </main>

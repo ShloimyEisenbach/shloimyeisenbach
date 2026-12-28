@@ -20,6 +20,7 @@ const Ideas = lazy(() => import('@/pages/Ideas'))
 const Article = lazy(() => import('@/pages/Ideas').then((m) => ({ default: m.Article })))
 const Lab = lazy(() => import('@/pages/Lab'))
 const Light = lazy(() => import('@/pages/Light'))
+const Notebook = lazy(() => import('@/pages/Notebook'))
 const LabItem = lazy(() => import('@/pages/Lab').then((m) => ({ default: m.LabItem })))
 const Timeline = lazy(() => import('@/pages/Timeline'))
 const Now = lazy(() => import('@/pages/Now'))
@@ -75,6 +76,7 @@ function PublicSite() {
               <Route path="/ideas" element={<Ideas />} />
               <Route path="/ideas/:slug" element={<Article />} />
               <Route path="/light" element={<Light />} />
+              <Route path="/notebook" element={<Notebook />} />
               <Route path="/lab" element={<Lab />} />
               <Route path="/lab/:slug" element={<LabItem />} />
               <Route path="/timeline" element={<Timeline />} />
