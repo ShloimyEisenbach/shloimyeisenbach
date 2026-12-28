@@ -65,6 +65,11 @@ describe('printer emails', () => {
     const w = world({ owner: false })
     expect((await w.post({ action: 'list' })).status).toBe(403); expect(w.calls).toEqual({})
   })
+  it('list open orders apart from finished ones', async () => {
+    const w = world(); await w.post({ action: 'list' })
+    const asked = vi.mocked(fetch).mock.calls.map(([u]) => String(u)).filter((u) => u.includes('etsy_printer_emails?'))
+    expect(asked).toHaveLength(2); expect(asked[0]).toContain('waiting,failed,unclear,sending'); expect(asked[0]).toContain('maybe_sent')
+  })
   it('show the personalized items without the buyer’s name, address or message', async () => {
     const { body } = await world().post({ action: 'preview', receipt_id: 5 })
     expect(body.mail).toMatchObject({ to: 'printer@example.com', subject: 'Order 5: 2 personalized items to print', items: [{ title: "Mom's sign", quantity: 2, options: [{ name: 'Size', value: 'Large' }], personalization: [{ value: '<b>Levi</b>\nשלום' }] }] })

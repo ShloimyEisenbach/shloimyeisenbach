@@ -28,6 +28,8 @@ create table if not exists public.etsy_printer_emails (
   claimed_at timestamptz,
   created_at timestamptz not null default now()
 );
+-- True once a try ended without a clear answer. Kept through later tries and skips, so sending again always asks first.
+alter table public.etsy_printer_emails add column if not exists maybe_sent boolean not null default false;
 create index if not exists etsy_printer_emails_ordered on public.etsy_printer_emails (ordered_at desc);
 
 alter table public.etsy_printer_settings enable row level security;
@@ -45,7 +47,7 @@ create policy "admin reads etsy printer emails" on public.etsy_printer_emails fo
 create or replace function public.etsy_printer_find() returns void
 language plpgsql security definer set search_path = public as $$
 begin
-  update etsy_printer_emails set status = 'unclear', problem = 'The server stopped before it could confirm this email. Check with the printing company before sending it again.'
+  update etsy_printer_emails set status = 'unclear', maybe_sent = true, problem = 'The server stopped before it could confirm this email. Check with the printing company before sending it again.'
     where status = 'sending' and claimed_at < now() - interval '10 minutes';
   delete from etsy_printer_emails where ordered_at < now() - interval '180 days';
   insert into etsy_printer_emails (receipt_id, ordered_at)
@@ -75,6 +77,7 @@ language sql security definer set search_path = public as $$
     sent_to = case when p_status = 'sent' then p_to else sent_to end,
     sent_at = case when p_status = 'sent' then now() else sent_at end,
     with_label = case when p_status = 'sent' then p_label else with_label end,
+    maybe_sent = maybe_sent or p_status = 'unclear',
     times_sent = times_sent + (p_status = 'sent')::int
     where receipt_id = p_receipt and status = 'sending';
 $$;

@@ -2,11 +2,11 @@ import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent, type
 import { db } from '../api'
 import { Card, ago } from '../Visitors'
 import { Field, Modal, Toggle, useToast } from '../ui'
-import { plural, type EtsyOrder } from './data'
+import { type EtsyOrder } from './data'
 
 interface Settings { enabled: boolean; enabled_at: string | null; printer_email: string; reply_to: string; note: string }
 type Status = 'waiting' | 'sending' | 'sent' | 'failed' | 'unclear' | 'skipped'
-interface Email { receipt_id: number; status: Status; ordered_at: string; problem: string | null; sent_to: string | null; sent_at: string | null; with_label: boolean | null; times_sent: number }
+interface Email { receipt_id: number; status: Status; ordered_at: string; problem: string | null; sent_to: string | null; sent_at: string | null; with_label: boolean | null; times_sent: number; maybe_sent: boolean }
 interface Answer { name: string; value: string }
 interface Mail { to: string; from: string; reply_to: string; subject: string; note: string; digest: string; items: { title: string; quantity: number; sku: string; options: Answer[]; personalization: Answer[]; image: string | null }[] }
 interface Reply { error?: string; setup?: boolean; settings?: Settings; emails?: Email[]; can_send?: boolean; mail?: Mail; changed?: boolean; sent_to?: string }
@@ -36,7 +36,7 @@ function Review({ email, onDone }: { email: Email; onDone: (message?: string) =>
   const [again, setAgain] = useState(false)
   const [busy, setBusy] = useState(false)
   const [over, setOver] = useState(false)
-  const maybeSent = email.times_sent > 0 || email.status === 'unclear'
+  const maybeSent = email.times_sent > 0 || email.maybe_sent
   useEffect(() => { ask({ action: 'preview', receipt_id: email.receipt_id }).then((r) => { if (r.mail) setMail(r.mail); else setErr(r.error ?? NO_ANSWER) }) }, [email.receipt_id])
 
   const send = async () => {
@@ -161,7 +161,7 @@ export function Printer({ orders }: { orders: EtsyOrder[] }) {
         <h2 className="text-lg font-[620]">To send{on && ` · ${todo.length}`}</h2>
         {todo.length ? <ul className="grid gap-2">{todo.map(row)}</ul> : <p className="tile rounded-2xl p-8 text-center muted">{on ? 'No personalized orders are waiting. New ones appear after each sync.' : 'Printer emails are switched off. Fill in the settings below to start.'}</p>}
       </section>
-      {done.length > 0 && <section className="grid gap-3"><h2 className="text-lg font-[620]">Done</h2><ul className="grid gap-2">{(all ? done : done.slice(0, 10)).map(row)}</ul>{!all && done.length > 10 && <button className="btn btn-ghost justify-self-center" onClick={() => setAll(true)}>Show all {plural(done.length, 'order')}</button>}</section>}
+      {done.length > 0 && <section className="grid gap-3"><h2 className="text-lg font-[620]">Done</h2><ul className="grid gap-2">{(all ? done : done.slice(0, 10)).map(row)}</ul>{!all && done.length > 10 && <button className="btn btn-ghost justify-self-center" onClick={() => setAll(true)}>Show {done.length - 10} more</button>}</section>}
       <Setup key={JSON.stringify(data.settings)} settings={data.settings} canSend={!!data.can_send} onSaved={load} />
       <Modal open={!!open} onClose={() => { setOpen(null); load() }} title={`Order ${open?.receipt_id ?? ''}`}>{open && <Review key={open.receipt_id} email={open} onDone={(message) => { setOpen(null); if (message) toast(message); load() }} />}</Modal>
     </div>
