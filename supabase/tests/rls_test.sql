@@ -344,16 +344,16 @@ do $$ begin
   raise notice 'etsy ads checks passed';
 end $$;
 
--- To-dos and workflows: the team shares to-dos, only the owner changes workflows, and each order or listing counts once
+-- To-dos and workflows: everyone sees only their own, the owner sees all, and each order or listing counts once
 delete from public.etsy_orders; delete from public.etsy_listings;
 insert into public.etsy_managers (user_id, email) values ('00000000-0000-0000-0000-000000000004', 'manager@example.com') on conflict do nothing;
 insert into public.etsy_sync_status (shop_id) values (77) on conflict do nothing; -- the checks above disconnected the shop
 update public.etsy_sync_status set listings_checked_at = now();
 insert into public.etsy_listings (listing_id, state, quantity) values (20, 'active', 1), (21, 'active', 9);
 create or replace function pg_temp.todos_closed() returns void language plpgsql as $$ begin
-  if exists (select 1 from public.etsy_todos) or exists (select 1 from public.etsy_workflows) or exists (select 1 from public.etsy_workflow_hits) then raise exception 'FAIL: % can read to-dos', current_user; end if;
+  if exists (select 1 from public.etsy_todos) or exists (select 1 from public.etsy_workflows) or exists (select 1 from public.etsy_workflow_hits) or exists (select 1 from public.etsy_reminders) then raise exception 'FAIL: % can read to-dos', current_user; end if;
   begin insert into public.etsy_todos (title) values ('x'); raise exception 'FAIL: % can add to-dos', current_user;
-  exception when insufficient_privilege then null; end;
+  exception when insufficient_privilege or check_violation then null; end;
   begin perform public.etsy_run_workflows(); raise exception 'FAIL: % can run workflows', current_user;
   exception when insufficient_privilege then null; end;
 end $$;
@@ -402,25 +402,91 @@ do $$ begin
   update public.etsy_listings set quantity = 2 where listing_id in (20, 22);
   if public.etsy_run_workflows() <> 2 then raise exception 'FAIL: low again should count again'; end if;
 end $$;
--- A manager
+-- Two managers: each sees and changes only their own to-dos and workflows
+create or replace function pg_temp.be(p text) returns void language sql as $$ select set_config('request.jwt.claim.sub', '00000000-0000-0000-0000-00000000000' || p, false) $$;
 set role authenticated;
-set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
-update public.etsy_todos set done_at = '2000-01-01', title = 'Done by manager' where title = 'Owner to-do';
-insert into public.etsy_todos (title) values ('Manager to-do');
-do $$ begin
-  if (select array_agg(name) from public.etsy_team()) <> array['Owner', 'manager', 'other-manager'] then raise exception 'FAIL: wrong team'; end if;
-  begin insert into public.etsy_workflows (kind, steps, days) values ('weekly', array['x'], array[1]); raise exception 'FAIL: manager can add workflows';
-  exception when insufficient_privilege then null; end;
-  update public.etsy_workflows set steps = array['pwned'];
-  delete from public.etsy_workflows;
-  delete from public.etsy_todos where title = 'Done by manager';
+select pg_temp.be('4');
+insert into public.etsy_todos (title, assigned_to) values ('Mine', '00000000-0000-0000-0000-000000000005'); -- becomes their own
+insert into public.etsy_workflows (kind, steps, days, assigned_to) values ('weekly', array['Mine every day'], array[1,2,3,4,5,6,7], '00000000-0000-0000-0000-000000000005');
+select pg_temp.be('5');
+insert into public.etsy_todos (title) values ('Theirs');
+insert into public.etsy_workflows (kind, steps, days) values ('weekly', array['Theirs every day'], array[1,2,3,4,5,6,7]);
+reset role;
+reset request.jwt.claim.sub;
+do $$ begin if public.etsy_run_workflows() <> 2 then raise exception 'FAIL: managers workflows did not run'; end if; end $$;
+set role authenticated;
+select pg_temp.be('4');
+do $$ declare n int; begin
+  if exists (select 1 from public.etsy_todos where assigned_to is distinct from auth.uid()) then raise exception 'FAIL: manager sees to-dos of others'; end if;
+  if not exists (select 1 from public.etsy_todos where title = 'Mine') or not exists (select 1 from public.etsy_todos where title = 'Mine every day' and by_workflow and created_by = auth.uid()) then raise exception 'FAIL: manager misses their own to-dos'; end if;
+  if exists (select 1 from public.etsy_todos where title in ('Theirs', 'Owner to-do', 'Restock', 'Weekly check')) then raise exception 'FAIL: manager sees to-dos of others or unassigned ones'; end if;
+  if (select array_agg(steps[1]) from public.etsy_workflows) <> array['Mine every day'] then raise exception 'FAIL: manager sees workflows of others'; end if;
+  if (select array_agg(user_id) from public.etsy_team()) <> array[auth.uid()] then raise exception 'FAIL: manager sees who else is on the team'; end if;
+  update public.etsy_todos set title = 'pwned' where assigned_to is distinct from auth.uid(); get diagnostics n = row_count;
+  if n <> 0 then raise exception 'FAIL: manager changes to-dos of others'; end if;
+  update public.etsy_todos set done_at = now(); -- all they can reach
+  update public.etsy_todos set done_at = null, assigned_to = '00000000-0000-0000-0000-000000000005' where title = 'Mine'; -- can't hand it over
+  update public.etsy_workflows set steps = array['pwned'], assigned_to = '00000000-0000-0000-0000-000000000005';
+  delete from public.etsy_todos where title in ('Pack it', 'Mine every day'); -- the first is from the owner's workflow, so it stays
   if exists (select 1 from public.etsy_workflow_hits) then raise exception 'FAIL: hits are readable'; end if;
   begin perform public.etsy_run_workflows(); raise exception 'FAIL: manager can run workflows'; exception when insufficient_privilege then null; end;
+  begin perform public.etsy_reminder_mail('00000000-0000-0000-0000-000000000005'); raise exception 'FAIL: manager can read emails of others'; exception when insufficient_privilege then null; end;
+  begin perform public.etsy_reminders_due(); raise exception 'FAIL: manager can start reminders'; exception when insufficient_privilege then null; end;
+  begin perform public.etsy_reminder_test('00000000-0000-0000-0000-000000000005'); raise exception 'FAIL: manager can send tests to others'; exception when insufficient_privilege then null; end;
 end $$;
 reset role;
 do $$ begin
-  if not exists (select 1 from public.etsy_todos where title = 'Done by manager' and done_at > now() - interval '1 hour' and done_by = '00000000-0000-0000-0000-000000000004' and created_by = '00000000-0000-0000-0000-000000000001') then raise exception 'FAIL: who and when can be faked'; end if;
-  if (select count(*) from public.etsy_workflows where 'pwned' <> all (steps)) <> 4 then raise exception 'FAIL: manager changed workflows'; end if;
+  if exists (select 1 from public.etsy_todos where title in ('Theirs', 'Theirs every day', 'Owner to-do') and done_at is not null) then raise exception 'FAIL: manager ticked off to-dos of others'; end if;
+  if not exists (select 1 from public.etsy_todos where title = 'Mine' and assigned_to = '00000000-0000-0000-0000-000000000004') then raise exception 'FAIL: manager handed over a to-do'; end if;
+  if (select count(*) from public.etsy_todos where title = 'Pack it') <> 2 or exists (select 1 from public.etsy_todos where title = 'Mine every day') then raise exception 'FAIL: wrong to-dos deleted'; end if;
+  if (select count(*) from public.etsy_workflows where steps = array['pwned'] and assigned_to = made_by) <> 1 or (select count(*) from public.etsy_workflows) <> 6 then raise exception 'FAIL: manager changed workflows of others'; end if;
+end $$;
+-- The owner sees all of it. Handing a to-do over hides who had it before
+set role authenticated;
+select pg_temp.be('1');
+do $$ begin
+  if not exists (select 1 from public.etsy_todos where title = 'Theirs') or (select count(*) from public.etsy_workflows) <> 6 or (select count(*) from public.etsy_team()) < 3 then raise exception 'FAIL: owner should see everything'; end if;
+  update public.etsy_todos set assigned_to = '00000000-0000-0000-0000-000000000005' where title = 'Mine';
+  update public.etsy_todos set assigned_to = '00000000-0000-0000-0000-000000000005', done_at = now() where title = 'Owner to-do';
+end $$;
+select pg_temp.be('5');
+do $$ begin
+  if (select array_agg(title order by title) from public.etsy_todos) <> array['Mine', 'Owner to-do', 'Theirs', 'Theirs every day'] then raise exception 'FAIL: wrong list after handing over'; end if;
+  if exists (select 1 from public.etsy_todos where '00000000-0000-0000-0000-000000000004' in (created_by, done_by)) then raise exception 'FAIL: shows who had it before'; end if;
+end $$;
+-- Reminder emails: own settings only, own to-dos only, once a day
+insert into public.etsy_reminders (user_id, enabled, include, hour, days) values (auth.uid(), true, 'all', 0, array[1,2,3,4,5,6,7]);
+do $$ begin
+  begin insert into public.etsy_reminders (user_id, enabled) values ('00000000-0000-0000-0000-000000000004', true); raise exception 'FAIL: set reminders for someone else'; exception when insufficient_privilege then null; end;
+  begin update public.etsy_reminders set user_id = '00000000-0000-0000-0000-000000000004'; raise exception 'FAIL: moved reminders to someone else'; exception when insufficient_privilege then null; end;
+end $$;
+select pg_temp.be('4');
+do $$ begin if exists (select 1 from public.etsy_reminders) then raise exception 'FAIL: sees reminder settings of others'; end if; end $$;
+insert into public.etsy_reminders (user_id, enabled) values (auth.uid(), true);
+select pg_temp.be('1');
+do $$ begin if exists (select 1 from public.etsy_reminders) then raise exception 'FAIL: sees reminder settings of others'; end if; end $$;
+select pg_temp.be('2');
+do $$ begin
+  begin insert into public.etsy_reminders (user_id, enabled) values (auth.uid(), true); raise exception 'FAIL: stranger can set reminders'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+reset request.jwt.claim.sub;
+update auth.users set email_confirmed_at = now() where id = '00000000-0000-0000-0000-000000000005';
+do $$ declare m jsonb; begin
+  if (select last_on from public.etsy_reminders where user_id = '00000000-0000-0000-0000-000000000005') is null then raise exception 'FAIL: switching on late should start tomorrow'; end if;
+  if jsonb_array_length(public.etsy_reminders_due()) <> 0 then raise exception 'FAIL: reminder on the wrong day'; end if;
+  update public.etsy_reminders set last_on = null, hour = greatest(0, extract(hour from now() at time zone 'UTC')::int - 1), days = array[1,2,3,4,5,6,7];
+  update public.etsy_todos set done_at = now() where assigned_to = '00000000-0000-0000-0000-000000000004';
+  m := public.etsy_reminders_due();
+  if jsonb_array_length(m) <> 1 or m->0->>'email' <> 'other-manager@example.com' or (select array_agg(x->>'title') from jsonb_array_elements(m->0->'todos') x) @> array['Owner to-do'] or (m->0->>'total')::int <> 3 then raise exception 'FAIL: wrong reminder: %', m; end if;
+  if jsonb_array_length(public.etsy_reminders_due()) <> 0 then raise exception 'FAIL: reminder sent twice'; end if;
+  update auth.users set banned_until = now() + interval '1 day' where id = '00000000-0000-0000-0000-000000000005';
+  update public.etsy_reminders set last_on = null;
+  if jsonb_array_length(public.etsy_reminders_due()) <> 0 then raise exception 'FAIL: reminder to someone paused'; end if;
+  update auth.users set banned_until = null where id = '00000000-0000-0000-0000-000000000005';
+  if public.etsy_reminder_test('00000000-0000-0000-0000-000000000005') is null or public.etsy_reminder_test('00000000-0000-0000-0000-000000000005') is not null then raise exception 'FAIL: test emails are not limited'; end if;
+  perform public.etsy_reminders_done('[{"user_id":"00000000-0000-0000-0000-000000000005","problem":null},{"user_id":"00000000-0000-0000-0000-000000000004","problem":"No"}]');
+  if (select count(*) from public.etsy_reminders where (sent_at is null) <> (problem is null)) <> 2 then raise exception 'FAIL: results not saved'; end if;
 end $$;
 -- Strangers and visitors
 set role authenticated;
@@ -435,14 +501,16 @@ do $$ begin
 end $$;
 reset role;
 -- Removing a manager unassigns open work; deleting a workflow keeps its to-dos
+update public.etsy_todos set done_at = null where title = 'Pack it';
 delete from public.etsy_managers where email = 'manager@example.com';
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
 delete from public.etsy_workflows where kind = 'new_order';
 reset role;
 do $$ begin
-  if exists (select 1 from public.etsy_todos where assigned_to is not null and done_at is null) then raise exception 'FAIL: removed manager still has work'; end if;
+  if exists (select 1 from public.etsy_todos where assigned_to = '00000000-0000-0000-0000-000000000004' and done_at is null) or not exists (select 1 from public.etsy_todos where title = 'Pack it' and assigned_to is null) then raise exception 'FAIL: removed manager still has work'; end if;
   if (select count(*) from public.etsy_todos where title = 'Pack it') <> 2 then raise exception 'FAIL: to-dos lost with their workflow'; end if;
+  if exists (select 1 from public.etsy_workflows where steps = array['pwned']) or exists (select 1 from public.etsy_reminders where user_id = '00000000-0000-0000-0000-000000000004') then raise exception 'FAIL: removed manager left workflows or reminders'; end if;
   raise notice 'etsy to-do checks passed';
 end $$;
 
