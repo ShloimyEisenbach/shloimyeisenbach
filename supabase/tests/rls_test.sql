@@ -377,7 +377,8 @@ insert into public.etsy_orders (receipt_id, status, is_paid, ordered_at, updated
   (101, 'paid', true, now() + interval '1 second', now(), now() + interval '9 days'),
   (102, 'open', false, now() + interval '1 second', now(), null),
   (103, 'canceled', true, now() + interval '1 second', now(), now()),
-  (104, 'paid', true, now() - interval '9 days', now(), now() - interval '1 day');
+  (104, 'paid', true, now() - interval '9 days', now(), now() - interval '1 day'),
+  (105, 'paid', true, now() - interval '200 days', now(), now() - interval '190 days'); -- never marked as shipped
 insert into public.etsy_listings (listing_id, state, quantity) values (22, 'sold_out', 0);
 set role service_role;
 do $$ begin

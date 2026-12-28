@@ -8,7 +8,7 @@ const number = (v: string) => (/^\d{1,3}$/.test(v) ? Number(v) : null)
 /** What switching it on does with what is already there. Matches etsy_run_workflows in 0024. */
 const FIRST: Record<WorkflowKind, string> = {
   new_order: 'Starts with orders placed after you switch it on.',
-  ship_soon: 'Includes orders that are already waiting to ship.',
+  ship_soon: 'Includes orders that are already waiting to ship, except those more than 30 days late.',
   low_stock: 'Listings that are already low are skipped until they are restocked and run low again.',
   weekly: 'If today is one of the days, today counts too.',
 }
