@@ -4,6 +4,7 @@ import { seedBundle } from '@/lib/seed'
 import { IconTrash } from '@/components/Icons'
 import { db, must } from './api'
 import { EtsyConnect } from './EtsyConnect'
+import { EtsyManagers } from './EtsyManagers'
 import { MediaField } from './Media'
 import { RichEditor } from './RichEditor'
 import { validClarityId, validGaId } from '@/lib/thirdParty'
@@ -114,6 +115,7 @@ export function SettingsAdmin() {
         <Field label="Media storage limit (MB)" hint="Uploads are refused above this. The free plan includes 1024 MB."><input type="number" min={50} max={1000} className="input" value={s.media_quota_mb ?? 800} onChange={(e) => set('media_quota_mb', Math.min(1000, Math.max(50, Number(e.target.value))))} /></Field>
       </section>
       <EtsyConnect />
+      <EtsyManagers />
       <div><button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button></div>
     </div>
   )

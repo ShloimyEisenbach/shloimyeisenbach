@@ -104,7 +104,7 @@ describe('Etsy sign-in', () => {
   it('is for admins only', async () => {
     admin = false
     for (const a of ['status', 'connect', 'disconnect']) expect((await post(a)).status).toBe(403)
-    expect(calls.every((c) => c.url.endsWith('/rpc/is_admin'))).toBe(true)
+    expect(calls.every((c) => /\/rpc\/(is_admin|etsy_role)$/.test(c.url))).toBe(true)
   })
   it('starts with PKCE, only the needed permissions and a private cookie', async () => {
     const { url, state, attrs } = await start()

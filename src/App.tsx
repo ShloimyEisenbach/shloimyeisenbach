@@ -6,6 +6,7 @@ import { Nav } from '@/components/Nav'
 import { PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
 import { CursorLight, ScrollVars } from '@/components/fx'
 import { UniverseReturn } from '@/components/UniverseReturn'
+import { isEtsyHost } from '@/lib/etsyHost'
 import { SiteProvider, useSite } from '@/lib/site'
 import { analyticsPage, startAnalytics } from '@/lib/thirdParty'
 import Home from '@/pages/Home'
@@ -33,6 +34,7 @@ const WhatsNew = lazy(() => import('@/pages/New'))
 const Links = lazy(() => import('@/pages/Links'))
 const Card = lazy(() => import('@/pages/Card'))
 const Simcha = lazy(() => import('@/pages/Simcha'))
+const EtsyPortal = lazy(() => import('@/etsy/EtsyPortal'))
 const Admin = lazy(() => import('@/admin/AdminApp'))
 
 function PublicSite() {
@@ -113,6 +115,8 @@ function OutsideAnalytics() {
 }
 
 export default function App() {
+  // The Etsy dashboard's own address shows the dashboard and nothing else of the site
+  if (isEtsyHost(location.hostname)) return <BrowserRouter><Suspense fallback={<div className="min-h-screen" />}><EtsyPortal /></Suspense></BrowserRouter>
   return (
     <BrowserRouter>
       <SiteProvider>

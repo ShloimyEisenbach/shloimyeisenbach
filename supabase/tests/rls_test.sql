@@ -180,3 +180,67 @@ do $$ begin
   if exists (select 1 from public.etsy_orders) or exists (select 1 from public.etsy_sync_status) then raise exception 'FAIL: etsy data left after disconnect'; end if;
   raise notice 'etsy sync checks passed';
 end $$;
+
+-- Etsy managers: they read the Etsy tables and nothing else, and only the server can add or change them
+insert into auth.users(id, email, email_confirmed_at) values ('00000000-0000-0000-0000-000000000004', 'manager@example.com', now()), ('00000000-0000-0000-0000-000000000005', 'other-manager@example.com', null);
+insert into public.etsy_managers (user_id, email) values ('00000000-0000-0000-0000-000000000004', 'manager@example.com'), ('00000000-0000-0000-0000-000000000005', 'other-manager@example.com');
+insert into public.etsy_sync_status (shop_id, orders_checked_at) values (77, now());
+insert into public.etsy_orders (receipt_id, ordered_at, updated_at) values (1, now(), now());
+insert into public.etsy_listings (listing_id, state) values (9, 'active');
+insert into public.contact_messages (name, email, message, ip_hash) values ('Private', 'p@example.com', 'A private message', 'x');
+create or replace function pg_temp.etsy_sees() returns int language sql as $$
+  select ((select count(*) from public.etsy_orders) + (select count(*) from public.etsy_listings) + (select count(*) from public.etsy_sync_status))::int $$;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+do $$ begin
+  if public.etsy_role() is distinct from 'viewer' then raise exception 'FAIL: manager role is %', public.etsy_role(); end if;
+  if public.is_admin() then raise exception 'FAIL: manager counts as admin'; end if;
+  if pg_temp.etsy_sees() <> 3 then raise exception 'FAIL: manager cannot read the etsy tables'; end if;
+  if exists (select 1 from public.etsy_managers) then raise exception 'FAIL: manager can list managers'; end if;
+  if exists (select 1 from public.etsy_connection) then raise exception 'FAIL: manager can read etsy tokens'; end if;
+  if exists (select 1 from public.contact_messages) or exists (select 1 from public.visits) or exists (select 1 from public.activity_log) or exists (select 1 from public.content_items where status = 'draft') then raise exception 'FAIL: manager can read the rest of the admin'; end if;
+  begin perform public.admin_stats(); raise exception 'FAIL: manager can read admin stats';
+  exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  begin perform public.etsy_invite_lookup('owner@example.com'); raise exception 'FAIL: manager can look up accounts';
+  exception when insufficient_privilege then null; end;
+  begin insert into public.etsy_managers (user_id, email) values ('00000000-0000-0000-0000-000000000002', 'x'); raise exception 'FAIL: manager can add managers';
+  exception when insufficient_privilege then null; end;
+  begin update public.etsy_managers set can_edit = true; exception when insufficient_privilege then null; end;
+  begin update public.etsy_listings set title = 'pwned'; exception when insufficient_privilege then null; end;
+  update public.content_items set title = 'pwned';
+end $$;
+reset role;
+do $$ begin
+  if exists (select 1 from public.etsy_managers where can_edit) then raise exception 'FAIL: manager gave themselves edit rights'; end if;
+  if exists (select 1 from public.etsy_listings where title = 'pwned') or exists (select 1 from public.content_items where title = 'pwned') then raise exception 'FAIL: manager changed data directly'; end if;
+end $$;
+-- Edit rights, a pause, a login code and removal all take effect at once
+update public.etsy_managers set can_edit = true where email = 'manager@example.com';
+set role authenticated;
+do $$ begin if public.etsy_role() is distinct from 'editor' then raise exception 'FAIL: editor role missing'; end if; end $$;
+reset role;
+update auth.users set banned_until = now() + interval '1 day' where email = 'manager@example.com';
+set role authenticated;
+do $$ begin if public.etsy_role() is not null or pg_temp.etsy_sees() <> 0 then raise exception 'FAIL: paused manager still has access'; end if; end $$;
+reset role;
+update auth.users set banned_until = null where email = 'manager@example.com';
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-0000-0000-000000000004', 'verified');
+set role authenticated;
+do $$ begin if public.etsy_role() is not null then raise exception 'FAIL: login code skipped'; end if; end $$;
+set request.jwt.claims = '{"aal":"aal2"}';
+do $$ begin if public.etsy_role() is distinct from 'editor' then raise exception 'FAIL: manager locked out after login code'; end if; end $$;
+reset request.jwt.claims;
+reset role;
+delete from auth.mfa_factors where user_id = '00000000-0000-0000-0000-000000000004';
+delete from public.etsy_managers where email = 'manager@example.com';
+set role authenticated;
+do $$ begin if public.etsy_role() is not null or pg_temp.etsy_sees() <> 0 then raise exception 'FAIL: removed manager still has access'; end if; end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if public.etsy_role() is distinct from 'owner' or pg_temp.etsy_sees() <> 3 or (select count(*) from public.etsy_managers) <> 1 then raise exception 'FAIL: owner lost access'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (public.etsy_invite_lookup('Owner@example.com')->>'admin')::boolean is not true or (public.etsy_invite_lookup('other-manager@example.com')->>'confirmed')::boolean then raise exception 'FAIL: invite lookup is wrong'; end if;
+  raise notice 'etsy manager checks passed';
+end $$;

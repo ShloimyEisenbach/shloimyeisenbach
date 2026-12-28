@@ -135,13 +135,13 @@ function EditListing({ l, onSave, onCancel }: { l: EtsyListing; onSave: (c: List
   )
 }
 
-function ListingRow({ l, sold, onEdit }: { l: EtsyListing; sold: number; onEdit: () => void }) {
+function ListingRow({ l, sold, onEdit }: { l: EtsyListing; sold: number; onEdit?: () => void }) {
   return (
     <li className="tile flex items-start gap-3 rounded-2xl px-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="font-medium">{l.url ? <a href={l.url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">{l.title}</a> : l.title}</div>
         <div className="mt-0.5 text-sm muted">{sold} sold in 30 days · {plural(l.views, 'view')} · {plural(l.favorites, 'favorite')}</div>
-        {canEdit(l) && <button className="btn btn-ghost btn-sm mt-2" onClick={onEdit} aria-label={`Edit ${l.title}`}>Edit</button>}
+        {onEdit && canEdit(l) && <button className="btn btn-ghost btn-sm mt-2" onClick={onEdit} aria-label={`Edit ${l.title}`}>Edit</button>}
       </div>
       <div className="grid shrink-0 justify-items-end gap-1"><span className="font-medium tabular-nums">{money(l.price, l.currency)}</span><StockBadge l={l} /></div>
     </li>
@@ -169,7 +169,7 @@ function Orders({ orders, now }: { orders: EtsyOrder[]; now: Date }) {
 }
 
 type ListingFilter = 'all' | 'low' | 'sold_out' | 'draft'
-function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: Map<number, number>; onSave: (id: number, c: ListingChanges) => void }) {
+function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: Map<number, number>; onSave?: (id: number, c: ListingChanges) => void }) {
   const toast = useToast()
   const [edit, setEdit] = useState<EtsyListing | null>(null)
   const [f, setF] = useState<ListingFilter>('all')
@@ -178,8 +178,8 @@ function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: M
   return (
     <div className="grid gap-4">
       <Filter label="Filter listings" value={f} onChange={setF} options={[['all', 'All', pick.all.length], ['low', 'Low stock', pick.low.length], ['sold_out', 'Sold out', pick.sold_out.length], ['draft', 'Drafts', pick.draft.length]]} />
-      {list.length === 0 ? <Empty>No listings here.</Empty> : <ul className="grid gap-2">{list.map((l) => <ListingRow key={l.listing_id} l={l} sold={sold.get(l.listing_id) ?? 0} onEdit={() => setEdit(l)} />)}</ul>}
-      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit listing">{edit && <EditListing key={edit.listing_id} l={edit} onCancel={() => setEdit(null)} onSave={(c) => { onSave(edit.listing_id, c); setEdit(null); toast('Sample listing changed') }} />}</Modal>
+      {list.length === 0 ? <Empty>No listings here.</Empty> : <ul className="grid gap-2">{list.map((l) => <ListingRow key={l.listing_id} l={l} sold={sold.get(l.listing_id) ?? 0} onEdit={onSave && (() => setEdit(l))} />)}</ul>}
+      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit listing">{edit && onSave && <EditListing key={edit.listing_id} l={edit} onCancel={() => setEdit(null)} onSave={(c) => { onSave(edit.listing_id, c); setEdit(null); toast('Sample listing changed') }} />}</Modal>
     </div>
   )
 }
@@ -220,7 +220,8 @@ function Overview({ orders, listings, now, go }: { orders: EtsyOrder[]; listings
   )
 }
 
-export function EtsyAdmin() {
+/** `editable` is false for managers who may only look. The server refuses their edits too. */
+export function EtsyAdmin({ editable = true }: { editable?: boolean }) {
   const [params, setParams] = useSearchParams()
   const view = VIEWS.find(([v]) => v === params.get('view'))?.[0] ?? 'overview'
   const go = (v: View) => { setParams(v === 'overview' ? {} : { view: v }); window.scrollTo(0, 0) }
@@ -237,7 +238,7 @@ export function EtsyAdmin() {
       <p role="note" className="rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]"><b className="font-[620]">Sample data.</b> Every order, listing and amount here is invented. Your Etsy shop isn’t connected yet, so edits stay on this page and disappear when you leave it.</p>
       {view === 'overview' && <Overview orders={orders} listings={listings} now={now} go={go} />}
       {view === 'orders' && <Orders orders={orders} now={now} />}
-      {view === 'listings' && <Listings listings={listings} sold={sold} onSave={save} />}
+      {view === 'listings' && <Listings listings={listings} sold={sold} onSave={editable ? save : undefined} />}
     </div>
   )
 }

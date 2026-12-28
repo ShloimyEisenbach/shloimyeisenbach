@@ -135,6 +135,15 @@ The site asks Etsy for permission to read orders, listings and shop details, and
 
 **Orders and listings sync.** Run `supabase/migrations/0018_etsy_sync.sql` too, after 0017. Once Etsy is connected, a timer (`[triggers]` in `wrangler.toml`) copies orders and listings into Supabase every 10 minutes, one page of 50 of each per run, so a first import takes a while. It keeps 180 days of orders and never stores buyer names, emails, addresses or messages. Etsy's terms don't allow showing listing details older than 6 hours or other data older than 24 hours, so the database hides rows past that until the sync works again; `etsy_sync_status` says when it last ran and what went wrong. Disconnecting Etsy deletes the copied data.
 
+### 4c. Etsy dashboard for managers (optional)
+
+The dashboard has its own address, `https://shop.shloimyeisenbach.com` (set in `src/lib/etsyHost.ts`). The same Worker serves it, but there it shows only the dashboard. Managers are not admins: the database lets them read the copied Etsy tables and nothing else, and the server lets them change listings only if you allow it for that person.
+
+1. Run `supabase/migrations/0019_etsy_managers.sql` in the Supabase SQL Editor, after 0017 and 0018.
+2. In Cloudflare, open **Workers & Pages → shloimyeisenbach → Settings → Domains & Routes → Add → Custom Domain** and enter `shop.shloimyeisenbach.com`. Cloudflare creates the DNS record and certificate. Leave `SITE_URL` as it is.
+3. In Supabase, open **Authentication → URL Configuration** and add `https://shop.shloimyeisenbach.com/` to **Redirect URLs**, so invite and password emails open the dashboard.
+4. Invite people at `/admin/settings` on the main domain, under **Etsy managers**. Connecting Etsy itself also stays there.
+
 ---
 
 ## Google Drive uploads (free)

@@ -19,3 +19,4 @@ create or replace function auth.jwt() returns jsonb language sql stable as $$ se
 
 -- storage.foldername (Supabase splits an object path into its folders)
 create or replace function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:greatest(array_length(string_to_array(name, '/'), 1) - 1, 0)] $$;
+alter table auth.users add column if not exists email_confirmed_at timestamptz;
