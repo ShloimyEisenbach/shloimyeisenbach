@@ -143,7 +143,7 @@ function EditListing({ listing, owner, onSave, onCancel }: { listing: EtsyListin
     <form className="grid gap-4" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); if (changed && !bad) setReview(true) }}>
       {problem}
       <Field label="Title" hint={err('title') || `${d.title.trim().length} of ${MAX_TITLE} characters`}><textarea rows={3} autoFocus={returned} {...field('title')} /></Field>
-      <div className="grid grid-cols-2 gap-4">
+      <div className="grid grid-cols-2 items-start gap-4">
         <Field label={`Price (${l.currency})`} hint={err('price')}><input inputMode="decimal" autoComplete="off" {...field('price')} /></Field>
         <Field label="Stock" hint={err('quantity')}><input inputMode="numeric" autoComplete="off" {...field('quantity')} /></Field>
       </div>
