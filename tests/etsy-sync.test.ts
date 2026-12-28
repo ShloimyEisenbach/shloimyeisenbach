@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const access = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('../functions/_etsy', async (original) => ({ ...(await original<object>()), getEtsyAccess: access.get }))
 import { EtsyError } from '../functions/_etsy'
-import { LISTING_STATES, listingRow, nextListings, nextOrders, orderRow, PAGE, runEtsySync, type Receipt } from '../functions/_etsy-sync'
+import { LISTING_STATES, listingRow, MAX_PAGES, nextListings, nextOrders, orderRow, PAGE, runEtsySync, type Receipt } from '../functions/_etsy-sync'
 
 const NOW = 1_800_000_000
 const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', ASSETS: { fetch } } as never
@@ -17,12 +17,13 @@ const receipt = {
 const at = { run: 'r1', orders_since: NOW - 10000, orders_offset: 0, listings_state: 'expired', listings_offset: 0 }
 
 /** Stands in for Etsy and Supabase; returns what the sync saved, by function name. */
-function world({ place = at as typeof at | null, receipts = [receipt] as unknown[], receiptStatus = 200 } = {}) {
+function world({ place = at as typeof at | null, receipts = [receipt] as unknown[], receiptStatus = 200, status = [] as unknown[] | null } = {}) {
   const saved: Record<string, any> = {}, asked: { url: URL; headers: any }[] = []
   vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
     const url = new URL(u)
     if (url.host === 'x.supabase.co') {
       const fn = url.pathname.split('/').pop()!
+      if (!init.body) return status ? Response.json(status) : new Response('{}', { status: 403 })
       saved[fn] = JSON.parse(init.body as string)
       return fn === 'etsy_sync_finish' ? new Response(null, { status: 204 }) : Response.json(fn === 'etsy_sync_begin' ? place : true)
     }
@@ -79,6 +80,69 @@ describe('etsy sync', () => {
   it('reads amounts, dates and titles', () => {
     expect(orderRow(receipt as Receipt)).toMatchObject({ status: 'paid', grand_total: 1234, item_count: 2, ship_country: 'US', ship_by: new Date((NOW + 100) * 1000).toISOString(), items: [{ title: "Mom's mug", price: 500 }] })
     expect(listingRow({ listing_id: 1, price: { amount: 1500, divisor: 1, currency_code: 'JPY' }, url: 'javascript:alert(1)' }, 'draft')).toMatchObject({ price: 150000, currency: 'JPY', state: 'draft', url: null })
+  })
+})
+
+describe('etsy sync every 2 hours', () => {
+  const ok = { accessToken: 't', shopId: 77, apiKey: 'a:b' }
+  const ago = (min: number) => new Date((NOW - min * 60) * 1000).toISOString()
+  it('leaves Etsy alone once this hour’s copy is complete', async () => {
+    access.get.mockResolvedValue(ok)
+    const { saved, asked } = world({ status: [{ shop_id: 77, orders_checked_at: ago(10), listings_checked_at: ago(10) }] })
+    await runEtsySync(env, NOW)
+    expect(saved).toEqual({}); expect(asked).toEqual([])
+  })
+  it('starts again two hours later, and for another shop', async () => {
+    access.get.mockResolvedValue(ok)
+    for (const status of [[{ shop_id: 77, orders_checked_at: ago(70), listings_checked_at: ago(70) }], [{ shop_id: 5, orders_checked_at: ago(1), listings_checked_at: ago(1) }]]) {
+      const { saved } = world({ status })
+      await runEtsySync(env, NOW)
+      expect(saved.etsy_sync_save_orders).toBeDefined(); expect(saved.etsy_sync_save_listings).toBeDefined()
+    }
+  })
+  it('repeats only the half that failed', async () => {
+    access.get.mockResolvedValue(ok)
+    const { saved } = world({ status: [{ shop_id: 77, orders_checked_at: null, listings_checked_at: ago(10) }] })
+    await runEtsySync(env, NOW)
+    expect(saved.etsy_sync_save_orders).toBeDefined(); expect(saved.etsy_sync_save_listings).toBeUndefined()
+  })
+  it('runs once an hour at most when the status can’t be read', async () => {
+    access.get.mockResolvedValue(ok)
+    const hour = NOW - (NOW % 3600)
+    let w = world({ status: null }); await runEtsySync(env, hour); expect(w.asked.length).toBeGreaterThan(0)
+    w = world({ status: null }); await runEtsySync(env, hour + 600); expect(w.asked).toEqual([])
+  })
+  it('imports a whole shop over a few tries, within Cloudflare’s 50 requests per run', async () => {
+    access.get.mockResolvedValue(ok)
+    const shopOrders = Array.from({ length: 730 }, (_, i) => ({ receipt_id: i, created_timestamp: NOW - 100000 + i * 60, updated_timestamp: NOW - 100000 + i * 60 }))
+    const shopListings: Record<string, number> = { active: 620, sold_out: 10, inactive: 0, draft: 3, expired: 50 }
+    const orders = new Set<number>(), listings = new Set<string>()
+    const place = { orders_since: 0, orders_offset: 0, listings_state: 'active', listings_offset: 0 }
+    const status = { shop_id: 77, orders_checked_at: null as string | null, listings_checked_at: null as string | null }
+    let clock = NOW, requests = 0
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
+      requests++
+      const url = new URL(u), q = url.searchParams, fn = url.pathname.split('/').pop()!
+      if (url.host !== 'x.supabase.co') {
+        const from = Number(q.get('offset')), n = Number(q.get('limit'))
+        if (fn === 'receipts') return Response.json({ results: shopOrders.filter((o) => o.updated_timestamp >= Number(q.get('min_last_modified'))).slice(from, from + n) })
+        return Response.json({ results: Array.from({ length: shopListings[q.get('state')!] }, (_, i) => ({ listing_id: i, state: q.get('state') })).slice(from, from + n) })
+      }
+      if (!init.body) return Response.json([status])
+      const b = JSON.parse(init.body as string), at = new Date(clock * 1000).toISOString()
+      if (fn === 'etsy_sync_begin') return Response.json({ run: 'r', ...place })
+      if (fn === 'etsy_sync_save_orders') { b.p_rows.forEach((o: any) => orders.add(o.receipt_id)); Object.assign(place, { orders_since: b.p_since, orders_offset: b.p_offset }); if (b.p_done) status.orders_checked_at = at }
+      if (fn === 'etsy_sync_save_listings') { b.p_rows.forEach((l: any) => listings.add(l.state + l.listing_id)); Object.assign(place, { listings_state: b.p_state, listings_offset: b.p_offset }); if (b.p_done) status.listings_checked_at = at }
+      return fn === 'etsy_sync_finish' ? new Response(null, { status: 204 }) : Response.json(true)
+    }))
+    for (let tries = 0; tries < 6; tries++, clock += 600) { // the six tries in one hour
+      requests = 0
+      await runEtsySync(env, clock)
+      expect(requests).toBeLessThanOrEqual(2 * (MAX_PAGES.orders + MAX_PAGES.listings) + 3)
+    }
+    expect(orders.size).toBe(730); expect(listings.size).toBe(683)
+    expect(requests).toBe(1) // finished: the last try only looked at the status
+    expect(2 * (MAX_PAGES.orders + MAX_PAGES.listings) + 3).toBeLessThan(45) // leaves room for renewing the sign-in
   })
 })
 

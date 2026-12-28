@@ -125,7 +125,7 @@ describe('Etsy sign-in', () => {
     expect(shopCall.init.headers).toEqual({ 'x-api-key': 'key:shh', authorization: 'Bearer 42.new1' })
     const status = await (await post('status')).text()
     expect(JSON.parse(status)).toMatchObject({ connected: true, shop_name: 'TestShop', needs_reconnect: false })
-    expect(status).not.toMatch(/42\.|shh/)
+    expect(status).not.toMatch(/42\.[a-z]|shh/)
   })
   it('works once, and only in the browser that started it', async () => {
     const { state, cookie } = await start()
