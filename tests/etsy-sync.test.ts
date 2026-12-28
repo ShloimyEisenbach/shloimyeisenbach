@@ -4,6 +4,7 @@ const access = vi.hoisted(() => ({ get: vi.fn() }))
 vi.mock('../functions/_etsy', async (original) => ({ ...(await original<object>()), getEtsyAccess: access.get }))
 import { EtsyError } from '../functions/_etsy'
 import { adRow, nextAds } from '../functions/_etsy-ads'
+import { afterEtsySync } from '../functions/_etsy-after-sync'
 import { LISTING_STATES, listingRow, MAX_PAGES, nextHistory, nextListings, nextOrders, orderRow, PAGE, runEtsySync, type Receipt } from '../functions/_etsy-sync'
 
 const NOW = 1_800_000_000
@@ -376,5 +377,34 @@ describe('etsy ads', () => {
     expect(await runEtsySync(env, NOW, true)).toEqual({ state: 'recent', wait: 280 })
     world({ status }) // before migration 0022
     expect(await runEtsySync(env, NOW, true)).toEqual({ state: 'recent', wait: 280 })
+  })
+})
+
+describe('the 50 requests Cloudflare allows per run', () => {
+  const RENEW = 4 // what getEtsyAccess, replaced here, needs to renew the sign-in: read, reserve, ask Etsy, save
+  it('are enough for orders, older orders, listings, ads and the steps after a sync together', async () => {
+    access.get.mockResolvedValue({ accessToken: 't', shopId: 77, apiKey: 'a:b' })
+    const full = (n: number) => Array.from({ length: n }, (_, i) => ({ receipt_id: i, listing_id: i, entry_id: i, created_timestamp: NOW - i, updated_timestamp: NOW - 5000 + i }))
+    const seen = new Set<string>()
+    for (const orderPages of [0, 1, 3, 99]) for (const listingPages of [0, 1, 5, 99]) for (const manual of [false, true]) {
+      let requests = 0, receipts = 0, listings = 0
+      vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
+        requests++
+        const url = new URL(u), fn = url.pathname.split('/').pop()!
+        if (url.host !== 'x.supabase.co') {
+          if (fn === 'ledger-entries') { seen.add('ads'); return Response.json({ results: full(100) }) }
+          if (url.searchParams.has('max_created')) { seen.add('older'); return Response.json({ results: full(PAGE) }) }
+          if (fn === 'receipts') return Response.json({ results: receipts++ < orderPages ? full(PAGE) : [] })
+          return Response.json({ results: listings++ < listingPages ? full(PAGE) : [] })
+        }
+        if (fn === 'etsy_ads_sync') return Response.json([{ checked_at: null, since: 0, skip: 0 }])
+        if (!init.body) return Response.json([{ shop_id: 77, last_run_at: null, last_error: null, run_until: null, orders_checked_at: null, listings_checked_at: null, history_until: NOW - 179 * 86400 }])
+        if (fn === 'etsy_sync_begin') return Response.json({ ...at, listings_state: 'active', history_until: NOW - 179 * 86400, history_offset: 0 })
+        return fn === 'etsy_sync_finish' ? new Response(null, { status: 204 }) : Response.json(true)
+      }))
+      await afterEtsySync(env, await runEtsySync(env, NOW, manual))
+      expect(requests + RENEW, `${orderPages} order and ${listingPages} listing pages`).toBeLessThanOrEqual(42)
+    }
+    expect([...seen].sort()).toEqual(['ads', 'older'])
   })
 })

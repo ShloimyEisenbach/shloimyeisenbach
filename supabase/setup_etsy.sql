@@ -536,7 +536,7 @@ begin
           case when w.kind = 'ship_soon' then (o.ship_by at time zone w.tz)::date else today + w.due_days end as due_on
         from etsy_orders o
         where w.kind in ('new_order', 'ship_soon') and o.is_paid and not o.is_shipped and o.status not in ('canceled', 'fully refunded')
-          and case w.kind when 'new_order' then o.ordered_at >= w.since else (o.ship_by at time zone w.tz)::date <= today + w.amount end
+          and case w.kind when 'new_order' then o.ordered_at >= w.since else (o.ship_by at time zone w.tz)::date between today - 30 and today + w.amount end -- longer overdue: probably just never marked as shipped
       union all
       select l.listing_id, null, l.listing_id, today + w.due_days from etsy_listings l
         where w.kind = 'low_stock' and l.state in ('active', 'sold_out') and l.quantity <= w.amount

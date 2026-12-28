@@ -347,6 +347,7 @@ end $$;
 -- To-dos and workflows: the team shares to-dos, only the owner changes workflows, and each order or listing counts once
 delete from public.etsy_orders; delete from public.etsy_listings;
 insert into public.etsy_managers (user_id, email) values ('00000000-0000-0000-0000-000000000004', 'manager@example.com') on conflict do nothing;
+insert into public.etsy_sync_status (shop_id) values (77) on conflict do nothing; -- the checks above disconnected the shop
 update public.etsy_sync_status set listings_checked_at = now();
 insert into public.etsy_listings (listing_id, state, quantity) values (20, 'active', 1), (21, 'active', 9);
 create or replace function pg_temp.todos_closed() returns void language plpgsql as $$ begin
@@ -444,9 +445,9 @@ do $$ begin
   if (select count(*) from public.etsy_todos where title = 'Pack it') <> 2 then raise exception 'FAIL: to-dos lost with their workflow'; end if;
   raise notice 'etsy to-do checks passed';
 end $$;
-end $$;
 
 -- Emails to the printing company: listed once, sent once, for the owner only
+delete from public.etsy_orders;
 insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000006', 'printer-manager@example.com');
 insert into public.etsy_managers (user_id, email, can_edit) values ('00000000-0000-0000-0000-000000000006', 'printer-manager@example.com', true);
 insert into public.etsy_connection (id, user_id, shop_id, shop_name, scopes, access_token, access_expires_at, refresh_token, refresh_expires_at) values (1, 1, 77, 'x', 'x', 'x', now(), 'x', now()) on conflict do nothing;
