@@ -2,15 +2,19 @@ import { db } from '../api'
 import { NotSetUp } from './load'
 import type { EtsyListing, EtsyOrder } from './data'
 
-/** To-dos and workflows (0024_etsy_todos.sql). The database decides who may do what, and fills in who did it and when. */
+/**
+ * To-dos and workflows (0024_etsy_todos.sql), private per person since 0025_etsy_private_todos.sql: a manager only ever receives
+ * their own, the owner everything. The database decides that, not this page, and fills in who did what and when.
+ */
 export interface Todo {
   id: number; title: string; notes: string
   assigned_to: string | null
   /** A calendar day, 2026-12-28. */
   due_on: string | null
   receipt_id: number | null; listing_id: number | null
-  /** Null when a workflow made it. */
   created_by: string | null
+  /** A workflow of `created_by` made it. */
+  by_workflow: boolean
   created_at: string
   done_at: string | null
   /** Null on a finished to-do means it was ticked off by itself. */
@@ -28,19 +32,21 @@ export interface Workflow {
   assigned_to: string | null
   auto_done: boolean
   enabled: boolean
+  /** Null: the owner, before 0025. */
+  made_by: string | null
 }
-export type WorkflowDraft = Omit<Workflow, 'id'>
+export type WorkflowDraft = Omit<Workflow, 'id' | 'made_by'>
 
 type Problem = { message: string; code?: string } | null
 function check(error: Problem) {
   if (!error) return
-  if (['PGRST205', 'PGRST202', '42P01', '42883'].includes(error.code ?? '')) throw new NotSetUp()
+  if (['PGRST205', 'PGRST204', 'PGRST202', '42P01', '42703', '42883'].includes(error.code ?? '')) throw new NotSetUp()
   // 23514: a rule of the tables, such as someone who just left the team
   throw new Error(error.code === '23514' && !error.message.includes('violates') ? error.message : 'That didn’t work. Try again.')
 }
 
 export interface TodoData { todos: Todo[]; team: Member[]; me: string | null }
-const COLUMNS = 'id,title,notes,assigned_to,due_on,receipt_id,listing_id,created_by,created_at,done_at,done_by'
+const COLUMNS = 'id,title,notes,assigned_to,due_on,receipt_id,listing_id,created_by,by_workflow,created_at,done_at,done_by'
 
 /** Every open to-do (at most 1,000) and the 100 finished last. */
 export async function loadTodos(): Promise<TodoData> {
@@ -69,7 +75,7 @@ export async function setDone(id: number, done: boolean) {
 export async function deleteTodo(id: number) { check((await db().from('etsy_todos').delete().eq('id', id)).error) }
 
 export async function loadWorkflows(): Promise<Workflow[]> {
-  const { data, error } = await db().from('etsy_workflows').select('id,kind,steps,amount,days,due_days,assigned_to,auto_done,enabled').order('id')
+  const { data, error } = await db().from('etsy_workflows').select('id,kind,steps,amount,days,due_days,assigned_to,auto_done,enabled,made_by').order('id')
   check(error)
   return data as Workflow[]
 }
@@ -93,7 +99,7 @@ export function dueLabel(due: string, now: Date): { text: string; tone?: 'warn' 
 }
 
 export type TodoFilter = 'mine' | 'open' | 'done'
-/** "Mine" includes what nobody has been given yet, so it can't be overlooked. Earliest due date first, then oldest. */
+/** "Mine" includes what nobody has been given yet, which only the owner receives, so it can't be overlooked. Earliest due date first, then oldest. */
 export function pickTodos(todos: Todo[], f: TodoFilter, me: string | null): Todo[] {
   if (f === 'done') return todos.filter((t) => t.done_at).sort((a, b) => b.done_at!.localeCompare(a.done_at!))
   return todos.filter((t) => !t.done_at && (f === 'open' || !t.assigned_to || t.assigned_to === me))
@@ -133,4 +139,29 @@ export function checkWorkflow(d: WorkflowDraft): { error: string } | { draft: Wo
   const needs = d.kind === 'ship_soon' || d.kind === 'low_stock'
   if (needs && (d.amount === null || !Number.isInteger(d.amount) || d.amount < 0 || d.amount > 999)) return { error: 'Enter a whole number from 0 to 999.' }
   return { draft: { ...d, steps, amount: needs ? d.amount : null, days: d.kind === 'weekly' ? d.days : [], due_days: d.kind === 'ship_soon' ? null : d.due_days, auto_done: d.kind !== 'weekly' && d.auto_done } }
+}
+
+/** Reminder emails (0025). Everyone reads and saves only their own row. */
+export interface ReminderDraft { enabled: boolean; include: 'due' | 'soon' | 'all'; hour: number; days: number[] }
+export interface Reminders extends ReminderDraft { sent_at: string | null; problem: string | null }
+export const DEFAULT_REMINDERS: ReminderDraft = { enabled: false, include: 'due', hour: 8, days: [1, 2, 3, 4, 5] }
+export const INCLUDE: [ReminderDraft['include'], string][] = [['due', 'Due today or late'], ['soon', 'Late, or due in the next 3 days'], ['all', 'Everything that is open']]
+export const hourLabel = (h: number) => `${h % 12 || 12}:00 ${h < 12 ? 'AM' : 'PM'}`
+
+export async function loadReminders(): Promise<{ row: Reminders | null; email: string }> {
+  const [{ data, error }, session] = await Promise.all([db().from('etsy_reminders').select('enabled,include,hour,days,sent_at,problem').limit(1), db().auth.getSession()])
+  check(error)
+  return { row: (data as Reminders[])[0] ?? null, email: session.data.session?.user.email ?? '' }
+}
+export async function saveReminders(d: ReminderDraft) {
+  const { data: s } = await db().auth.getSession()
+  const { data, error } = await db().from('etsy_reminders').upsert({ user_id: s.session?.user.id, ...d, tz: Intl.DateTimeFormat().resolvedOptions().timeZone }, { onConflict: 'user_id' }).select('user_id')
+  check(error); changed(data)
+}
+/** The server sends it to the signed-in person's own address, whatever the page says. */
+export async function testReminder(): Promise<{ sent_to?: string; error?: string }> {
+  const { data } = await db().auth.getSession()
+  const r = await fetch('/api/etsy/reminders', { method: 'POST', headers: { authorization: `Bearer ${data.session?.access_token ?? ''}` } }).catch(() => null)
+  const j = r && ((await r.json().catch(() => null)) as { sent_to?: string; error?: string } | null)
+  return j && (j.sent_to || j.error) ? j : { error: 'Couldn’t reach the server. Try again in a minute.' }
 }

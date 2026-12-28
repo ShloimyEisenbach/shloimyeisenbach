@@ -68,7 +68,7 @@ export async function orderMail(env: Env, access: EtsyAccess, id: number, settin
 }
 
 /** Error codes from https://developers.cloudflare.com/email-service/api/send-emails/workers-api/ */
-function sendProblem(e: unknown): PrinterError {
+export function sendProblem(e: unknown): PrinterError {
   const code = String((e as { code?: unknown } | null)?.code ?? ''), message = e instanceof Error ? e.message : ''
   if (code === 'E_RECIPIENT_NOT_ALLOWED' || code === 'E_RECIPIENT_PLAN_RESTRICTED' || /not (a )?verified/i.test(message) && !code.startsWith('E_SENDER')) return new PrinterError('failed', 'This address isn’t confirmed in Cloudflare yet. Its owner has to press the link in Cloudflare’s confirmation email.')
   if (code.startsWith('E_SENDER')) return new PrinterError('failed', 'Email sending isn’t set up for shloimyeisenbach.com in Cloudflare yet.')
