@@ -527,6 +527,16 @@ update public.etsy_todos set assigned_to = '00000000-0000-0000-0000-000000000005
 insert into public.etsy_todo_comments (todo_id, body) select id, 'Now yours' from talk where title = 'Talk 4';
 select pg_temp.be('5');
 do $$ begin if (select array_agg(body order by id) from public.etsy_todo_comments) <> array['Owner on Talk 5', 'Now yours'] then raise exception 'FAIL: comments passed on with the to-do'; end if; end $$;
+-- A full conversation with the person before neither shows nor gets in the way
+reset role;
+reset request.jwt.claim.sub;
+insert into public.etsy_todo_comments (todo_id, body, created_by, for_user) select id, 'Old', '00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000004' from talk cross join generate_series(1, 200) where title = 'Talk 4';
+set role authenticated;
+select pg_temp.be('5');
+insert into public.etsy_todo_comments (todo_id, body) select id, 'First from 5' from talk where title = 'Talk 4';
+do $$ begin
+  begin insert into public.etsy_todo_comments (todo_id, body) select id, 'x' from talk cross join generate_series(1, 200) where title = 'Talk 4'; raise exception 'FAIL: no limit on comments'; exception when check_violation then null; end;
+end $$;
 select pg_temp.be('4');
 do $$ declare n int; begin
   delete from public.etsy_todo_comments; get diagnostics n = row_count;

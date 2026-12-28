@@ -78,9 +78,10 @@ begin
   if me is null then return new; end if;
   new.created_by := me; new.created_at := now(); new.body := btrim(new.body);
   new.for_user := (select assigned_to from etsy_todos where id = new.todo_id);
+  -- Counts only what this person can see, so an earlier conversation with somebody else neither shows nor uses up the room.
   -- Only said to someone who may comment here; everybody else is refused by the policy below, whatever the to-do holds
-  if (is_admin() or new.for_user = me) and (select count(*) from etsy_todo_comments where todo_id = new.todo_id) >= 200 then
-    raise exception 'This to-do has 200 comments, which is the most it can hold.' using errcode = 'check_violation';
+  if (is_admin() or new.for_user = me) and (select count(*) from etsy_todo_comments where todo_id = new.todo_id and for_user is not distinct from new.for_user) >= 200 then
+    raise exception 'There can be up to 200 comments here. Delete one first.' using errcode = 'check_violation';
   end if;
   return new;
 end $$;
