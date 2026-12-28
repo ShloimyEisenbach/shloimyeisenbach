@@ -19,6 +19,7 @@ import { onRequestPost as shortCreate, openShortLink } from '../functions/api/sh
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
 import { json, type Env } from '../functions/_lib'
 import { afterAdmin, guard, trustHandler } from '../functions/_guard'
+import { runEtsySync } from '../functions/_etsy-sync'
 
 type Handler = (ctx: any) => Promise<Response> | Response
 const routes: Record<string, Partial<Record<string, Handler>>> = {
@@ -55,5 +56,9 @@ export default {
     if (url.pathname.startsWith('/api/')) return json({ error: 'Not found' }, 404)
     // Detail pages: serve the app shell with real title/description/preview tags injected
     return middleware(context as never)
+  },
+  /** Runs on the timer in wrangler.toml ([triggers]) */
+  async scheduled(event: ScheduledController, env: Env): Promise<void> {
+    await runEtsySync(env, Math.floor(event.scheduledTime / 1000))
   },
 } satisfies ExportedHandler<Env>

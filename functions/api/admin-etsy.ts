@@ -55,11 +55,18 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
     if (action === 'update_listing') {
       const r = await updateListing(env, body)
+      if ('listing' in r.body) {
+        // Keep the synced copy in step. If this fails, the next sync puts it right, and the change is already on Etsy.
+        const { listing_id, title, state, quantity, price } = r.body.listing
+        await etsyDb(env, `etsy_listings?listing_id=eq.${listing_id}`, { method: 'PATCH', prefer: 'return=minimal', body: { title, state, quantity, price } }).catch(() => {})
+      }
       return answer(r.body, r.status)
     }
 
     if (action === 'disconnect') {
       await etsyDb(env, 'etsy_connection?id=eq.1', { method: 'DELETE', prefer: 'return=minimal' })
+      // Also remove the orders and listings the sync copied. "setup" means migration 0018 isn't there, so nothing was copied.
+      await etsyDb(env, 'rpc/etsy_clear_synced', { method: 'POST', body: {} }).catch((e) => { if (!(e instanceof EtsyError && e.code === 'setup')) throw e })
       return answer({ ok: true })
     }
     return answer({ error: 'Unknown action.' }, 400)

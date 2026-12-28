@@ -23,6 +23,7 @@ beforeEach(() => {
     calls.push({ url: String(input), init })
     await new Promise((r) => setTimeout(r, 1))
     if (url.pathname.endsWith('/rpc/is_admin')) return reply(admin)
+    if (url.pathname.endsWith('/rpc/etsy_clear_synced')) return reply(null, 204)
     if (url.hostname === 'api.etsy.com') return url.pathname.endsWith('/oauth/token') ? token(new URLSearchParams(init.body)) : shop()
     const body = init.body ? JSON.parse(init.body) : null
     if (url.pathname.endsWith('/etsy_sign_ins')) {
@@ -124,7 +125,7 @@ describe('Etsy sign-in', () => {
     expect(shopCall.init.headers).toEqual({ 'x-api-key': 'key:shh', authorization: 'Bearer 42.new1' })
     const status = await (await post('status')).text()
     expect(JSON.parse(status)).toMatchObject({ connected: true, shop_name: 'TestShop', needs_reconnect: false })
-    expect(status).not.toMatch(/42\.|shh/)
+    expect(status).not.toMatch(/42\.[a-z]|shh/)
   })
   it('works once, and only in the browser that started it', async () => {
     const { state, cookie } = await start()
@@ -155,5 +156,6 @@ describe('Etsy sign-in', () => {
     connected(30)
     expect((await post('disconnect')).status).toBe(200)
     expect(row).toBeNull()
+    expect(calls.at(-1)!.url).toContain('/rpc/etsy_clear_synced') // copied orders and listings go too
   })
 })

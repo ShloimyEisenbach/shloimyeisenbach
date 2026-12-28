@@ -4,16 +4,18 @@ import { onRequestPost as adminEtsy } from '../functions/api/admin-etsy'
 
 const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', SUPABASE_SERVICE_ROLE_KEY: 'service', SITE_URL: 'https://site.test', ETSY_KEYSTRING: 'key', ETSY_SHARED_SECRET: 'shh' } as any
 let admin: boolean, listing: any, inventory: any, writes: { method: string; path: string; body: string; type: string }[]
+let copy: any, copyWorks: boolean
 let refuse: (method: string) => number | undefined
 
 beforeEach(() => {
-  admin = true; writes = []; refuse = () => undefined
+  admin = true; writes = []; copy = null; copyWorks = true; refuse = () => undefined
   listing = { listing_id: 5, shop_id: 7, title: 'Bob&#39;s mug', state: 'active', quantity: 14, price: { amount: 2400, divisor: 100, currency_code: 'USD' }, views: 9, num_favorers: 3, url: 'https://www.etsy.com/listing/5', has_variations: false }
   inventory = { products: [{ product_id: 1, sku: 'MUG', is_deleted: false, property_values: [], offerings: [{ offering_id: 2, is_deleted: false, is_enabled: true, quantity: 14, readiness_state_id: 88, price: { amount: 2400, divisor: 100, currency_code: 'USD' } }] }], price_on_property: [], quantity_on_property: [], sku_on_property: [] }
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init: any = {}) => {
     const url = new URL(String(input)), method = init.method || 'GET', reply = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status })
     if (url.pathname.endsWith('/rpc/is_admin')) return reply(admin)
     if (url.pathname.endsWith('/etsy_connection')) return reply([{ shop_id: 7, access_token: '42.a', refresh_token: '42.r', access_expires_at: new Date(Date.now() + 3600_000).toISOString(), needs_reconnect: false, version: 1 }])
+    if (url.pathname.endsWith('/etsy_listings')) { copy = { at: url.search, ...JSON.parse(init.body) }; return new Response(null, { status: copyWorks ? 204 : 500 }) }
     if (url.origin !== 'https://api.etsy.com') throw new Error(`unexpected ${url}`)
     const bad = refuse(method); if (bad) return reply({ error: 'secret detail' }, bad)
     if (method === 'GET') return reply(url.pathname.endsWith('/inventory') ? inventory : listing)
@@ -40,6 +42,15 @@ describe('saving an Etsy listing', () => {
     expect(writes).toHaveLength(1)
     expect(writes[0]).toMatchObject({ method: 'PUT', path: '/v3/application/listings/5/inventory?legacy=false', type: 'application/json' })
     expect(JSON.parse(writes[0].body)).toEqual({ products: [{ sku: 'MUG', property_values: [], offerings: [{ price: 26.5, quantity: 14, is_enabled: true, readiness_state_id: 88 }] }], price_on_property: [], quantity_on_property: [], sku_on_property: [], readiness_state_on_property: [] })
+  })
+  it('updates the synced copy after a save, and a problem there doesn’t undo the save', async () => {
+    await save({ price: 2650 })
+    expect(copy).toEqual({ at: '?listing_id=eq.5', title: "Bob's mug", state: 'active', quantity: 14, price: 2650 })
+    copyWorks = false
+    expect((await save({ price: 2700 }, { expected: { ...expected, price: 2650 } })).status).toBe(200)
+    copy = null
+    expect((await save({ price: 2800 })).status).toBe(409)
+    expect(copy).toBeNull()
   })
   it('changes only the title when only the title changed', async () => {
     expect((await save({ title: ' New & better mug ' })).listing.title).toBe('New & better mug')

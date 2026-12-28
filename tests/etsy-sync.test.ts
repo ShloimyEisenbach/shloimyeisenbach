@@ -1,0 +1,184 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+const access = vi.hoisted(() => ({ get: vi.fn() }))
+vi.mock('../functions/_etsy', async (original) => ({ ...(await original<object>()), getEtsyAccess: access.get }))
+import { EtsyError } from '../functions/_etsy'
+import { LISTING_STATES, listingRow, MAX_PAGES, nextListings, nextOrders, orderRow, PAGE, runEtsySync, type Receipt } from '../functions/_etsy-sync'
+
+const NOW = 1_800_000_000
+const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_SERVICE_ROLE_KEY: 'k', ASSETS: { fetch } } as never
+const usd = (amount: number, divisor = 100) => ({ amount, divisor, currency_code: 'USD' })
+const receipt = {
+  receipt_id: 1, status: 'Paid', is_paid: true, is_shipped: false, country_iso: 'US', created_timestamp: NOW - 5000, updated_timestamp: NOW - 4000,
+  grandtotal: usd(1234), subtotal: usd(1000), total_shipping_cost: usd(234),
+  name: 'Jane Buyer', buyer_email: 'jane@example.com', first_line: '1 Main St', formatted_address: 'Jane Buyer 1 Main St', message_from_buyer: 'please hurry', buyer_user_id: 555,
+  transactions: [{ transaction_id: 7, listing_id: 9, title: 'Mom&#39;s mug', quantity: 2, price: usd(500), expected_ship_date: NOW + 100, variations: [{ formatted_value: 'Engrave: Jane' }] }],
+}
+const at = { run: 'r1', orders_since: NOW - 10000, orders_offset: 0, listings_state: 'expired', listings_offset: 0 }
+
+/** Stands in for Etsy and Supabase; returns what the sync saved, by function name. */
+function world({ place = at as typeof at | null, receipts = [receipt] as unknown[], receiptStatus = 200, status = [] as unknown[] | null } = {}) {
+  const saved: Record<string, any> = {}, asked: { url: URL; headers: any }[] = []
+  vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
+    const url = new URL(u)
+    if (url.host === 'x.supabase.co') {
+      const fn = url.pathname.split('/').pop()!
+      if (!init.body) return status ? Response.json(status) : new Response('{}', { status: 403 })
+      saved[fn] = JSON.parse(init.body as string)
+      return fn === 'etsy_sync_finish' ? new Response(null, { status: 204 }) : Response.json(fn === 'etsy_sync_begin' ? place : true)
+    }
+    asked.push({ url, headers: init.headers })
+    if (url.pathname.endsWith('/receipts')) return receiptStatus === 200 ? Response.json({ results: receipts }) : new Response('secret detail', { status: receiptStatus })
+    return Response.json({ results: [{ listing_id: 9, title: 'Mug', price: usd(500), url: 'https://www.etsy.com/listing/9' }] })
+  }))
+  return { saved, asked }
+}
+afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks(); access.get.mockReset() })
+
+describe('etsy sync', () => {
+  it('does nothing until Etsy is connected', async () => {
+    access.get.mockResolvedValue(null)
+    const { saved, asked } = world()
+    await runEtsySync(env, NOW)
+    expect(saved).toEqual({}); expect(asked).toEqual([])
+  })
+  it('records on the dashboard that Etsy needs a new sign-in', async () => {
+    access.get.mockRejectedValue(new EtsyError('reconnect', 'x'))
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { saved, asked } = world()
+    await runEtsySync(env, NOW)
+    expect(saved.etsy_sync_status.last_error).toMatch(/sign in again/); expect(asked).toEqual([])
+  })
+  it('steps aside while another run is going', async () => {
+    access.get.mockResolvedValue({ accessToken: 't', shopId: 77, apiKey: 'a:b' })
+    const { saved, asked } = world({ place: null })
+    await runEtsySync(env, NOW)
+    expect(Object.keys(saved)).toEqual(['etsy_sync_begin']); expect(asked).toEqual([])
+  })
+  it('saves orders and listings with the place to continue from, and no buyer details', async () => {
+    access.get.mockResolvedValue({ accessToken: 't', shopId: 77, apiKey: 'a:b' })
+    const { saved, asked } = world()
+    await runEtsySync(env, NOW)
+    expect(asked[0].url.pathname).toBe('/v3/application/shops/77/receipts')
+    expect(asked[0].url.searchParams.get('min_last_modified')).toBe(String(NOW - 10000))
+    expect(asked[0].headers).toMatchObject({ 'x-api-key': 'a:b', authorization: 'Bearer t' })
+    expect(saved.etsy_sync_save_orders).toMatchObject({ p_run: 'r1', p_done: true, p_offset: 0, p_since: NOW - 4001 })
+    expect(saved.etsy_sync_save_listings).toMatchObject({ p_state: 'active', p_offset: 0, p_done: true })
+    expect(saved.etsy_sync_finish.p_error).toBeNull()
+    expect(JSON.stringify(saved)).not.toMatch(/Jane|jane@|Main St|hurry|555/)
+  })
+  it('still saves listings when orders fail, and keeps Etsy’s answer out of the message', async () => {
+    access.get.mockResolvedValue({ accessToken: 't', shopId: 77, apiKey: 'a:b' })
+    vi.spyOn(console, 'error').mockImplementation(() => {})
+    const { saved } = world({ receiptStatus: 429 })
+    await runEtsySync(env, NOW)
+    expect(saved.etsy_sync_save_orders).toBeUndefined()
+    expect(saved.etsy_sync_save_listings).toBeDefined()
+    expect(saved.etsy_sync_finish.p_error).toMatch(/^Orders: .*request limit/)
+    expect(saved.etsy_sync_finish.p_error).not.toContain('secret')
+  })
+  it('reads amounts, dates and titles', () => {
+    expect(orderRow(receipt as Receipt)).toMatchObject({ status: 'paid', grand_total: 1234, item_count: 2, ship_country: 'US', ship_by: new Date((NOW + 100) * 1000).toISOString(), items: [{ title: "Mom's mug", price: 500 }] })
+    expect(listingRow({ listing_id: 1, price: { amount: 1500, divisor: 1, currency_code: 'JPY' }, url: 'javascript:alert(1)' }, 'draft')).toMatchObject({ price: 150000, currency: 'JPY', state: 'draft', url: null })
+  })
+})
+
+describe('etsy sync every 2 hours', () => {
+  const ok = { accessToken: 't', shopId: 77, apiKey: 'a:b' }
+  const ago = (min: number) => new Date((NOW - min * 60) * 1000).toISOString()
+  it('leaves Etsy alone once this hour’s copy is complete', async () => {
+    access.get.mockResolvedValue(ok)
+    const { saved, asked } = world({ status: [{ shop_id: 77, orders_checked_at: ago(10), listings_checked_at: ago(10) }] })
+    await runEtsySync(env, NOW)
+    expect(saved).toEqual({}); expect(asked).toEqual([])
+  })
+  it('starts again two hours later, and for another shop', async () => {
+    access.get.mockResolvedValue(ok)
+    for (const status of [[{ shop_id: 77, orders_checked_at: ago(70), listings_checked_at: ago(70) }], [{ shop_id: 5, orders_checked_at: ago(1), listings_checked_at: ago(1) }]]) {
+      const { saved } = world({ status })
+      await runEtsySync(env, NOW)
+      expect(saved.etsy_sync_save_orders).toBeDefined(); expect(saved.etsy_sync_save_listings).toBeDefined()
+    }
+  })
+  it('repeats only the half that failed', async () => {
+    access.get.mockResolvedValue(ok)
+    const { saved } = world({ status: [{ shop_id: 77, orders_checked_at: null, listings_checked_at: ago(10) }] })
+    await runEtsySync(env, NOW)
+    expect(saved.etsy_sync_save_orders).toBeDefined(); expect(saved.etsy_sync_save_listings).toBeUndefined()
+  })
+  it('runs once an hour at most when the status can’t be read', async () => {
+    access.get.mockResolvedValue(ok)
+    const hour = NOW - (NOW % 3600)
+    let w = world({ status: null }); await runEtsySync(env, hour); expect(w.asked.length).toBeGreaterThan(0)
+    w = world({ status: null }); await runEtsySync(env, hour + 600); expect(w.asked).toEqual([])
+  })
+  it('imports a whole shop over a few tries, within Cloudflare’s 50 requests per run', async () => {
+    access.get.mockResolvedValue(ok)
+    const shopOrders = Array.from({ length: 730 }, (_, i) => ({ receipt_id: i, created_timestamp: NOW - 100000 + i * 60, updated_timestamp: NOW - 100000 + i * 60 }))
+    const shopListings: Record<string, number> = { active: 620, sold_out: 10, inactive: 0, draft: 3, expired: 50 }
+    const orders = new Set<number>(), listings = new Set<string>()
+    const place = { orders_since: 0, orders_offset: 0, listings_state: 'active', listings_offset: 0 }
+    const status = { shop_id: 77, orders_checked_at: null as string | null, listings_checked_at: null as string | null }
+    let clock = NOW, requests = 0
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
+      requests++
+      const url = new URL(u), q = url.searchParams, fn = url.pathname.split('/').pop()!
+      if (url.host !== 'x.supabase.co') {
+        const from = Number(q.get('offset')), n = Number(q.get('limit'))
+        if (fn === 'receipts') return Response.json({ results: shopOrders.filter((o) => o.updated_timestamp >= Number(q.get('min_last_modified'))).slice(from, from + n) })
+        return Response.json({ results: Array.from({ length: shopListings[q.get('state')!] }, (_, i) => ({ listing_id: i, state: q.get('state') })).slice(from, from + n) })
+      }
+      if (!init.body) return Response.json([status])
+      const b = JSON.parse(init.body as string), at = new Date(clock * 1000).toISOString()
+      if (fn === 'etsy_sync_begin') return Response.json({ run: 'r', ...place })
+      if (fn === 'etsy_sync_save_orders') { b.p_rows.forEach((o: any) => orders.add(o.receipt_id)); Object.assign(place, { orders_since: b.p_since, orders_offset: b.p_offset }); if (b.p_done) status.orders_checked_at = at }
+      if (fn === 'etsy_sync_save_listings') { b.p_rows.forEach((l: any) => listings.add(l.state + l.listing_id)); Object.assign(place, { listings_state: b.p_state, listings_offset: b.p_offset }); if (b.p_done) status.listings_checked_at = at }
+      return fn === 'etsy_sync_finish' ? new Response(null, { status: 204 }) : Response.json(true)
+    }))
+    for (let tries = 0; tries < 6; tries++, clock += 600) { // the six tries in one hour
+      requests = 0
+      await runEtsySync(env, clock)
+      expect(requests).toBeLessThanOrEqual(2 * (MAX_PAGES.orders + MAX_PAGES.listings) + 3)
+    }
+    expect(orders.size).toBe(730); expect(listings.size).toBe(683)
+    expect(requests).toBe(1) // finished: the last try only looked at the status
+    expect(2 * (MAX_PAGES.orders + MAX_PAGES.listings) + 3).toBeLessThan(45) // leaves room for renewing the sign-in
+  })
+})
+
+describe('etsy sync paging', () => {
+  const page = (n: number, t: (i: number) => number) => Array.from({ length: n }, (_, i) => ({ receipt_id: i, updated_timestamp: t(i) }))
+  it('moves forward by change time', () => {
+    expect(nextOrders(page(PAGE, (i) => 1000 + i), 500, 0, NOW)).toEqual({ since: 1000 + PAGE - 2, offset: 0, done: false })
+  })
+  it('counts rows when a whole page changed in the same second', () => {
+    const a = nextOrders(page(PAGE, () => 1000), 500, 0, NOW)
+    expect(a).toEqual({ since: 999, offset: 0, done: false })
+    expect(nextOrders(page(PAGE, () => 1000), 999, 0, NOW)).toEqual({ since: 999, offset: PAGE / 2, done: false })
+  })
+  it('reads every order of a bulk update, even when some change again between runs', () => {
+    const shop = page(130, () => 1000), seen = new Set<number>()
+    let at = { since: 500, offset: 0, done: false }
+    for (let run = 0; !at.done; run++) {
+      expect(run).toBeLessThan(20)
+      const found = shop.filter((r) => r.updated_timestamp >= at.since).sort((a, b) => a.updated_timestamp - b.updated_timestamp || a.receipt_id - b.receipt_id).slice(at.offset, at.offset + PAGE)
+      found.forEach((r) => seen.add(r.receipt_id))
+      at = nextOrders(found, at.since, at.offset, NOW)
+      for (const i of [0, 1, 2]) shop[run * 3 + i].updated_timestamp = 1100 + run
+    }
+    expect(seen.size).toBe(130)
+  })
+  it('re-reads the last minutes, also after full pages of recent changes', () => {
+    const busy = nextOrders(page(PAGE, (i) => NOW - 100 + i), 500, 0, NOW)
+    expect(nextOrders(page(3, () => NOW - 51), busy.since, busy.offset, NOW)).toEqual({ since: NOW - 600, offset: 0, done: true })
+    expect(nextOrders(page(1, () => NOW), 500, 0, NOW)).toEqual({ since: NOW - 600, offset: 0, done: true })
+    expect(nextOrders([], 500, PAGE, NOW)).toEqual({ since: 500, offset: 0, done: true })
+  })
+  it('goes through every listing state, then starts over', () => {
+    let s = { state: LISTING_STATES[0], offset: 0, done: false }
+    s = nextListings(PAGE, s.state, 0); expect(s).toEqual({ state: 'active', offset: PAGE, done: false })
+    const seen: string[] = []
+    do { seen.push(s.state); s = nextListings(0, s.state, 0) } while (!s.done)
+    expect(seen).toEqual(LISTING_STATES); expect(s.state).toBe('active')
+  })
+})
