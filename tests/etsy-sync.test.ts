@@ -275,6 +275,24 @@ describe('etsy ads', () => {
     expect(asked.filter((a) => a.url.pathname.endsWith('/ledger-entries'))).toHaveLength(2)
     expect(saved.etsy_sync_save_ads.p_rows).toHaveLength(1)
   })
+  it('keeps its place between runs when the oldest days are too busy for one run', async () => {
+    access.get.mockResolvedValue(ok)
+    const lines = Array.from({ length: 1000 }, (_, i) => ({ ...line({ ledger_type: 'prolist' }), entry_id: i, created_timestamp: NOW - 175 * 86400 + i }))
+    let ads = { checked_at: null as string | null, since: 0, skip: 0 }, clock = NOW
+    const seen = new Set<number>()
+    vi.stubGlobal('fetch', vi.fn(async (u: string, init: RequestInit) => {
+      const url = new URL(u), q = url.searchParams, fn = url.pathname.split('/').pop()!, time = new Date(clock * 1000).toISOString()
+      if (fn === 'etsy_ads_sync') return Response.json([ads])
+      if (fn === 'etsy_sync_status') return Response.json([{ shop_id: 77, orders_checked_at: time, listings_checked_at: time }])
+      if (fn === 'ledger-entries') return Response.json({ results: lines.filter((l) => l.created_timestamp >= Number(q.get('min_created')) && l.created_timestamp <= Number(q.get('max_created'))).slice(Number(q.get('offset')), Number(q.get('offset')) + 100) })
+      if (fn === 'etsy_sync_begin') return Response.json(at)
+      const b = JSON.parse(init.body as string)
+      if (fn === 'etsy_sync_save_ads') { b.p_rows.forEach((r: any) => seen.add(r.entry_id)); ads = { since: b.p_since, skip: b.p_skip, checked_at: b.p_done ? time : null } }
+      return Response.json(true)
+    }))
+    for (let tries = 0; tries < 6; tries++, clock += 600) await runEtsySync(env, clock)
+    expect(seen.size).toBe(1000); expect(ads.checked_at).not.toBeNull()
+  })
   it('still copies orders and listings when the payment account can’t be read', async () => {
     access.get.mockResolvedValue(ok)
     vi.spyOn(console, 'error').mockImplementation(() => {})
