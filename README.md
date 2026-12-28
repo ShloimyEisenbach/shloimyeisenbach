@@ -140,7 +140,7 @@ The site asks Etsy for permission to read orders, listings and shop details, and
 The dashboard has its own address, `https://shop.shloimyeisenbach.com` (set in `src/lib/etsyHost.ts`). The same Worker serves it, but there it shows only the dashboard. Managers are not admins: the database lets them read the copied Etsy tables and nothing else, and the server lets them change listings only if you allow it for that person.
 
 1. Run `supabase/migrations/0019_etsy_managers.sql` in the Supabase SQL Editor, after 0017 and 0018.
-2. In Cloudflare, open **Workers & Pages → shloimyeisenbach → Settings → Domains & Routes → Add → Custom Domain** and enter `shop.shloimyeisenbach.com`. Cloudflare creates the DNS record and certificate. Leave `SITE_URL` as it is.
+2. In Cloudflare, open **Workers & Pages → shloimyeisenbach → Domains → + Add Domain**, enter `shop.shloimyeisenbach.com`, and under **Enable for** choose **Production and Preview**. (With only Preview, the address shows “There is nothing here yet”.) Cloudflare creates the DNS record and certificate. Leave `SITE_URL` as it is.
 3. In Supabase, open **Authentication → URL Configuration** and add `https://shop.shloimyeisenbach.com/` to **Redirect URLs**, so invite and password emails open the dashboard.
 4. Invite people at `/admin/settings` on the main domain, under **Etsy managers**. Connecting Etsy itself also stays there.
 
