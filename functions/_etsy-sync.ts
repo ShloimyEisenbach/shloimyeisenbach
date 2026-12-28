@@ -58,12 +58,14 @@ export function listingRow(l: Listing, state: string) {
  * Where to continue after a page of orders, sorted by oldest change first. Moving the start time forward
  * (rather than only counting rows) means an order that changes mid-way can't push another one out of view.
  * Counting is used only when a whole page changed in the same second, e.g. a bulk "mark as shipped".
+ * Then each page repeats half of the one before, so orders that change again between two runs, and so
+ * leave the front of the line, don't pull unread ones past the place we continue from.
  */
 export function nextOrders(page: Receipt[], since: number, offset: number, now: number) {
   const done = page.length < PAGE
   const last = page.length ? updatedAt(page[page.length - 1]) - 1 : since
   if (done) return { since: Math.max(since, Math.min(last, now - RECHECK)), offset: 0, done }
-  return last > since ? { since: last, offset: 0, done } : { since, offset: offset + page.length, done }
+  return last > since ? { since: last, offset: 0, done } : { since, offset: offset + PAGE / 2, done }
 }
 
 /** Where to continue after a page of listings. Etsy lists one state at a time; after the last one the pass starts over. */

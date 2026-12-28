@@ -90,7 +90,19 @@ describe('etsy sync paging', () => {
   it('counts rows when a whole page changed in the same second', () => {
     const a = nextOrders(page(PAGE, () => 1000), 500, 0, NOW)
     expect(a).toEqual({ since: 999, offset: 0, done: false })
-    expect(nextOrders(page(PAGE, () => 1000), 999, 0, NOW)).toEqual({ since: 999, offset: PAGE, done: false })
+    expect(nextOrders(page(PAGE, () => 1000), 999, 0, NOW)).toEqual({ since: 999, offset: PAGE / 2, done: false })
+  })
+  it('reads every order of a bulk update, even when some change again between runs', () => {
+    const shop = page(130, () => 1000), seen = new Set<number>()
+    let at = { since: 500, offset: 0, done: false }
+    for (let run = 0; !at.done; run++) {
+      expect(run).toBeLessThan(20)
+      const found = shop.filter((r) => r.updated_timestamp >= at.since).sort((a, b) => a.updated_timestamp - b.updated_timestamp || a.receipt_id - b.receipt_id).slice(at.offset, at.offset + PAGE)
+      found.forEach((r) => seen.add(r.receipt_id))
+      at = nextOrders(found, at.since, at.offset, NOW)
+      for (const i of [0, 1, 2]) shop[run * 3 + i].updated_timestamp = 1100 + run
+    }
+    expect(seen.size).toBe(130)
   })
   it('re-reads the last minutes and never moves back', () => {
     expect(nextOrders(page(1, () => NOW), 500, 0, NOW)).toEqual({ since: NOW - 600, offset: 0, done: true })
