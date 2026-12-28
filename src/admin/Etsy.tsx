@@ -323,7 +323,7 @@ export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolea
           </p>
           {owner && shop && <SyncNow onSynced={load} />}
         </div>
-        {shop?.sync && <div className="w-full sm:w-[27rem]"><Seg label="View" value={view} onChange={go} options={views} /></div>}
+        {shop?.sync && <div className="w-full sm:w-[32rem] [&_button]:whitespace-nowrap max-sm:[&_button]:basis-[30%]"><Seg label="View" value={view} onChange={go} options={views} /></div>}
       </div>
       {err === 'setup' ? <Notice>Run <b className="font-[620]">supabase/migrations/0018_etsy_sync.sql</b> in the Supabase SQL Editor, then refresh this page.</Notice>
         : err === 'failed' ? <Notice><span>Couldn’t load your shop{shop && ', so this may be out of date'}. <button className="underline" onClick={load}>Try again</button></span></Notice> : null}
