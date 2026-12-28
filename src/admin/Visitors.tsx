@@ -31,7 +31,7 @@ export const pageName = (p: string | null) => {
 export const ACTION: Record<string, string> = { save: 'Saved to account', tool: 'Opened tool', download: 'Downloaded', share: 'Shared', play: 'Played video', link: 'Tapped link', contact: 'Sent a message', search: 'Searched' }
 export const DEVICE: Record<string, string> = { mobile: 'Phone', tablet: 'Tablet', desktop: 'Computer' }
 
-function Bars({ rows, label, value, max }: { rows: unknown[]; label: (r: never) => React.ReactNode; value: (r: never) => number; max?: number }) {
+export function Bars({ rows, label, value, max }: { rows: unknown[]; label: (r: never) => React.ReactNode; value: (r: never) => number; max?: number }) {
   const m = max ?? Math.max(1, ...rows.map((r) => value(r as never)))
   return (
     <ul className="grid gap-2">
@@ -46,7 +46,7 @@ function Bars({ rows, label, value, max }: { rows: unknown[]; label: (r: never) 
   )
 }
 
-function Card({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
+export function Card({ title, children, className }: { title: string; children: React.ReactNode; className?: string }) {
   return <section className={cn('tile rounded-2xl p-4 sm:p-5', className)}><h2 className="mb-3 font-[620]">{title}</h2>{children}</section>
 }
 
