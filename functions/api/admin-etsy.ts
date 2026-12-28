@@ -64,8 +64,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
     if (action === 'update_listing') {
       const r = await updateListing(env, body)
-      if ('listing' in r.body) {
-        // Keep the synced copy in step. If this fails, the next sync puts it right, and the change is already on Etsy.
+      if (r.body.listing) {
+        // Keep the synced copy in step, also when a refusal brought back newer values. If this fails, the next sync puts it right, and the change is already on Etsy.
         const { listing_id, title, state, quantity, price } = r.body.listing
         await etsyDb(env, `etsy_listings?listing_id=eq.${listing_id}`, { method: 'PATCH', prefer: 'return=minimal', body: { title, state, quantity, price } }).catch(() => {})
       }

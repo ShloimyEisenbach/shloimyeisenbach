@@ -1,15 +1,18 @@
-import { useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Seg } from '@/tools/kit'
 import { cn } from '@/lib/utils'
-import { Bars, Card, countryName, flag } from './Visitors'
+import { isEtsyHost } from '@/lib/etsyHost'
+import { Bars, Card, ago, countryName, flag } from './Visitors'
 import { Field, Modal, useToast } from './ui'
-import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, money, niceMax, orderAmount, orderState, sampleShop, summarize, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
+import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
+import { NotSetUp, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
 
 type View = 'overview' | 'orders' | 'listings'
 const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings']]
 const PERIOD: Record<Period, string> = { '7': '7 days', '30': '30 days', '84': '12 weeks' }
 const day = (d: string | Date) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
+const LATER = 'Not available until the next sync.'
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`
 
 function Badge({ tone, children }: { tone?: 'warn' | 'bad'; children: ReactNode }) {
@@ -72,7 +75,7 @@ function OrderRow({ o, now }: { o: EtsyOrder; now: Date }) {
       </div>
       <div className="grid shrink-0 justify-items-end gap-1">
         <span className="font-medium tabular-nums">{money(orderAmount(o), o.currency)}</span>
-        {state === 'open' ? <Badge tone={late ? 'bad' : 'warn'}>{late ? 'Late, was due' : 'Ship by'} {o.ship_by ? day(o.ship_by) : 'soon'}</Badge> : <Badge>{{ shipped: 'Shipped', canceled: 'Canceled', unpaid: 'Awaiting payment' }[state]}</Badge>}
+        {state === 'open' ? <Badge tone={late ? 'bad' : 'warn'}>{late ? 'Late, was due' : 'Ship by'} {o.ship_by ? day(o.ship_by) : 'soon'}</Badge> : <Badge>{{ shipped: 'Shipped', canceled: o.status === 'canceled' ? 'Canceled' : 'Refunded', unpaid: 'Awaiting payment' }[state]}</Badge>}
       </div>
     </li>
   )
@@ -85,16 +88,30 @@ function StockBadge({ l }: { l: EtsyListing }) {
 }
 
 /** Two steps on purpose: fill in, then read the old and new values side by side before anything is saved. */
-function EditListing({ l, onSave, onCancel }: { l: EtsyListing; onSave: (c: ListingChanges) => void; onCancel: () => void }) {
+function EditListing({ listing, onSave, onCancel }: { listing: EtsyListing; onSave: (l: EtsyListing, c: ListingChanges) => Promise<SaveResult>; onCancel: () => void }) {
+  // Stays as it was when the form opened, even if the page refreshes behind it: the server compares with it
+  const [l, setL] = useState(listing)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState('')
   const [d, setD] = useState<ListingDraft>(() => toDraft(l))
   const [review, setReview] = useState(false)
   const [returned, setReturned] = useState(false)
   const [sure, setSure] = useState(false)
   const { errors, changes, changed, bigPrice } = checkDraft(l, d)
   const bad = Object.keys(errors).length > 0
-  const set = (k: keyof ListingDraft, v: string) => { setD({ ...d, [k]: v }); setSure(false) }
+  const set = (k: keyof ListingDraft, v: string) => { setD({ ...d, [k]: v }); setSure(false); setFailed('') }
   const field = (k: keyof ListingDraft) => ({ className: 'input', value: d[k], 'aria-invalid': !!errors[k], onChange: (e: { target: { value: string } }) => set(k, e.target.value) })
   const err = (k: keyof ListingDraft) => errors[k] && <span role="alert" className="text-red-500">{errors[k]}</span>
+
+  const problem = failed && <p role="alert" className="rounded-xl bg-red-500/15 px-4 py-3 text-sm">{failed}</p>
+  const save = async () => {
+    setBusy(true)
+    const r = await onSave(l, changes)
+    if (!r.error) return // saved, and the window has closed
+    setBusy(false); setFailed(r.error); setSure(false)
+    if (r.listing) { const fresh = { ...l, ...r.listing }; setD(rebaseDraft(l, d, fresh)); setL(fresh) }
+    setReview(false); setReturned(true)
+  }
 
   if (review) {
     const rows: [string, string, string][] = []
@@ -112,16 +129,17 @@ function EditListing({ l, onSave, onCancel }: { l: EtsyListing; onSave: (c: List
           </div>
         ))}</dl>
         {bigPrice && <label className="flex items-start gap-3 rounded-xl bg-amber-500/15 px-4 py-3 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={sure} onChange={(e) => setSure(e.target.checked)} /><span>This is a big price change. Yes, {money(changes.price!, l.currency)} is right.</span></label>}
-        <p className="text-sm muted">This changes the sample data on this page only. Nothing is sent to Etsy.</p>
+        <p className="text-sm muted">Saving changes the listing in your live Etsy shop right away.</p>
         <div className="flex flex-wrap justify-end gap-2">
-          <button type="button" autoFocus className="btn btn-ghost" onClick={() => { setReview(false); setReturned(true) }}>Back</button>
-          <button type="button" className="btn btn-primary" disabled={bigPrice && !sure} onClick={() => onSave(changes)}>Save to sample data</button>
+          <button type="button" autoFocus className="btn btn-ghost" disabled={busy} onClick={() => { setReview(false); setReturned(true) }}>Back</button>
+          <button type="button" className="btn btn-primary" disabled={busy || (bigPrice && !sure)} onClick={save}>{busy ? 'Saving…' : 'Save to Etsy'}</button>
         </div>
       </div>
     )
   }
   return (
     <form className="grid gap-4" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); if (changed && !bad) setReview(true) }}>
+      {problem}
       <Field label="Title" hint={err('title') || `${d.title.trim().length} of ${MAX_TITLE} characters`}><textarea rows={3} autoFocus={returned} {...field('title')} /></Field>
       <div className="grid grid-cols-2 gap-4">
         <Field label={`Price (${l.currency})`} hint={err('price')}><input inputMode="decimal" autoComplete="off" {...field('price')} /></Field>
@@ -138,6 +156,7 @@ function EditListing({ l, onSave, onCancel }: { l: EtsyListing; onSave: (c: List
 function ListingRow({ l, sold, onEdit }: { l: EtsyListing; sold: number; onEdit?: () => void }) {
   return (
     <li className="tile flex items-start gap-3 rounded-2xl px-4 py-3">
+      {l.image_url && <img src={l.image_url} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-lg object-cover" />}
       <div className="min-w-0 flex-1">
         <div className="font-medium">{l.url ? <a href={l.url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">{l.title}</a> : l.title}</div>
         <div className="mt-0.5 text-sm muted">{sold} sold in 30 days · {plural(l.views, 'view')} · {plural(l.favorites, 'favorite')}</div>
@@ -169,7 +188,7 @@ function Orders({ orders, now }: { orders: EtsyOrder[]; now: Date }) {
 }
 
 type ListingFilter = 'all' | 'low' | 'sold_out' | 'draft'
-function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: Map<number, number>; onSave?: (id: number, c: ListingChanges) => void }) {
+function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: Map<number | null, number>; onSave?: (l: EtsyListing, c: ListingChanges) => Promise<SaveResult> }) {
   const toast = useToast()
   const [edit, setEdit] = useState<EtsyListing | null>(null)
   const [f, setF] = useState<ListingFilter>('all')
@@ -179,12 +198,12 @@ function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: M
     <div className="grid gap-4">
       <Filter label="Filter listings" value={f} onChange={setF} options={[['all', 'All', pick.all.length], ['low', 'Low stock', pick.low.length], ['sold_out', 'Sold out', pick.sold_out.length], ['draft', 'Drafts', pick.draft.length]]} />
       {list.length === 0 ? <Empty>No listings here.</Empty> : <ul className="grid gap-2">{list.map((l) => <ListingRow key={l.listing_id} l={l} sold={sold.get(l.listing_id) ?? 0} onEdit={onSave && (() => setEdit(l))} />)}</ul>}
-      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit listing">{edit && onSave && <EditListing key={edit.listing_id} l={edit} onCancel={() => setEdit(null)} onSave={(c) => { onSave(edit.listing_id, c); setEdit(null); toast('Sample listing changed') }} />}</Modal>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit listing">{edit && onSave && <EditListing key={edit.listing_id} listing={edit} onCancel={() => setEdit(null)} onSave={async (l, c) => { const r = await onSave(l, c); if (!r.error) { setEdit(null); toast('Saved to Etsy') } return r }} />}</Modal>
     </div>
   )
 }
 
-function Overview({ orders, listings, now, go }: { orders: EtsyOrder[]; listings: EtsyListing[]; now: Date; go: (v: View) => void }) {
+function Overview({ orders, listings, known, now, go }: { known: { orders: boolean; listings: boolean }; orders: EtsyOrder[]; listings: EtsyListing[]; now: Date; go: (v: View) => void }) {
   const [period, setPeriod] = useState<Period>('30')
   const s = useMemo(() => summarize(orders, Number(period), now), [orders, period, now])
   const currency = orders[0]?.currency ?? 'USD'
@@ -193,52 +212,85 @@ function Overview({ orders, listings, now, go }: { orders: EtsyOrder[]; listings
   const low = listings.filter((l) => isLow(l) || l.state === 'sold_out').sort((a, b) => a.quantity - b.quantity)
   const tiles: [string, string, string][] = [
     ['Revenue', money(s.revenue, currency), s.change === null ? 'No earlier period to compare' : `${s.change > 0 ? 'Up ' : s.change < 0 ? 'Down ' : ''}${Math.abs(s.change)}%${s.change === 0 ? ' change' : ''} vs previous ${PERIOD[period]}`],
-    ['Orders', String(s.orders), 'Without canceled orders'],
+    ['Orders', String(s.orders), 'Without canceled or refunded'],
     ['Average order', money(s.average, currency), 'Including shipping'],
   ]
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 lg:grid-cols-2">
-        <Card title={`To ship · ${open.length}`}>
+        <Card title={known.orders ? `To ship · ${open.length}` : 'To ship'}>
           {late > 0 && <p className="mb-2 text-sm"><Badge tone="bad">{late} late</Badge></p>}
-          {open.length === 0 ? <p className="text-sm muted">Nothing to ship right now.</p> : <ul className="grid text-sm">{open.slice(0, 4).map((o) => <li key={o.receipt_id} className="flex justify-between gap-3 border-t py-2 hairline first:border-0"><span className="min-w-0 truncate">{o.items.map((i) => i.title).join(', ')}</span><span className="shrink-0 muted">{o.ship_by ? `by ${day(o.ship_by)}` : ''}</span></li>)}</ul>}
+          {open.length === 0 ? <p className="text-sm muted">{known.orders ? 'Nothing to ship right now.' : LATER}</p> : <ul className="grid text-sm">{open.slice(0, 4).map((o) => <li key={o.receipt_id} className="flex justify-between gap-3 border-t py-2 hairline first:border-0"><span className="min-w-0 truncate">{o.items.map((i) => i.title).join(', ')}</span><span className="shrink-0 muted">{o.ship_by ? `by ${day(o.ship_by)}` : ''}</span></li>)}</ul>}
           <button className="btn btn-ghost btn-sm mt-3" onClick={() => go('orders')}>See orders</button>
         </Card>
-        <Card title={`Low or sold out · ${low.length}`}>
-          {low.length === 0 ? <p className="text-sm muted">Every listing has more than {LOW_STOCK} left.</p> : <ul className="grid text-sm">{low.slice(0, 4).map((l) => <li key={l.listing_id} className="flex items-center justify-between gap-3 border-t py-1.5 hairline first:border-0"><span className="min-w-0 truncate">{l.title}</span><StockBadge l={l} /></li>)}</ul>}
+        <Card title={known.listings ? `Low or sold out · ${low.length}` : 'Low or sold out'}>
+          {low.length === 0 ? <p className="text-sm muted">{known.listings ? `Every listing has more than ${LOW_STOCK} left.` : LATER}</p> : <ul className="grid text-sm">{low.slice(0, 4).map((l) => <li key={l.listing_id} className="flex items-center justify-between gap-3 border-t py-1.5 hairline first:border-0"><span className="min-w-0 truncate">{l.title}</span><StockBadge l={l} /></li>)}</ul>}
           <button className="btn btn-ghost btn-sm mt-3" onClick={() => go('listings')}>See listings</button>
         </Card>
       </div>
+      {known.orders && <>
       <div className="w-full sm:w-[20rem] [&_button]:whitespace-nowrap"><Seg label="Period" value={period} onChange={setPeriod} options={Object.entries(PERIOD) as [Period, string][]} /></div>
       <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
         {tiles.map(([l, n, note], i) => <div key={l} className={cn('tile rounded-2xl p-4', i === 0 && 'col-span-2 lg:col-span-1')}><div className="text-sm muted">{l}</div><div className="mt-1 text-3xl font-[650] tracking-[-0.03em]">{n}</div><div className="mt-1 text-xs muted">{note}</div></div>)}
       </div>
       <RevenueChart key={period} buckets={s.buckets} currency={currency} />
       <Card title="Best sellers, by items sold"><Bars rows={s.sold.slice(0, 5)} label={(r: (typeof s.sold)[number]) => r.title} value={(r: (typeof s.sold)[number]) => r.n} /></Card>
-      <p className="text-sm muted">Revenue is items plus shipping, without sales tax and canceled orders. Etsy’s fees and refunds are not taken off. “Low” means {LOW_STOCK} or fewer left.</p>
+      <p className="text-sm muted">Revenue is items plus shipping, without sales tax. Canceled and fully refunded orders are left out. Etsy’s fees and partial refunds are not taken off. “Low” means {LOW_STOCK} or fewer left.</p>
+      </>}
     </div>
   )
 }
+
+const Notice = ({ children }: { children: ReactNode }) => <div role="status" className="grid gap-1 rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]">{children}</div>
 
 /** `editable` is false for managers who may only look. The server refuses their edits too. */
 export function EtsyAdmin({ editable = true }: { editable?: boolean }) {
   const [params, setParams] = useSearchParams()
   const view = VIEWS.find(([v]) => v === params.get('view'))?.[0] ?? 'overview'
   const go = (v: View) => { setParams(v === 'overview' ? {} : { view: v }); window.scrollTo(0, 0) }
-  const [now] = useState(() => new Date())
-  const [{ orders, listings }, setShop] = useState(() => sampleShop(now))
-  const save = (id: number, c: ListingChanges) => setShop((s) => ({ ...s, listings: s.listings.map((l) => (l.listing_id === id ? { ...l, ...c } : l)) }))
-  const sold = useMemo(() => new Map(summarize(orders, 30, now).sold.map((s) => [s.listing_id, s.n])), [orders, now])
+  const [shop, setShop] = useState<Shop | null>(null)
+  const [err, setErr] = useState<'' | 'setup' | 'failed'>('')
+  const [loading, setLoading] = useState(false)
+  const load = useCallback(async () => {
+    setLoading(true)
+    try { setShop(await loadShop()); setErr('') } catch (e) { setErr(e instanceof NotSetUp ? 'setup' : 'failed') } finally { setLoading(false) }
+  }, [])
+  // Also read again while the page stays open, so rows past Etsy's age limits don't linger on screen
+  useEffect(() => { load(); const t = setInterval(load, 10 * 60_000); return () => clearInterval(t) }, [load])
+  const put = (n: Saved) => setShop((s) => s && { ...s, listings: s.listings.map((l) => (l.listing_id === n.listing_id ? { ...l, ...n } : l)) })
+  const save = async (l: EtsyListing, c: ListingChanges) => {
+    const r = await saveListing(l, c)
+    if (r.listing) put(r.listing)
+    return r
+  }
+  const sold = useMemo(() => new Map((shop ? summarize(shop.orders, 30, shop.now).sold : []).map((s) => [s.listing_id, s.n])), [shop])
+  const haveOrders = !!shop?.sync && ordersKnown(shop.sync, shop.orders.length, shop.now), haveListings = !!shop?.sync && listingsKnown(shop.sync, shop.listings.length, shop.now)
+  const notes = shop?.sync ? syncNotes(shop.sync, shop.now) : []
+  // Site settings, where Etsy gets connected, only exist on the main address
+  const settings = isEtsyHost(window.location.hostname) ? 'in Site settings on the main site' : <Link to="/admin/settings" className="underline">in Site settings</Link>
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="hidden text-3xl font-[640] tracking-[-0.04em] md:block">Etsy</h1><p className="text-sm muted">Orders, stock and revenue in one place.</p></div>
-        <div className="w-full sm:w-[22rem]"><Seg label="View" value={view} onChange={go} options={VIEWS} /></div>
+        <div>
+          <h1 className="hidden text-3xl font-[640] tracking-[-0.04em] md:block">Etsy</h1>
+          <p className="text-sm muted">
+            {shop?.sync ? <>Synced from Etsy: orders {shop.sync.orders_checked_at ? ago(shop.sync.orders_checked_at) : 'not yet'}, listings {shop.sync.listings_checked_at ? ago(shop.sync.listings_checked_at) : 'not yet'}. </> : 'Orders, stock and revenue in one place. '}
+            {shop && <button className="underline" onClick={load} disabled={loading}>{loading ? 'Refreshing…' : 'Refresh'}</button>}
+          </p>
+        </div>
+        {shop?.sync && <div className="w-full sm:w-[22rem]"><Seg label="View" value={view} onChange={go} options={VIEWS} /></div>}
       </div>
-      <p role="note" className="rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]"><b className="font-[620]">Sample data.</b> Every order, listing and amount here is invented. Your Etsy shop isn’t connected yet, so edits stay on this page and disappear when you leave it.</p>
-      {view === 'overview' && <Overview orders={orders} listings={listings} now={now} go={go} />}
-      {view === 'orders' && <Orders orders={orders} now={now} />}
-      {view === 'listings' && <Listings listings={listings} sold={sold} onSave={editable ? save : undefined} />}
+      {err === 'setup' ? <Notice>Run <b className="font-[620]">supabase/migrations/0018_etsy_sync.sql</b> in the Supabase SQL Editor, then refresh this page.</Notice>
+        : err === 'failed' ? <Notice><span>Couldn’t load your shop{shop && ', so this may be out of date'}. <button className="underline" onClick={load}>Try again</button></span></Notice> : null}
+      {!shop ? !err && <p className="muted">Loading…</p> : !shop.sync ? <Notice><span>Nothing has been copied from Etsy yet. Check that your shop is connected {settings}, then wait for the next sync.</span></Notice> : (
+        <>
+          {notes.length > 0 && <Notice>{notes.map((n) => <p key={n}>{n}</p>)}</Notice>}
+          {view === 'overview' && <Overview known={{ orders: haveOrders, listings: haveListings }} orders={shop.orders} listings={shop.listings} now={shop.now} go={go} />}
+          {view === 'orders' && (haveOrders ? <Orders orders={shop.orders} now={shop.now} /> : <Empty>{LATER}</Empty>)}
+          {view === 'listings' && (haveListings ? <Listings listings={shop.listings} sold={sold} onSave={editable ? save : undefined} /> : <Empty>{LATER}</Empty>)}
+        </>
+      )}
+      <p className="text-xs muted">The term “Etsy” is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.</p>
     </div>
   )
 }

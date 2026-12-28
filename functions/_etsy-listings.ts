@@ -12,7 +12,7 @@ export interface ListingFields { title?: string; price?: number; quantity?: numb
 export interface SavedListing { listing_id: number; title: string; state: string; quantity: number; price: number; currency: string; views: number; favorites: number; url: string | null }
 
 /** A refusal with a sentence that can be shown as it is. Never 401 or 403: those count as break-in attempts (_guard.ts). */
-class Refuse extends Error { constructor(public status: 400 | 404 | 409 | 502 | 503, message: string) { super(message) } }
+class Refuse extends Error { constructor(public status: 400 | 404 | 409 | 502 | 503, message: string, /** What Etsy has right now, when the screen was out of date. */ public current?: SavedListing) { super(message) } }
 
 interface Money { amount: number; divisor: number; currency_code: string }
 interface Offering { quantity: number; is_enabled: boolean; price: Money; readiness_state_id?: number | null }
@@ -80,8 +80,9 @@ function only(inv: Inventory) {
   return p.length === 1 && !p[0].property_values?.length && o.length === 1 && o[0].price?.divisor > 0 ? { product: p[0], offering: o[0] } : null
 }
 
-export async function updateListing(env: Env, body: unknown): Promise<{ status: number; body: { listing: SavedListing } | { error: string } }> {
-  let savedStock = false
+export async function updateListing(env: Env, body: unknown): Promise<{ status: number; body: { listing: SavedListing } | { error: string; listing?: SavedListing } }> {
+  /** The listing after its price and stock were saved, for when the title then fails. */
+  let savedStock: SavedListing | undefined
   try {
     const { id, changes, expected } = readInput(body)
     const access = await getEtsyAccess(env)
@@ -105,7 +106,7 @@ export async function updateListing(env: Env, body: unknown): Promise<{ status: 
       out.price = hundredths(one.offering.price); out.quantity = one.offering.quantity; out.currency = one.offering.price.currency_code
     }
     const moved = FIELDS.filter((f) => changes[f] !== undefined && out[f] !== expected[f])
-    if (moved.length) throw new Refuse(409, `The ${moved.map((f) => NAMES[f]).join(' and ')} changed on Etsy since this page loaded. Refresh and try again.`)
+    if (moved.length) throw new Refuse(409, `The ${moved.map((f) => NAMES[f]).join(' and ')} changed on Etsy since the last sync. The newest values are filled in now, so check them and try again.`, out)
 
     if (inv && one && ((changes.price ?? out.price) !== out.price || (changes.quantity ?? out.quantity) !== out.quantity)) {
       const { divisor } = one.offering.price
@@ -120,7 +121,7 @@ export async function updateListing(env: Env, body: unknown): Promise<{ status: 
       }))
       if (!saved) throw new Refuse(502, 'Etsy didn’t confirm the change. Check the listing on Etsy before trying again.')
       out.price = hundredths(saved.offering.price); out.quantity = saved.offering.quantity
-      savedStock = true
+      savedStock = { ...out }
     }
     if (changes.title !== undefined && changes.title !== out.title) {
       const saved = await etsy<Listing>(access, `/shops/${access.shopId}/listings/${id}`, { method: 'PATCH', type: 'application/x-www-form-urlencoded', body: new URLSearchParams({ title: changes.title }).toString() })
@@ -128,7 +129,10 @@ export async function updateListing(env: Env, body: unknown): Promise<{ status: 
     }
     return { status: 200, body: { listing: out } }
   } catch (e) {
-    if (e instanceof Refuse) return { status: e.status, body: { error: savedStock ? `The price and stock were saved, but the title wasn’t. ${e.message}` : e.message } }
+    if (e instanceof Refuse) {
+      const listing = savedStock ?? e.current
+      return { status: e.status, body: { error: savedStock ? `The price and stock were saved, but the title wasn’t. ${e.message}` : e.message, ...(listing ? { listing } : {}) } }
+    }
     if (e instanceof EtsyError) return { status: 503, body: { error: e.code === 'reconnect' ? 'Etsy ended the connection. Connect your shop again in Site settings.' : 'Couldn’t reach Etsy. Try again in a few minutes.' } }
     throw e
   }

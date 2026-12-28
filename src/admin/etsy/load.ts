@@ -1,0 +1,49 @@
+import { db } from '../api'
+import { ORDER_DAYS, addDays, type EtsyListing, type EtsyOrder, type EtsySync, type ListingChanges } from './data'
+
+/** Supabase returns at most 1,000 rows per request. */
+const PAGE = 1000
+type Reply<T> = PromiseLike<{ data: T[] | null; error: { message: string; code?: string } | null }>
+
+/** The tables from migration 0018 don't exist yet. */
+export class NotSetUp extends Error {}
+
+async function all<T>(page: (from: number, to: number) => Reply<T>): Promise<T[]> {
+  const rows: T[] = []
+  for (;;) {
+    const { data, error } = await page(rows.length, rows.length + PAGE - 1)
+    if (error) throw error.code === 'PGRST205' || error.code === '42P01' ? new NotSetUp() : new Error(error.message)
+    rows.push(...(data ?? []))
+    if ((data?.length ?? 0) < PAGE) return rows
+  }
+}
+
+export interface Shop { orders: EtsyOrder[]; listings: EtsyListing[]; sync: EtsySync | null; now: Date }
+
+/** Reads the synced copy of the shop with the person's own sign-in; the database decides what they may see. */
+export async function loadShop(): Promise<Shop> {
+  const now = new Date(), since = addDays(now, -ORDER_DAYS).toISOString()
+  const [sync, orders, listings] = await Promise.all([
+    all<EtsySync>((a, b) => db().from('etsy_sync_status').select('last_run_at,last_error,orders_checked_at,listings_checked_at').range(a, b)),
+    all<EtsyOrder>((a, b) => db().from('etsy_orders').select('receipt_id,ordered_at,status,is_paid,is_shipped,ship_by,ship_country,subtotal,shipping_total,currency,items').gte('ordered_at', since).order('ordered_at', { ascending: false }).order('receipt_id').range(a, b)),
+    all<EtsyListing>((a, b) => db().from('etsy_listings').select('listing_id,title,state,quantity,price,currency,views,favorites,url,image_url').order('listing_id').range(a, b)),
+  ])
+  return { orders, listings, sync: sync[0] ?? null, now }
+}
+
+export type Saved = Omit<EtsyListing, 'image_url'>
+/** `error` is a sentence to show as it is. `listing` is what Etsy has now, also with some errors. */
+export interface SaveResult { listing?: Saved; error?: string }
+
+/** Sends an edit to the live shop. The server refuses it if the values the person saw are no longer true. */
+export async function saveListing(l: EtsyListing, changes: ListingChanges): Promise<SaveResult> {
+  const unsure = { error: 'Couldn’t tell whether the change was saved. Check the listing on Etsy before trying again.' }
+  const { data } = await db().auth.getSession()
+  const r = await fetch('/api/etsy/shop', {
+    method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
+    body: JSON.stringify({ action: 'update_listing', listing_id: l.listing_id, expected: { title: l.title, price: l.price, quantity: l.quantity }, changes }),
+  }).catch(() => null)
+  const j = r && ((await r.json().catch(() => null)) as SaveResult | null)
+  if (!r || !j || (r.ok ? !j.listing : !j.error)) return unsure
+  return r.ok ? { listing: j.listing } : { error: j.error, listing: j.listing }
+}
