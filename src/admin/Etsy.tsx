@@ -6,12 +6,13 @@ import { isEtsyHost } from '@/lib/etsyHost'
 import { Bars, Card, ago, countryName, flag } from './Visitors'
 import { Field, Modal, useToast } from './ui'
 import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, plural, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type EtsySync, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
+import { Ads } from './etsy/Ads'
 import { SyncNow } from './etsy/SyncNow'
 import { NotSetUp, loadOlderOrders, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
 
 type SaveEdit = (l: EtsyListing, c: ListingChanges, confirmBigPrice: boolean) => Promise<SaveResult>
-type View = 'overview' | 'orders' | 'listings'
-const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings']]
+type View = 'overview' | 'orders' | 'listings' | 'ads'
+const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings'], ['ads', 'Ads']]
 const PERIOD: Record<Period, string> = { '7': '7 days', '30': '30 days', '84': '12 weeks', '365': '1 year' }
 const day = (d: string | Date) => new Date(d).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 const LATER = 'Not available until the next sync.'
@@ -325,6 +326,7 @@ export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolea
           {view === 'overview' && <Overview known={{ orders: haveOrders, listings: haveListings }} orders={shop.orders} listings={shop.listings} now={shop.now} go={go} sync={shop.sync} />}
           {view === 'orders' && (haveOrders ? <Orders orders={shop.orders} now={shop.now} /> : <Empty>{LATER}</Empty>)}
           {view === 'listings' && (haveListings ? <Listings listings={shop.listings} sold={sold} owner={owner} onSave={editable ? save : undefined} /> : <Empty>{LATER}</Empty>)}
+          {view === 'ads' && <Ads orders={shop.orders} ordersKnown={haveOrders} now={shop.now} />}
         </>
       )}
       <p className="text-xs muted">The term “Etsy” is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.</p>

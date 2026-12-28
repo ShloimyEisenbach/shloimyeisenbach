@@ -1,9 +1,10 @@
+import { ADS_KEEP, ADS_PAGE, adRow, adsWindow, nextAds, type LedgerEntry } from './_etsy-ads'
 import { ETSY_API, etsyDb, EtsyError, getEtsyAccess } from './_etsy'
 import { plainTitle } from './_etsy-listings'
 import { authHeaders, supaUrl, type Env } from './_lib'
 
 /**
- * Copies Etsy orders and listings into Supabase for the admin dashboard. The timer in wrangler.toml
+ * Copies Etsy orders, listings and ad charges into Supabase for the admin dashboard. The timer in wrangler.toml
  * starts a copy every 2 hours. A run saves its place after every page and stops after a set number, because
  * the free Cloudflare plan allows little work per run (50 requests). The timer therefore tries again every
  * 10 minutes within that hour, which finishes a long copy or repeats a failed one. Once the copy is complete,
@@ -16,10 +17,10 @@ const KEEP = 370 * 86400 // a year and a few days to spare; the database removes
 const RECENT = 180 * 86400 // a new copy starts with the changes of this long; the older orders follow
 const TIMEOUT = 20_000
 const DONE_FOR = 3600 // a copy finished within the last hour doesn't need another try
-/** Most pages per run. Each page takes two requests: one to Etsy, one to save it. */
-export const MAX_PAGES = { orders: 6, listings: 10 }
+/** Most pages per run. Each page takes two requests: one to Etsy, one to save it. Ads only use what orders and listings leave over. */
+export const MAX_PAGES = { orders: 6, listings: 10, ads: 6 }
 /** "Sync now" uses smaller runs, one after the other, so the page can show progress. */
-const MANUAL_PAGES = { orders: 3, listings: 5 }
+const MANUAL_PAGES = { orders: 3, listings: 5, ads: 3 }
 const AGAIN_AFTER = 300 // "Sync now" leaves alone what was copied within this time, so repeated presses don't reach Etsy
 const RETRY_AFTER = 30 // and waits this long after a failed copy
 const RECHECK = 600 // re-read the last 10 minutes of order changes, in case Etsy lists one late
@@ -38,6 +39,7 @@ export interface Listing {
   created_timestamp?: number; updated_timestamp?: number; ending_timestamp?: number; images?: { url_170x135?: string }[]
 }
 interface Status { shop_id: number; last_run_at: string | null; last_error: string | null; run_until: string | null; orders_checked_at: string | null; listings_checked_at: string | null; history_until?: number | null }
+interface AdsPlace { checked_at: string | null; since: number; skip: number }
 /** The history fields are missing until 0021 has been run, and history_until is null when all older orders are in. */
 interface Place { run: string; history_until?: number | null; history_offset?: number; orders_since: number; orders_offset: number; listings_state: string; listings_offset: number }
 
@@ -149,14 +151,17 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000),
   const status = manual ? before : await readStatus()
   const row = status?.find((s) => Number(s.shop_id) === access.shopId)
   const older = row?.history_until != null // orders from before the normal copy are still missing
+  // Null while migration 0022 hasn't been run, or when it can't be read: then this run leaves ads alone
+  const adsRows = await etsyDb<AdsPlace>(env, 'etsy_ads_sync?id=eq.true&select=checked_at,since,skip').catch(() => null)
+  const adsAt = row && adsRows?.[0] || { checked_at: null, since: 0, skip: 0 } // without a row, this is a new shop
   if (manual && row && !older) {
-    const wait = AGAIN_AFTER - Math.max(age(row.orders_checked_at), age(row.listings_checked_at))
+    const wait = AGAIN_AFTER - Math.max(age(row.orders_checked_at), age(row.listings_checked_at), adsRows ? age(adsAt.checked_at) : 0)
     if (wait > 0) return { state: 'recent', wait: Math.ceil(wait) }
   }
   const due = (checked?: string | null) => manual ? age(checked) >= AGAIN_AFTER : status ? !checked || now - Date.parse(checked) / 1000 > DONE_FOR : new Date(now * 1000).getUTCMinutes() === 0
-  const todo = { orders: due(row?.orders_checked_at), listings: due(row?.listings_checked_at) }
+  const todo = { orders: due(row?.orders_checked_at), listings: due(row?.listings_checked_at), ads: !!adsRows && due(adsAt.checked_at) }
   const did = { orders: 0, listings: 0 }
-  if (!todo.orders && !todo.listings && !older) return { state: 'ran', complete: true, ...did, errors: [] }
+  if (!todo.orders && !todo.listings && !todo.ads && !older) return { state: 'ran', complete: true, ...did, errors: [] }
 
   let at: Place
   try {
@@ -200,15 +205,32 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000),
     return next.done
   }
 
+  /** Runs once per run: reads its pages, then saves once, because most lines aren't about ads. */
+  let used = 0 // pages of orders and listings
+  const ads = async () => {
+    const room = Math.min(pages.ads, 2 * (MAX_PAGES.orders + MAX_PAGES.listings - used) - 1)
+    if (room < 1) return false // the next run has room
+    const oldest = now - ADS_KEEP
+    let next = adsAt.since >= oldest ? { since: adsAt.since, skip: adsAt.skip, done: false } : { since: oldest, skip: 0, done: false }
+    const rows = new Map<number, NonNullable<ReturnType<typeof adRow>>>() // by number: a line on the edge of two stretches comes twice
+    for (let n = 0; n < room && !next.done; n++) {
+      const page = await etsy<LedgerEntry>('payment-account/ledger-entries', { min_created: next.since, max_created: adsWindow(next.since, now), limit: ADS_PAGE, offset: next.skip })
+      for (const e of page) { const r = adRow(e); if (r) rows.set(r.entry_id, r) }
+      next = nextAds(page.length, next.since, next.skip, now)
+    }
+    return !(await rpc<boolean>('etsy_sync_save_ads', { p_run: at.run, p_rows: [...rows.values()], p_since: next.since, p_skip: next.skip, p_done: next.done })) || next.done
+  }
+
   // A problem with one shouldn't stop the other
   const errors: string[] = [], pages = manual ? MANUAL_PAGES : MAX_PAGES
   let complete = true, spare = pages.orders // older orders use the order pages the normal copy leaves over
-  for (const [name, key, job] of [['Orders', 'orders', orders], ['Listings', 'listings', listings], ['Older orders', 'history', history]] as const) {
+  for (const [name, key, job] of [['Orders', 'orders', orders], ['Listings', 'listings', listings], ['Older orders', 'history', history], ['Ads', 'ads', ads]] as const) {
     if (key === 'history' ? at.history_until == null : !todo[key]) continue
     let finished = false
     if (key === 'history' && errors.length) { complete = false; continue } // Etsy or the database has a problem: leave it for the next run
     try {
-      for (let n = key === 'listings' ? pages.listings : spare; n > 0 && !finished; n--) {
+      for (let n = key === 'ads' ? 1 : key === 'listings' ? pages.listings : spare; n > 0 && !finished; n--) {
+        if (key !== 'ads') used++
         if (key === 'orders') spare--
         finished = await job()
       }
