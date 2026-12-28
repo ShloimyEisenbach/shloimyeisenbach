@@ -1,5 +1,5 @@
 import { anonKey, json, sha256, supaUrl, type Env } from '../_lib'
-import { authorizeUrl, callbackUrl, etsyDb, EtsyError, etsyKeys, pkceChallenge, randomToken, readConnection, siteOrigin } from '../_etsy'
+import { authorizeUrl, callbackUrl, etsyDb, EtsyError, etsyKeys, getEtsyAccess, pkceChallenge, randomToken, readConnection, siteOrigin } from '../_etsy'
 
 /**
  * POST /api/admin/etsy: { action: 'status' | 'connect' | 'disconnect' }. Admins only: the caller's own
@@ -29,6 +29,8 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   try {
     if (action === 'status') {
       const base = { configured: !!keys, callback_url: callbackUrl(request, env) }
+      // Renews the sign-in if it's due, so opening this page keeps the connection alive. A failure shows in the row read next.
+      if (keys) await getEtsyAccess(env).catch(() => {})
       const row = await readConnection(env).catch((e) => { if (e instanceof EtsyError && e.code === 'setup') return 'setup' as const; throw e })
       if (row === 'setup') return answer({ ...base, database_ready: false, connected: false })
       if (!row) return answer({ ...base, database_ready: true, connected: false })

@@ -105,10 +105,10 @@ describe('Etsy sign-in', () => {
     for (const a of ['status', 'connect', 'disconnect']) expect((await post(a)).status).toBe(403)
     expect(calls.every((c) => c.url.endsWith('/rpc/is_admin'))).toBe(true)
   })
-  it('starts with PKCE, read-only scopes and a private cookie', async () => {
+  it('starts with PKCE, only the needed permissions and a private cookie', async () => {
     const { url, state, attrs } = await start()
     expect(url.origin + url.pathname).toBe('https://www.etsy.com/oauth/connect')
-    expect(Object.fromEntries(url.searchParams)).toMatchObject({ client_id: 'key', response_type: 'code', code_challenge_method: 'S256', redirect_uri: `${SITE}/api/etsy/callback`, scope: 'transactions_r listings_r shops_r' })
+    expect(Object.fromEntries(url.searchParams)).toMatchObject({ client_id: 'key', response_type: 'code', code_challenge_method: 'S256', redirect_uri: `${SITE}/api/etsy/callback`, scope: 'transactions_r listings_r listings_w shops_r' })
     expect(url.searchParams.get('code_challenge')).toBe(createHash('sha256').update(signIns[0].verifier).digest('base64url'))
     expect(signIns[0].state_hash).not.toBe(state)
     expect(attrs).toMatch(/HttpOnly; Secure; SameSite=Lax/)
@@ -143,6 +143,13 @@ describe('Etsy sign-in', () => {
     s = await start(); token = () => reply({ error: 'invalid_client' }, 401)
     expect(await back(`code=abc&state=${s.state}`, s.cookie)).toBe('keys')
     expect(row).toBeNull()
+  })
+  it('renews an old sign-in when the status is checked, and says when Etsy ended it', async () => {
+    connected(-1)
+    expect(await (await post('status')).json()).toMatchObject({ connected: true, needs_reconnect: false })
+    expect(row).toMatchObject({ refresh_token: '42.r1', version: 2 })
+    connected(-1); token = () => reply({ error: 'invalid_grant' }, 400)
+    expect(await (await post('status')).json()).toMatchObject({ connected: true, needs_reconnect: true })
   })
   it('disconnects', async () => {
     connected(30)

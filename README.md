@@ -131,7 +131,7 @@ The contact form already has a hidden honeypot field, a typing-time check, link 
 3. In Cloudflare, add `ETSY_KEYSTRING` and `ETSY_SHARED_SECRET` as **Secrets** and deploy.
 4. Open `/admin/settings` on the main domain, find **Etsy shop**, and press **Connect Etsy**.
 
-The site asks Etsy for read-only access to orders, listings and shop details. The tokens are kept in a table that only the server can open, and are renewed automatically. Etsy ends a connection that hasn't been renewed for about 90 days; then press **Connect again**.
+The site asks Etsy for permission to read orders, listings and shop details, and to edit listings (not delete them). The tokens are kept in a table that only the server can open, and are renewed whenever the site uses the connection or you open Site settings. Etsy ends a connection that hasn't been renewed for about 90 days; then press **Connect again**.
 
 ---
 

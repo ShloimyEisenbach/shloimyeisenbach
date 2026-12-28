@@ -51,7 +51,7 @@ export function EtsyConnect() {
     try { window.location.assign((await call<{ url: string }>('connect')).url) } catch (e) { toast((e as Error).message, 'error'); setBusy(false) }
   }
   const disconnect = async () => {
-    if (!window.confirm('Disconnect your Etsy shop? The site will stop reading it until you connect again.')) return
+    if (!window.confirm('Disconnect your Etsy shop? The site can’t read or edit it until you connect again.')) return
     setBusy(true)
     try { await call('disconnect'); setResult(''); await load(); toast('Etsy disconnected') } catch (e) { toast((e as Error).message, 'error') } finally { setBusy(false) }
   }
@@ -61,7 +61,7 @@ export function EtsyConnect() {
     <section id="etsy" className="tile grid gap-3 rounded-2xl p-5">
       <div>
         <h2 className="text-lg font-[620]">Etsy shop</h2>
-        <p className="mt-1 text-sm muted">Lets this private admin read your orders, listings and shop details. It can’t change anything in your shop.</p>
+        <p className="mt-1 text-sm muted">Lets this private admin read your orders, listings and shop details, and edit your listings. It can’t delete listings or change orders.</p>
       </div>
       {failed && <p role="alert" className="text-sm text-red-500">{failed}</p>}
       {result === 'connected' && s?.connected && <p role="status" className="text-sm text-emerald-600 dark:text-emerald-400">Your Etsy shop is connected.</p>}
