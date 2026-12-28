@@ -31,6 +31,7 @@
   ],
   "exclude": [
     "tests/functions.test.ts",
-    "tests/etsy.test.ts"
+    "tests/etsy-connection.test.ts",
+    "tests/etsy-listings.test.ts"
   ]
 }
