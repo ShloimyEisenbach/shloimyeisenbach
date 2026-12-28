@@ -1,9 +1,10 @@
-import { useMemo, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useMemo, useState, type FormEvent, type KeyboardEvent, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Seg } from '@/tools/kit'
 import { cn } from '@/lib/utils'
 import { Bars, Card, countryName, flag } from './Visitors'
-import { LOW_STOCK, isLate, isLow, money, niceMax, orderAmount, orderState, sampleShop, summarize, units, type Bucket, type EtsyListing, type EtsyOrder, type OrderState, type Period } from './etsy/data'
+import { Field, Modal, useToast } from './ui'
+import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, money, niceMax, orderAmount, orderState, sampleShop, summarize, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
 
 type View = 'overview' | 'orders' | 'listings'
 const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings']]
@@ -83,12 +84,64 @@ function StockBadge({ l }: { l: EtsyListing }) {
   return <Badge tone={isLow(l) ? 'warn' : undefined}>{isLow(l) ? `Low: ${l.quantity} left` : `${l.quantity} in stock`}</Badge>
 }
 
-function ListingRow({ l, sold }: { l: EtsyListing; sold: number }) {
+/** Two steps on purpose: fill in, then read the old and new values side by side before anything is saved. */
+function EditListing({ l, onSave, onCancel }: { l: EtsyListing; onSave: (c: ListingChanges) => void; onCancel: () => void }) {
+  const [d, setD] = useState<ListingDraft>(() => toDraft(l))
+  const [review, setReview] = useState(false)
+  const [returned, setReturned] = useState(false)
+  const [sure, setSure] = useState(false)
+  const { errors, changes, changed, bigPrice } = checkDraft(l, d)
+  const bad = Object.keys(errors).length > 0
+  const set = (k: keyof ListingDraft, v: string) => { setD({ ...d, [k]: v }); setSure(false) }
+  const field = (k: keyof ListingDraft) => ({ className: 'input', value: d[k], 'aria-invalid': !!errors[k], onChange: (e: { target: { value: string } }) => set(k, e.target.value) })
+  const err = (k: keyof ListingDraft) => errors[k] && <span role="alert" className="text-red-500">{errors[k]}</span>
+
+  if (review) {
+    const rows: [string, string, string][] = []
+    if (changes.title !== undefined) rows.push(['Title', l.title, changes.title])
+    if (changes.price !== undefined) rows.push(['Price', money(l.price, l.currency), money(changes.price, l.currency)])
+    if (changes.quantity !== undefined) rows.push(['Stock', String(l.quantity), String(changes.quantity)])
+    return (
+      <div className="grid gap-4">
+        <p className="text-sm muted">Check the changes to <b className="font-medium text-[var(--fg)]">{l.title}</b>.</p>
+        <dl className="grid gap-2">{rows.map(([name, from, to]) => (
+          <div key={name} className="rounded-xl bg-[var(--surface-2)] px-4 py-3">
+            <dt className="text-sm muted">{name}</dt>
+            <dd className="mt-1 break-words"><span className="muted">Now: </span>{from}</dd>
+            <dd className="break-words font-[620]"><span className="font-normal muted">New: </span>{to}</dd>
+          </div>
+        ))}</dl>
+        {bigPrice && <label className="flex items-start gap-3 rounded-xl bg-amber-500/15 px-4 py-3 text-sm"><input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0" checked={sure} onChange={(e) => setSure(e.target.checked)} /><span>This is a big price change. Yes, {money(changes.price!, l.currency)} is right.</span></label>}
+        <p className="text-sm muted">This changes the sample data on this page only. Nothing is sent to Etsy.</p>
+        <div className="flex flex-wrap justify-end gap-2">
+          <button type="button" autoFocus className="btn btn-ghost" onClick={() => { setReview(false); setReturned(true) }}>Back</button>
+          <button type="button" className="btn btn-primary" disabled={bigPrice && !sure} onClick={() => onSave(changes)}>Save to sample data</button>
+        </div>
+      </div>
+    )
+  }
+  return (
+    <form className="grid gap-4" noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); if (changed && !bad) setReview(true) }}>
+      <Field label="Title" hint={err('title') || `${d.title.trim().length} of ${MAX_TITLE} characters`}><textarea rows={3} autoFocus={returned} {...field('title')} /></Field>
+      <div className="grid grid-cols-2 gap-4">
+        <Field label={`Price (${l.currency})`} hint={err('price')}><input inputMode="decimal" autoComplete="off" {...field('price')} /></Field>
+        <Field label="Stock" hint={err('quantity')}><input inputMode="numeric" autoComplete="off" {...field('quantity')} /></Field>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
+        <button className="btn btn-primary" disabled={!changed || bad}>Review changes</button>
+      </div>
+    </form>
+  )
+}
+
+function ListingRow({ l, sold, onEdit }: { l: EtsyListing; sold: number; onEdit: () => void }) {
   return (
     <li className="tile flex items-start gap-3 rounded-2xl px-4 py-3">
       <div className="min-w-0 flex-1">
         <div className="font-medium">{l.url ? <a href={l.url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">{l.title}</a> : l.title}</div>
         <div className="mt-0.5 text-sm muted">{sold} sold in 30 days · {plural(l.views, 'view')} · {plural(l.favorites, 'favorite')}</div>
+        {canEdit(l) && <button className="btn btn-ghost btn-sm mt-2" onClick={onEdit} aria-label={`Edit ${l.title}`}>Edit</button>}
       </div>
       <div className="grid shrink-0 justify-items-end gap-1"><span className="font-medium tabular-nums">{money(l.price, l.currency)}</span><StockBadge l={l} /></div>
     </li>
@@ -116,14 +169,17 @@ function Orders({ orders, now }: { orders: EtsyOrder[]; now: Date }) {
 }
 
 type ListingFilter = 'all' | 'low' | 'sold_out' | 'draft'
-function Listings({ listings, sold }: { listings: EtsyListing[]; sold: Map<number, number> }) {
+function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: Map<number, number>; onSave: (id: number, c: ListingChanges) => void }) {
+  const toast = useToast()
+  const [edit, setEdit] = useState<EtsyListing | null>(null)
   const [f, setF] = useState<ListingFilter>('all')
   const pick: Record<ListingFilter, EtsyListing[]> = { all: listings, low: listings.filter(isLow), sold_out: listings.filter((l) => l.state === 'sold_out'), draft: listings.filter((l) => l.state === 'draft') }
   const list = [...pick[f]].sort((a, b) => (sold.get(b.listing_id) ?? 0) - (sold.get(a.listing_id) ?? 0))
   return (
     <div className="grid gap-4">
       <Filter label="Filter listings" value={f} onChange={setF} options={[['all', 'All', pick.all.length], ['low', 'Low stock', pick.low.length], ['sold_out', 'Sold out', pick.sold_out.length], ['draft', 'Drafts', pick.draft.length]]} />
-      {list.length === 0 ? <Empty>No listings here.</Empty> : <ul className="grid gap-2">{list.map((l) => <ListingRow key={l.listing_id} l={l} sold={sold.get(l.listing_id) ?? 0} />)}</ul>}
+      {list.length === 0 ? <Empty>No listings here.</Empty> : <ul className="grid gap-2">{list.map((l) => <ListingRow key={l.listing_id} l={l} sold={sold.get(l.listing_id) ?? 0} onEdit={() => setEdit(l)} />)}</ul>}
+      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit listing">{edit && <EditListing key={edit.listing_id} l={edit} onCancel={() => setEdit(null)} onSave={(c) => { onSave(edit.listing_id, c); setEdit(null); toast('Sample listing changed') }} />}</Modal>
     </div>
   )
 }
@@ -169,18 +225,19 @@ export function EtsyAdmin() {
   const view = VIEWS.find(([v]) => v === params.get('view'))?.[0] ?? 'overview'
   const go = (v: View) => { setParams(v === 'overview' ? {} : { view: v }); window.scrollTo(0, 0) }
   const [now] = useState(() => new Date())
-  const { orders, listings } = useMemo(() => sampleShop(now), [now])
+  const [{ orders, listings }, setShop] = useState(() => sampleShop(now))
+  const save = (id: number, c: ListingChanges) => setShop((s) => ({ ...s, listings: s.listings.map((l) => (l.listing_id === id ? { ...l, ...c } : l)) }))
   const sold = useMemo(() => new Map(summarize(orders, 30, now).sold.map((s) => [s.listing_id, s.n])), [orders, now])
   return (
     <div className="grid min-w-0 grid-cols-[minmax(0,1fr)] gap-6">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div><h1 className="hidden text-3xl font-[640] tracking-[-0.04em] md:block">Etsy</h1><p className="text-sm muted">Orders, stock and revenue in one place. View only.</p></div>
+        <div><h1 className="hidden text-3xl font-[640] tracking-[-0.04em] md:block">Etsy</h1><p className="text-sm muted">Orders, stock and revenue in one place.</p></div>
         <div className="w-full sm:w-[22rem]"><Seg label="View" value={view} onChange={go} options={VIEWS} /></div>
       </div>
-      <p role="note" className="rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]"><b className="font-[620]">Sample data.</b> Every order, listing and amount here is invented. Your Etsy shop isn’t connected yet.</p>
+      <p role="note" className="rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]"><b className="font-[620]">Sample data.</b> Every order, listing and amount here is invented. Your Etsy shop isn’t connected yet, so edits stay on this page and disappear when you leave it.</p>
       {view === 'overview' && <Overview orders={orders} listings={listings} now={now} go={go} />}
       {view === 'orders' && <Orders orders={orders} now={now} />}
-      {view === 'listings' && <Listings listings={listings} sold={sold} />}
+      {view === 'listings' && <Listings listings={listings} sold={sold} onSave={save} />}
     </div>
   )
 }

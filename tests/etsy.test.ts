@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { isLate, isLow, money, niceMax, orderState, sampleShop, summarize, type EtsyListing, type EtsyOrder } from '../src/admin/etsy/data'
+import { canEdit, checkDraft, isLate, isLow, money, niceMax, orderState, sampleShop, summarize, toDraft, type EtsyListing, type EtsyOrder } from '../src/admin/etsy/data'
 
 const now = new Date(2026, 11, 28, 14, 0)
 const order = (daysAgo: number, amount: number, extra: Partial<EtsyOrder> = {}): EtsyOrder => ({
@@ -44,6 +44,29 @@ describe('Etsy helpers', () => {
     expect(money(120000, 'USD', true)).toBe('$1,200')
   })
   it('rounds the chart top up', () => { expect([niceMax(0), niceMax(3100), niceMax(100), niceMax(8200)]).toEqual([100, 4000, 100, 10000]) })
+})
+
+describe('Etsy listing edits', () => {
+  const l: EtsyListing = { listing_id: 1, title: 'Mug', state: 'active', quantity: 5, price: 2400, currency: 'USD', views: 0, favorites: 0, url: null }
+  const check = (d: Partial<ReturnType<typeof toDraft>>) => checkDraft(l, { ...toDraft(l), ...d })
+  it('sends only the fields that changed', () => {
+    expect(check({}).changed).toBe(false)
+    expect(check({ price: '24', title: ' Mug ', quantity: '05' })).toMatchObject({ changes: {}, changed: false, errors: {} })
+    expect(check({ price: '25.5' }).changes).toEqual({ price: 2550 })
+    expect(check({ quantity: '7', title: 'Big mug' }).changes).toEqual({ title: 'Big mug', quantity: 7 })
+  })
+  it('refuses values that are empty, unclear or out of range', () => {
+    for (const price of ['', '0', '-5', '1,50', '2.345', '1e3', 'abc']) expect(check({ price })).toMatchObject({ changed: false, errors: { price: expect.any(String) } })
+    for (const quantity of ['', '0', '-1', '2.5', '1000']) expect(check({ quantity })).toMatchObject({ changed: false, errors: { quantity: expect.any(String) } })
+    expect(check({ title: '  ' }).errors.title).toBeTruthy()
+    expect(check({ title: 'x'.repeat(141) }).errors.title).toBeTruthy()
+  })
+  it('asks for an extra tick on big price changes, up or down', () => {
+    expect([check({ price: '2.40' }).bigPrice, check({ price: '240' }).bigPrice, check({ price: '26' }).bigPrice, check({ quantity: '9' }).bigPrice]).toEqual([true, true, false, false])
+  })
+  it('leaves sold-out and expired listings to Etsy', () => {
+    expect((['active', 'draft', 'inactive', 'sold_out', 'expired'] as const).map((state) => canEdit({ ...l, state }))).toEqual([true, true, true, false, false])
+  })
 })
 
 describe('Etsy sample shop', () => {

@@ -91,6 +91,43 @@ export function niceMax(v: number) {
   return [1, 2, 4, 5, 10].map((m) => m * p).find((x) => x >= v)!
 }
 
+/** What the edit form holds while typing. */
+export interface ListingDraft { title: string; price: string; quantity: string }
+export type ListingChanges = Partial<Pick<EtsyListing, 'title' | 'price' | 'quantity'>>
+export const MAX_TITLE = 140
+export const MAX_STOCK = 999
+
+/** Sold-out and expired listings are left out: putting them back on sale may cost a listing fee, so that stays on Etsy. */
+export const canEdit = (l: EtsyListing) => l.state === 'active' || l.state === 'draft' || l.state === 'inactive'
+export const toDraft = (l: EtsyListing): ListingDraft => ({ title: l.title, price: (l.price / 100).toFixed(2), quantity: String(l.quantity) })
+
+/** Checks a draft and works out only what really changed. Nothing may be saved while `errors` has entries. */
+export function checkDraft(l: EtsyListing, d: ListingDraft) {
+  const errors: Partial<Record<keyof ListingDraft, string>> = {}
+  const changes: ListingChanges = {}
+  const was = toDraft(l), title = d.title.trim(), price = d.price.trim(), quantity = d.quantity.trim()
+  if (title !== was.title) {
+    if (!title) errors.title = 'Enter a title.'
+    else if (title.length > MAX_TITLE) errors.title = `Use ${MAX_TITLE} characters or fewer.`
+    else changes.title = title
+  }
+  if (price !== was.price) {
+    // Dots only: "1,50" could mean 1.50 or 150, so a comma is refused instead of guessed at
+    const m = /^(\d{1,6})(?:\.(\d{1,2}))?$/.exec(price)
+    const n = m ? Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0')) : 0
+    if (!n) errors.price = 'Enter a price above zero, such as 24.00.'
+    else if (n !== l.price) changes.price = n
+  }
+  if (quantity !== was.quantity) {
+    const n = /^\d{1,4}$/.test(quantity) ? Number(quantity) : 0
+    if (n < 1 || n > MAX_STOCK) errors.quantity = `Enter a whole number from 1 to ${MAX_STOCK}.`
+    else if (n !== l.quantity) changes.quantity = n
+  }
+  /** A new price at least 30% away from the old one is often a slipped digit, so it needs an extra tick. */
+  const bigPrice = changes.price !== undefined && Math.abs(changes.price - l.price) >= l.price * 0.3
+  return { errors, changes, changed: Object.keys(changes).length > 0, bigPrice }
+}
+
 const PRODUCTS: [title: string, price: number, stock: number, state: EtsyListing['state'], weight: number][] = [
   ['Sample ceramic mug', 2400, 14, 'active', 6], ['Sample canvas tote', 1900, 2, 'active', 5],
   ['Sample wall print, A3', 3200, 25, 'active', 5], ['Sample greeting cards, set of 6', 1500, 3, 'active', 4],
