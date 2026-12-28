@@ -35,7 +35,7 @@ export interface Listing {
   listing_id: number; title?: string; state?: string; quantity?: number; price?: Money; url?: string; skus?: string[]; views?: number; num_favorers?: number
   created_timestamp?: number; updated_timestamp?: number; ending_timestamp?: number; images?: { url_170x135?: string }[]
 }
-interface Status { shop_id: number; last_run_at: string | null; last_error: string | null; orders_checked_at: string | null; listings_checked_at: string | null }
+interface Status { shop_id: number; last_run_at: string | null; last_error: string | null; run_until: string | null; orders_checked_at: string | null; listings_checked_at: string | null }
 interface Place { run: string; orders_since: number; orders_offset: number; listings_state: string; listings_offset: number }
 
 const cents = (m?: Money) => (m?.amount ? Math.round((m.amount * 100) / (m.divisor || 100)) : 0)
@@ -93,13 +93,23 @@ const why = (status: number) => status === 401 || status === 403 ? 'Etsy refused
 export type SyncResult =
   | { state: 'ran'; complete: boolean; orders: number; listings: number; errors: string[] }
   | { state: 'busy' } | { state: 'not_connected' }
-  | { state: 'recent'; wait: number } // seconds until "Sync now" may ask Etsy again
+  | { state: 'recent'; wait: number } // the copy is complete; seconds until "Sync now" may ask Etsy again
   | { state: 'failed'; error: string }
 
 /** `manual` is for "Sync now": smaller runs, which the page repeats until the copy is complete. */
 export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000), manual = false): Promise<SyncResult> {
   const url = supaUrl(env), secret = env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !secret) return { state: 'not_connected' }
+  const age = (t?: string | null) => (t ? now - Date.parse(t) / 1000 : Infinity)
+  const readStatus = () => etsyDb<Status>(env, 'etsy_sync_status?id=eq.true&select=shop_id,last_run_at,last_error,run_until,orders_checked_at,listings_checked_at').catch(() => null)
+  const before = manual ? await readStatus() : null
+  if (before?.[0]) {
+    // Checked before the sign-in is renewed, because a failed renewal must not be repeated right away either
+    const { last_error, last_run_at, run_until } = before[0]
+    if (age(run_until) < 0) return { state: 'busy' } // last_error is from the run before this one
+    const wait = Math.ceil(RETRY_AFTER - age(last_run_at))
+    if (last_error && wait > 0) return { state: 'failed', error: `The last sync failed. ${last_error} You can try again in ${wait} seconds.` }
+  }
   let access: Awaited<ReturnType<typeof getEtsyAccess>>
   try { access = await getEtsyAccess(env) } // renews the Etsy sign-in when it is about to run out
   catch (e) {
@@ -126,11 +136,10 @@ export async function runEtsySync(env: Env, now = Math.floor(Date.now() / 1000),
   }
 
   // What this copy still has to do. If the status can't be read, only the first try of the hour runs.
-  const status = await etsyDb<Status>(env, 'etsy_sync_status?id=eq.true&select=shop_id,last_run_at,last_error,orders_checked_at,listings_checked_at').catch(() => null)
+  const status = manual ? before : await readStatus()
   const row = status?.find((s) => Number(s.shop_id) === access.shopId)
-  const age = (t?: string | null) => (t ? now - Date.parse(t) / 1000 : Infinity)
   if (manual && row) {
-    const wait = row.last_error ? RETRY_AFTER - age(row.last_run_at) : AGAIN_AFTER - Math.max(age(row.orders_checked_at), age(row.listings_checked_at))
+    const wait = AGAIN_AFTER - Math.max(age(row.orders_checked_at), age(row.listings_checked_at))
     if (wait > 0) return { state: 'recent', wait: Math.ceil(wait) }
   }
   const due = (checked?: string | null) => manual ? age(checked) >= AGAIN_AFTER : status ? !checked || now - Date.parse(checked) / 1000 > DONE_FOR : new Date(now * 1000).getUTCMinutes() === 0
