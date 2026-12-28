@@ -244,3 +244,57 @@ do $$ begin
   if (public.etsy_invite_lookup('Owner@example.com')->>'admin')::boolean is not true or (public.etsy_invite_lookup('other-manager@example.com')->>'confirmed')::boolean then raise exception 'FAIL: invite lookup is wrong'; end if;
   raise notice 'etsy manager checks passed';
 end $$;
+
+-- Emails to the printing company: listed once, sent once, for the owner only
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000006', 'printer-manager@example.com');
+insert into public.etsy_managers (user_id, email, can_edit) values ('00000000-0000-0000-0000-000000000006', 'printer-manager@example.com', true);
+insert into public.etsy_connection (id, user_id, shop_id, shop_name, scopes, access_token, access_expires_at, refresh_token, refresh_expires_at) values (1, 1, 77, 'x', 'x', 'x', now(), 'x', now()) on conflict do nothing;
+insert into public.etsy_orders (receipt_id, status, is_paid, is_shipped, items, ordered_at, updated_at)
+  select id, st, paid, id = 102, case when id = 105 then '[{"title":"a"}]' else '[{"title":"a"},{"title":"b","personalized":true}]' end::jsonb, now() - ago, now()
+  from (values (101, 'paid', true, interval '1 minute'), (102, 'completed', true, interval '1 minute'), (103, 'paid', true, interval '2 days'), (104, 'canceled', true, interval '1 minute'),
+    (105, 'paid', true, interval '1 minute'), (106, 'open', false, interval '1 minute')) v(id, st, paid, ago);
+set role service_role;
+do $$ begin
+  perform public.etsy_printer_find();
+  if exists (select 1 from public.etsy_printer_emails) then raise exception 'FAIL: printer orders listed while switched off'; end if;
+  update public.etsy_printer_settings set enabled = true, enabled_at = now() - interval '1 hour';
+  perform public.etsy_printer_find(); perform public.etsy_printer_find();
+  if (select array_agg(receipt_id order by receipt_id) from public.etsy_printer_emails) is distinct from array[101, 102]::bigint[] then raise exception 'FAIL: wrong orders listed for the printer'; end if;
+  if not public.etsy_printer_claim(101, 'waiting', 0) or public.etsy_printer_claim(101, 'waiting', 0) or public.etsy_printer_claim(101, 'sending', 0) then raise exception 'FAIL: a printer email can be claimed twice'; end if;
+  perform public.etsy_printer_done(101, 'sent', null, 'p@example.com', true);
+  perform public.etsy_printer_find();
+  if public.etsy_printer_claim(101, 'waiting', 0) or public.etsy_printer_claim(101, 'sent', 0) then raise exception 'FAIL: an old screen can send again'; end if;
+  if not public.etsy_printer_claim(101, 'sent', 1) then raise exception 'FAIL: resend refused'; end if;
+  update public.etsy_printer_emails set claimed_at = now() - interval '11 minutes' where receipt_id = 101;
+end $$;
+reset role;
+update public.etsy_orders set status = 'canceled' where receipt_id = 102;
+set role service_role;
+do $$ begin
+  perform public.etsy_printer_find();
+  if (select string_agg(status, ',' order by receipt_id) from public.etsy_printer_emails) is distinct from 'unclear,skipped' then raise exception 'FAIL: stuck or canceled printer emails not updated'; end if;
+end $$;
+reset role;
+create or replace function pg_temp.printer_closed() returns void language plpgsql as $$ begin
+  if exists (select 1 from public.etsy_printer_emails) or exists (select 1 from public.etsy_printer_settings) then raise exception 'FAIL: % can read the printer emails', current_user; end if;
+  begin perform public.etsy_printer_claim(101, 'unclear', 1); raise exception 'FAIL: % can claim printer emails', current_user;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+select pg_temp.printer_closed();
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+select pg_temp.printer_closed();
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if (select count(*) from public.etsy_printer_emails) <> 2 then raise exception 'FAIL: owner cannot read the printer emails'; end if;
+  begin update public.etsy_printer_settings set printer_email = 'x'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+delete from public.etsy_connection where id = 1;
+do $$ begin
+  if exists (select 1 from public.etsy_printer_emails) or exists (select 1 from public.etsy_printer_settings where enabled or printer_email = 'x') then raise exception 'FAIL: printer emails left on after disconnect, or changed from outside the server'; end if;
+  raise notice 'etsy printer checks passed';
+end $$;
+delete from public.etsy_orders where receipt_id between 101 and 106;

@@ -135,6 +135,13 @@ The site asks Etsy for permission to read orders, listings and shop details, and
 
 **Orders and listings sync.** Run `supabase/migrations/0018_etsy_sync.sql` too, after 0017. Once Etsy is connected, a timer (`[triggers]` in `wrangler.toml`) copies orders and listings into Supabase every 2 hours, starting on even hours UTC. Within that hour it tries again every 10 minutes until the copy is complete, so a big first import or a failed try catches up by itself. It keeps 180 days of orders and never stores buyer names, emails, addresses or messages. Etsy's terms don't allow showing listing details older than 6 hours or other data older than 24 hours, so the database hides rows past that until the sync works again; `etsy_sync_status` says when it last ran and what went wrong. The owner can also press **Sync now** on the Etsy dashboard; it skips anything copied in the last 5 minutes and never overlaps another run. Disconnecting Etsy deletes the copied data.
 
+**Emails to the printing company (optional).** On the Etsy dashboard, **Printer** lists every paid order with a personalization. You check the email, add the shipping label (PDF, PNG or JPG) and press Send. Nothing is sent by itself, and it is off until you switch it on; only orders placed after that are listed. The personalization text is read from Etsy when needed and the label is passed straight on, so neither is stored. To set it up:
+
+1. In Cloudflare, open **Compute > Email Service > Email Sending**, choose **Onboard Domain** and pick `shloimyeisenbach.com`.
+2. Under **Email Routing > Destination Addresses**, add the printing company's address and your own (for test emails). Each gets an email from Cloudflare with a link that its owner has to press once. Sending to addresses confirmed this way is free; any other address needs Cloudflare's paid plan.
+3. Run `supabase/migrations/0023_etsy_printer.sql` in the Supabase SQL Editor.
+4. Open **Printer** on the Etsy dashboard, fill in the address, send yourself a test, then switch it on.
+
 ### 4c. Etsy dashboard for managers (optional)
 
 The dashboard has its own address, `https://shop.shloimyeisenbach.com` (set in `src/lib/etsyHost.ts`). The same Worker serves it, but there it shows only the dashboard. Managers are not admins: the database lets them read the copied Etsy tables and nothing else, and the server lets them change listings only if you allow it for that person.

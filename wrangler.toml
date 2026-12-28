@@ -19,5 +19,9 @@ run_worker_first = ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studi
 [triggers]
 crons = ["*/10 */2 * * *"]
 
+# Emails to the printing company (functions/_etsy-printer.ts). Free to addresses confirmed under Email Routing > Destination Addresses.
+[[send_email]]
+name = "EMAIL"
+
 [observability]
 enabled = true
