@@ -48,9 +48,13 @@ describe('saving an Etsy listing', () => {
     expect(copy).toEqual({ at: '?listing_id=eq.5', title: "Bob's mug", state: 'active', quantity: 14, price: 2650 })
     copyWorks = false
     expect((await save({ price: 2700 }, { expected: { ...expected, price: 2650 } })).status).toBe(200)
-    copy = null
-    expect((await save({ price: 2800 })).status).toBe(409)
-    expect(copy).toBeNull()
+  })
+  it('brings back what Etsy has now when the screen was out of date, and saves nothing to Etsy', async () => {
+    listing.quantity = inventory.products[0].offerings[0].quantity = 9
+    const r = await save({ quantity: 20 })
+    expect(r).toMatchObject({ status: 409, error: expect.stringContaining('stock changed'), listing: { quantity: 9, price: 2400 } })
+    expect(copy).toMatchObject({ quantity: 9 })
+    expect(writes).toEqual([])
   })
   it('changes only the title when only the title changed', async () => {
     expect((await save({ title: ' New & better mug ' })).listing.title).toBe('New & better mug')

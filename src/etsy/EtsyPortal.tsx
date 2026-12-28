@@ -136,7 +136,6 @@ function Portal({ email, role }: { email: string; role: Role }) {
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-5 md:px-10 md:py-10">
         <EtsyAdmin editable={role !== 'viewer'} />
-        <p className="mt-10 text-xs muted">The term “Etsy” is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.</p>
       </main>
     </div>
   )

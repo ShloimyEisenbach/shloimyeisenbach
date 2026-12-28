@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { canEdit, checkDraft, isLate, isLow, money, niceMax, orderState, sampleShop, summarize, toDraft, type EtsyListing, type EtsyOrder } from '../src/admin/etsy/data'
+import { canEdit, checkDraft, isLate, isLow, money, niceMax, listingsKnown, ordersKnown, rebaseDraft, summarize, syncNotes, toDraft, type EtsyListing, type EtsyOrder } from '../src/admin/etsy/data'
 
 const now = new Date(2026, 11, 28, 14, 0)
 const order = (daysAgo: number, amount: number, extra: Partial<EtsyOrder> = {}): EtsyOrder => ({
@@ -8,8 +8,8 @@ const order = (daysAgo: number, amount: number, extra: Partial<EtsyOrder> = {}):
 })
 
 describe('Etsy summary', () => {
-  it('counts today through the first day of the period, skips canceled and unpaid orders and compares with the period before', () => {
-    const s = summarize([order(0, 900), order(6, 1900), order(7, 900), order(1, 5000, { status: 'canceled' }), order(1, 5000, { status: 'open', is_paid: false, is_shipped: false })], 7, now)
+  it('counts today through the first day of the period, skips canceled, refunded and unpaid orders and compares with the period before', () => {
+    const s = summarize([order(0, 900), order(6, 1900), order(7, 900), order(1, 5000, { status: 'canceled' }), order(1, 5000, { status: 'fully refunded' }), order(1, 5000, { status: 'open', is_paid: false, is_shipped: false })], 7, now)
     expect(s).toMatchObject({ revenue: 3000, orders: 2, average: 1500, change: 200 })
     expect(s.buckets).toHaveLength(7)
     expect(s.buckets[0].revenue).toBe(2000)
@@ -20,7 +20,8 @@ describe('Etsy summary', () => {
     expect(summarize([], 30, now)).toMatchObject({ revenue: 0, orders: 0, average: 0, change: null, sold: [] })
   })
   it('uses weekly bars for 12 weeks and they add up to the total', () => {
-    const s = summarize(sampleShop(now).orders, 84, now)
+    const s = summarize(Array.from({ length: 168 }, (_, d) => order(d, 1000 + d)), 84, now)
+    expect(s.orders).toBe(84)
     expect(s.buckets).toHaveLength(12)
     expect(s.buckets.reduce((n, b) => n + b.revenue, 0)).toBe(s.revenue)
   })
@@ -34,7 +35,7 @@ describe('Etsy helpers', () => {
     expect(isLate({ ...due(27), is_shipped: true }, now)).toBe(false)
   })
   it('flags low stock on active listings only', () => {
-    const l: EtsyListing = { listing_id: 1, title: 'A', state: 'active', quantity: 3, price: 1, currency: 'USD', views: 0, favorites: 0, url: null }
+    const l: EtsyListing = { listing_id: 1, title: 'A', state: 'active', quantity: 3, price: 1, currency: 'USD', views: 0, favorites: 0, url: null, image_url: null }
     expect(isLow(l)).toBe(true)
     expect(isLow({ ...l, quantity: 4 })).toBe(false)
     expect(isLow({ ...l, state: 'draft' })).toBe(false)
@@ -47,7 +48,7 @@ describe('Etsy helpers', () => {
 })
 
 describe('Etsy listing edits', () => {
-  const l: EtsyListing = { listing_id: 1, title: 'Mug', state: 'active', quantity: 5, price: 2400, currency: 'USD', views: 0, favorites: 0, url: null }
+  const l: EtsyListing = { listing_id: 1, title: 'Mug', state: 'active', quantity: 5, price: 2400, currency: 'USD', views: 0, favorites: 0, url: null, image_url: null }
   const check = (d: Partial<ReturnType<typeof toDraft>>) => checkDraft(l, { ...toDraft(l), ...d })
   it('sends only the fields that changed', () => {
     expect(check({}).changed).toBe(false)
@@ -69,12 +70,24 @@ describe('Etsy listing edits', () => {
   })
 })
 
-describe('Etsy sample shop', () => {
-  it('is the same every time, never dated in the future, and labelled as sample', () => {
-    const a = sampleShop(now)
-    expect(a).toEqual(sampleShop(now))
-    expect(a.orders.every((o) => new Date(o.ordered_at) <= now)).toBe(true)
-    expect(a.listings.every((l) => l.title.startsWith('Sample'))).toBe(true)
-    expect(a.orders.some((o) => orderState(o) === 'open')).toBe(true)
+describe('newer values from Etsy during an edit', () => {
+  const l: EtsyListing = { listing_id: 1, title: 'Mug', state: 'active', quantity: 5, price: 2400, currency: 'USD', views: 0, favorites: 0, url: null, image_url: null }
+  it('keeps what the person changed and takes over everything else, so a sale is not undone', () => {
+    const fresh = { ...l, quantity: 4 }, d = rebaseDraft(l, { ...toDraft(l), price: '26' }, fresh)
+    expect(checkDraft(fresh, d).changes).toEqual({ price: 2600 })
+  })
+})
+
+describe('Etsy sync notes', () => {
+  const hoursAgo = (h: number) => new Date(now.getTime() - h * 3_600_000).toISOString()
+  const s = { last_run_at: hoursAgo(1), last_error: null, orders_checked_at: hoursAgo(2), listings_checked_at: hoursAgo(2) }
+  it('says nothing while all is well', () => { expect(syncNotes(s, now)).toEqual([]) })
+  it('explains errors, a first copy that is still running, and hidden rows', () => {
+    expect(syncNotes({ ...s, listings_checked_at: hoursAgo(4) }, now)).toEqual([expect.stringContaining('running late')])
+    expect([ordersKnown(s, 0, now), ordersKnown({ ...s, orders_checked_at: hoursAgo(25) }, 0, now), ordersKnown({ ...s, orders_checked_at: null }, 3, now)]).toEqual([true, false, true])
+    expect([listingsKnown(s, 0, now), listingsKnown({ ...s, listings_checked_at: hoursAgo(7) }, 0, now)]).toEqual([true, false])
+    expect(syncNotes({ ...s, last_error: 'Etsy needs you to sign in again.' }, now)[0]).toContain('sign in again')
+    expect(syncNotes({ ...s, orders_checked_at: null }, now)[0]).toContain('incomplete')
+    expect(syncNotes({ ...s, orders_checked_at: hoursAgo(25), listings_checked_at: hoursAgo(7) }, now)).toHaveLength(2)
   })
 })
