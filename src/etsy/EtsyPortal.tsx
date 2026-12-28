@@ -1,8 +1,9 @@
 import type { Session } from '@supabase/supabase-js'
 import { useEffect, useState, type FormEvent } from 'react'
 import { EtsyAdmin } from '@/admin/Etsy'
+import { LoginCode } from '@/admin/LoginCode'
 import { CodeStep, Login } from '@/admin/SignIn'
-import { ToastProvider } from '@/admin/ui'
+import { Modal, ToastProvider } from '@/admin/ui'
 import { IconMoon, IconSun } from '@/components/Icons'
 import { useMeta } from '@/lib/meta'
 import { initSupabase, sb } from '@/lib/supabase'
@@ -125,18 +126,27 @@ function ChoosePassword({ email, onDone }: { email: string; onDone: () => void }
 
 function Portal({ email, role }: { email: string; role: Role }) {
   const { theme, toggle } = useTheme()
+  const [security, setSecurity] = useState(false)
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b hairline bg-[var(--bg)]/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:px-5 md:px-10">
           <div className="min-w-0 flex-1"><div className="font-[620]">Etsy dashboard</div><div className="truncate text-xs muted">{email}{role === 'viewer' && ' · View only'}</div></div>
           <button className="btn-icon" onClick={toggle} aria-label="Toggle theme">{theme === 'dark' ? <IconSun /> : <IconMoon />}</button>
+          <button className="btn btn-ghost btn-sm" onClick={() => setSecurity(true)}>Login code</button>
           <button className="btn btn-ghost btn-sm" onClick={() => sb().auth.signOut({ scope: 'local' })}>Sign out</button>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-5 md:px-10 md:py-10">
         <EtsyAdmin editable={role !== 'viewer'} owner={role === 'owner'} />
       </main>
+      <Modal open={security} onClose={() => setSecurity(false)} title="Protect your login">
+        <div className="grid gap-4">
+          <p className="text-sm muted">Add a 6-digit code from an authenticator app on your phone, such as Google Authenticator or Microsoft Authenticator. A stolen password alone then can’t get in.</p>
+          <LoginCode />
+          <p className="text-xs muted">Lost your phone? {role === 'owner' ? 'In Supabase, open Authentication → Users, select your account and remove its MFA factor.' : 'Ask the owner to remove your login code, then set it up again.'}</p>
+        </div>
+      </Modal>
     </div>
   )
 }

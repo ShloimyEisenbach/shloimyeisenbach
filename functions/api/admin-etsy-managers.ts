@@ -21,7 +21,13 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   const answer = (data: unknown, status = 200) => json(data, status, { 'cache-control': 'no-store' })
   const auth = (path: string, method: string, data: unknown) => fetch(`${url}/auth/v1/${path}`, { method, headers: authHeaders(secret), body: JSON.stringify(data) })
   try {
-    if (body.action === 'list') return answer({ address: `https://${ETSY_HOST}`, managers: await etsyDb(env, 'etsy_managers?select=user_id,email,can_edit,added_at&order=added_at') })
+    if (body.action === 'list') {
+      const [managers, codes] = await Promise.all([
+        etsyDb<{ user_id: string }>(env, 'etsy_managers?select=user_id,email,can_edit,added_at&order=added_at'),
+        etsyDb<string>(env, 'rpc/etsy_manager_codes', { method: 'POST', body: {} }).catch(() => null), // null: migration 0020 hasn't been run
+      ])
+      return answer({ address: `https://${ETSY_HOST}`, managers: managers.map((m) => ({ ...m, login_code: codes && codes.includes(m.user_id) })) })
+    }
 
     if (body.action === 'invite') {
       const email = String(body.email || '').trim().toLowerCase()

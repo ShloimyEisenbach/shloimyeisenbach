@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { db } from './api'
 import { Toggle, useToast } from './ui'
 
-interface Manager { user_id: string; email: string; can_edit: boolean; added_at: string }
+interface Manager { user_id: string; email: string; can_edit: boolean; added_at: string; /** null: not known until migration 0020 has been run */ login_code: boolean | null }
 
 async function call<T>(body: object): Promise<T> {
   const { data } = await db().auth.getSession()
@@ -51,7 +51,7 @@ export function EtsyManagers() {
           <ul className="divide-y divide-[var(--line)]">
             {s.managers.map((m) => (
               <li key={m.user_id} className="flex flex-wrap items-center justify-between gap-3 py-3">
-                <span className="min-w-0 break-all font-medium">{m.email}</span>
+                <span className="min-w-0"><span className="block break-all font-medium">{m.email}</span>{m.login_code !== null && <span className="text-sm muted">{m.login_code ? 'Login code on' : 'Login code off. They can turn it on in the dashboard.'}</span>}</span>
                 <span className="flex items-center gap-4">
                   <Toggle label="Can edit listings" checked={m.can_edit} onChange={(v) => { if (!busy) run({ action: 'set_edit', id: m.user_id, can_edit: v }, v ? `${m.email} can edit listings` : `${m.email} can only view`) }} />
                   <button className="btn btn-ghost btn-sm" disabled={busy} aria-label={`Remove ${m.email}`} onClick={() => { if (window.confirm(`Remove ${m.email}? They lose access to the Etsy dashboard right away.`)) run({ action: 'remove', id: m.user_id }, `${m.email} removed`) }}>Remove</button>

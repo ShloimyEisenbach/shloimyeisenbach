@@ -130,6 +130,21 @@ do $$ declare s jsonb; run uuid; begin
   if public.etsy_sync_save_orders(run, '[]', 0, 0, true) then raise exception 'FAIL: finished etsy run can still write'; end if;
   s := public.etsy_sync_begin(77);
   if (s->>'orders_since')::bigint <> 5 or s->>'listings_state' <> 'sold_out' then raise exception 'FAIL: etsy sync lost its place'; end if;
+  -- Older orders (0021): start 179 days back, keep their own place, and a year is kept
+  run := (s->>'run')::uuid;
+  if (s->>'history_until')::bigint not between extract(epoch from now()) - 180 * 86400 and extract(epoch from now()) - 178 * 86400 then raise exception 'FAIL: older etsy orders start at the wrong time'; end if;
+  if not public.etsy_sync_save_history(run, jsonb_build_array(
+    jsonb_build_object('receipt_id', 2, 'status', 'completed', 'is_paid', true, 'is_shipped', true, 'currency', 'USD', 'grand_total', 1, 'subtotal', 1, 'shipping_total', 0, 'tax_total', 0, 'discount_total', 0, 'item_count', 1, 'items', '[]'::jsonb, 'ordered_at', now() - interval '360 days', 'updated_at', now() - interval '360 days'),
+    jsonb_build_object('receipt_id', 3, 'status', 'completed', 'is_paid', true, 'is_shipped', true, 'currency', 'USD', 'grand_total', 1, 'subtotal', 1, 'shipping_total', 0, 'tax_total', 0, 'discount_total', 0, 'item_count', 1, 'items', '[]'::jsonb, 'ordered_at', now() - interval '371 days', 'updated_at', now() - interval '371 days')), null, 0) then raise exception 'FAIL: older etsy orders not saved'; end if;
+  if not public.etsy_sync_save_orders(run, '[]', 5, 0, true) then raise exception 'FAIL: etsy orders not saved after the older ones'; end if;
+  perform public.etsy_sync_finish(run, null);
+  if public.etsy_sync_save_history(run, '[]', 1, 0) then raise exception 'FAIL: finished etsy run can still write older orders'; end if;
+  s := public.etsy_sync_begin(77);
+  if s->>'history_until' is not null then raise exception 'FAIL: older etsy orders start over'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select array_agg(receipt_id order by receipt_id) from public.etsy_orders) is distinct from array[1, 2]::bigint[] then raise exception 'FAIL: etsy orders are not kept for a year'; end if;
 end $$;
 reset role;
 set role anon;
@@ -142,6 +157,8 @@ set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
 do $$ begin
   if exists (select 1 from public.etsy_orders) or exists (select 1 from public.etsy_listings) or exists (select 1 from public.etsy_sync_status) then raise exception 'FAIL: non-admin can read etsy data'; end if;
   begin perform public.etsy_clear_synced(); raise exception 'FAIL: non-admin can clear etsy data';
+  exception when insufficient_privilege then null; end;
+  begin perform public.etsy_put_orders('[]'); raise exception 'FAIL: non-admin can write etsy orders';
   exception when insufficient_privilege then null; end;
 end $$;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
@@ -244,3 +261,244 @@ do $$ begin
   if (public.etsy_invite_lookup('Owner@example.com')->>'admin')::boolean is not true or (public.etsy_invite_lookup('other-manager@example.com')->>'confirmed')::boolean then raise exception 'FAIL: invite lookup is wrong'; end if;
   raise notice 'etsy manager checks passed';
 end $$;
+
+-- The edit log: only the owner reads it, and only the server writes it
+insert into public.etsy_managers (user_id, email, can_edit) values ('00000000-0000-0000-0000-000000000004', 'manager@example.com', true);
+insert into public.etsy_edits (at, listing_id) values (now() - interval '2 years', 1);
+insert into public.etsy_edits (listing_id, email, price_from, price_to) values (9, 'manager@example.com', 100, 110);
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-0000-0000-000000000004', 'verified'), ('00000000-0000-0000-0000-000000000005', 'unverified');
+do $$ begin
+  if (select array_agg(c) from public.etsy_manager_codes() c) is distinct from array['00000000-0000-0000-0000-000000000004'::uuid] then raise exception 'FAIL: wrong managers have a login code'; end if;
+end $$;
+delete from auth.mfa_factors where user_id in ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000005');
+create or replace function pg_temp.edit_log_closed() returns void language plpgsql as $$ begin
+  if exists (select 1 from public.etsy_edits) then raise exception 'FAIL: % can read the edit log', current_user; end if;
+  begin insert into public.etsy_edits (listing_id) values (1); raise exception 'FAIL: % can add to the edit log', current_user;
+  exception when insufficient_privilege then null; end;
+  begin delete from public.etsy_edits; exception when insufficient_privilege then null; end;
+  begin perform public.etsy_manager_codes(); raise exception 'FAIL: % can see who has a login code', current_user;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+select pg_temp.edit_log_closed();
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+do $$ begin if public.etsy_role() is distinct from 'editor' then raise exception 'FAIL: editor role missing'; end if; end $$;
+select pg_temp.edit_log_closed();
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if (select count(*) from public.etsy_edits) <> 1 then raise exception 'FAIL: owner should see one edit, and none older than a year'; end if;
+  begin update public.etsy_edits set email = 'x'; exception when insufficient_privilege then null; end;
+  begin delete from public.etsy_edits; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if (select email from public.etsy_edits) is distinct from 'manager@example.com' then raise exception 'FAIL: the edit log was changed from outside the server'; end if;
+  raise notice 'etsy edit log checks passed';
+end $$;
+
+-- Etsy ad costs: the server saves them, the Etsy team reads them, and disconnecting removes them
+reset role;
+select public.etsy_clear_synced();
+delete from public.etsy_connection;
+insert into public.etsy_connection (user_id, shop_id, access_token, access_expires_at, refresh_token, refresh_expires_at) values (5, 77, 'a', now(), 'r', now());
+set role service_role;
+do $$ declare run uuid := (public.etsy_sync_begin(77)->>'run')::uuid; begin
+  if public.etsy_sync_save_ads(gen_random_uuid(), '[]', 5, 0, true) then raise exception 'FAIL: ad costs saved without a run'; end if;
+  if not public.etsy_sync_save_ads(run, jsonb_build_array(jsonb_build_object('entry_id', 1, 'kind', 'etsy_ads', 'cost', 100, 'currency', 'USD', 'charged_at', now()),
+    jsonb_build_object('entry_id', 2, 'kind', 'offsite_ads', 'cost', 100, 'currency', 'USD', 'charged_at', now() - interval '200 days')), 5, 100, false) then raise exception 'FAIL: ad costs not saved'; end if;
+  if (select checked_at from public.etsy_ads_sync) is not null then raise exception 'FAIL: unfinished ad costs count as complete'; end if;
+  perform public.etsy_sync_save_ads(run, jsonb_build_array(jsonb_build_object('entry_id', 1, 'kind', 'etsy_ads', 'cost', 250, 'currency', 'USD', 'charged_at', now())), 9, 0, true);
+  if (select since from public.etsy_ads_sync) <> 9 or (select checked_at from public.etsy_ads_sync) is null then raise exception 'FAIL: ads lost their place'; end if;
+end $$;
+reset role;
+do $$ begin if (select sum(cost) from public.etsy_ad_charges) <> 250 then raise exception 'FAIL: ad cost doubled, or older than 180 days kept'; end if; end $$;
+set role anon;
+do $$ begin
+  begin if exists (select 1 from public.etsy_ad_charges) then raise exception 'FAIL: anon can read ad costs'; end if; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+do $$ begin
+  if exists (select 1 from public.etsy_ad_charges) or exists (select 1 from public.etsy_ads_sync) then raise exception 'FAIL: non-admin can read ad costs'; end if;
+  begin perform public.etsy_sync_save_ads(gen_random_uuid(), '[]', 0, 0, true); raise exception 'FAIL: non-admin can save ad costs'; exception when insufficient_privilege then null; end;
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if not exists (select 1 from public.etsy_ad_charges) then raise exception 'FAIL: admin cannot read ad costs'; end if;
+  begin delete from public.etsy_ad_charges; if not exists (select 1 from public.etsy_ad_charges) then raise exception 'FAIL: ad costs can be removed outside the sync'; end if; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+update public.etsy_ad_charges set synced_at = now() - interval '25 hours';
+update public.etsy_ads_sync set checked_at = now() - interval '25 hours';
+set role authenticated;
+do $$ begin if exists (select 1 from public.etsy_ad_charges) then raise exception 'FAIL: ad costs older than 24 hours shown'; end if; end $$;
+reset role;
+set role service_role;
+select public.etsy_clear_synced();
+reset role;
+do $$ begin
+  if exists (select 1 from public.etsy_ad_charges) or exists (select 1 from public.etsy_ads_sync) then raise exception 'FAIL: ad costs left after disconnect'; end if;
+  raise notice 'etsy ads checks passed';
+end $$;
+
+-- To-dos and workflows: the team shares to-dos, only the owner changes workflows, and each order or listing counts once
+delete from public.etsy_orders; delete from public.etsy_listings;
+insert into public.etsy_managers (user_id, email) values ('00000000-0000-0000-0000-000000000004', 'manager@example.com') on conflict do nothing;
+insert into public.etsy_sync_status (shop_id) values (77) on conflict do nothing; -- the checks above disconnected the shop
+update public.etsy_sync_status set listings_checked_at = now();
+insert into public.etsy_listings (listing_id, state, quantity) values (20, 'active', 1), (21, 'active', 9);
+create or replace function pg_temp.todos_closed() returns void language plpgsql as $$ begin
+  if exists (select 1 from public.etsy_todos) or exists (select 1 from public.etsy_workflows) or exists (select 1 from public.etsy_workflow_hits) then raise exception 'FAIL: % can read to-dos', current_user; end if;
+  begin insert into public.etsy_todos (title) values ('x'); raise exception 'FAIL: % can add to-dos', current_user;
+  exception when insufficient_privilege then null; end;
+  begin perform public.etsy_run_workflows(); raise exception 'FAIL: % can run workflows', current_user;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+insert into public.etsy_workflows (kind, steps, amount, due_days, assigned_to, tz) values
+  ('new_order', array['Make it', 'Pack it'], null, 2, '00000000-0000-0000-0000-000000000004', 'America/New_York'),
+  ('low_stock', array['Restock'], 3, null, null, 'Nowhere/Wrong'),
+  ('ship_soon', array['Ship it'], 1, null, null, 'UTC');
+insert into public.etsy_workflows (kind, steps, days) values ('weekly', array['Weekly check'], array[1,2,3,4,5,6,7]);
+insert into public.etsy_todos (title) values ('Owner to-do');
+do $$ begin
+  begin insert into public.etsy_todos (title, assigned_to) values ('x', '00000000-0000-0000-0000-000000000002'); raise exception 'FAIL: assigned to a stranger';
+  exception when check_violation then null; end;
+  begin insert into public.etsy_workflows (kind, steps) values ('low_stock', array['x']); raise exception 'FAIL: low stock without a number';
+  exception when check_violation then null; end;
+end $$;
+reset role;
+reset request.jwt.claim.sub; -- the server isn't a person
+insert into public.etsy_orders (receipt_id, status, is_paid, ordered_at, updated_at, ship_by) values
+  (100, 'paid', true, now() - interval '3 days', now(), now() + interval '9 days'), -- before the workflow existed
+  (101, 'paid', true, now() + interval '1 second', now(), now() + interval '9 days'),
+  (102, 'open', false, now() + interval '1 second', now(), null),
+  (103, 'canceled', true, now() + interval '1 second', now(), now()),
+  (104, 'paid', true, now() - interval '9 days', now(), now() - interval '1 day'),
+  (105, 'paid', true, now() - interval '200 days', now(), now() - interval '190 days'); -- never marked as shipped
+insert into public.etsy_listings (listing_id, state, quantity) values (22, 'sold_out', 0);
+set role service_role;
+do $$ begin
+  if public.etsy_run_workflows() <> 5 then raise exception 'FAIL: wrong to-dos: %', (select string_agg(title || ' ' || coalesce(receipt_id, listing_id, 0), ', ') from public.etsy_todos); end if;
+  if public.etsy_run_workflows() <> 0 then raise exception 'FAIL: to-dos made twice'; end if;
+end $$;
+reset role;
+do $$ begin
+  if (select array_agg(title || coalesce(receipt_id, listing_id, 0) order by id) from public.etsy_todos where workflow_id is not null) <> array['Make it101', 'Pack it101', 'Restock22', 'Ship it104', 'Weekly check0'] then raise exception 'FAIL: wrong to-dos'; end if;
+  if (select due_on from public.etsy_todos where title = 'Pack it') <> (now() at time zone 'America/New_York')::date + 2 then raise exception 'FAIL: wrong due date'; end if;
+end $$;
+-- A deleted to-do stays gone, shipping ticks off the rest, and stock that comes back and drops again counts again
+delete from public.etsy_todos where title = 'Make it';
+update public.etsy_orders set is_shipped = true where receipt_id = 101;
+update public.etsy_orders set is_paid = true where receipt_id = 102;
+update public.etsy_listings set quantity = 9, state = 'active' where listing_id in (20, 22);
+do $$ begin
+  if public.etsy_run_workflows() <> 2 then raise exception 'FAIL: an order paid later should count once'; end if;
+  if (select count(*) from public.etsy_todos where done_at is not null and done_by is null) <> 2 then raise exception 'FAIL: not ticked off by itself'; end if;
+  update public.etsy_listings set quantity = 2 where listing_id in (20, 22);
+  if public.etsy_run_workflows() <> 2 then raise exception 'FAIL: low again should count again'; end if;
+end $$;
+-- A manager
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+update public.etsy_todos set done_at = '2000-01-01', title = 'Done by manager' where title = 'Owner to-do';
+insert into public.etsy_todos (title) values ('Manager to-do');
+do $$ begin
+  if (select array_agg(name) from public.etsy_team()) <> array['Owner', 'manager', 'other-manager'] then raise exception 'FAIL: wrong team'; end if;
+  begin insert into public.etsy_workflows (kind, steps, days) values ('weekly', array['x'], array[1]); raise exception 'FAIL: manager can add workflows';
+  exception when insufficient_privilege then null; end;
+  update public.etsy_workflows set steps = array['pwned'];
+  delete from public.etsy_workflows;
+  delete from public.etsy_todos where title = 'Done by manager';
+  if exists (select 1 from public.etsy_workflow_hits) then raise exception 'FAIL: hits are readable'; end if;
+  begin perform public.etsy_run_workflows(); raise exception 'FAIL: manager can run workflows'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if not exists (select 1 from public.etsy_todos where title = 'Done by manager' and done_at > now() - interval '1 hour' and done_by = '00000000-0000-0000-0000-000000000004' and created_by = '00000000-0000-0000-0000-000000000001') then raise exception 'FAIL: who and when can be faked'; end if;
+  if (select count(*) from public.etsy_workflows where 'pwned' <> all (steps)) <> 4 then raise exception 'FAIL: manager changed workflows'; end if;
+end $$;
+-- Strangers and visitors
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';
+select pg_temp.todos_closed();
+do $$ begin if exists (select 1 from public.etsy_team()) then raise exception 'FAIL: stranger sees the team'; end if; end $$;
+reset role;
+reset request.jwt.claim.sub;
+set role anon;
+do $$ begin
+  begin perform 1 from public.etsy_todos; if found then raise exception 'FAIL: anon can read to-dos'; end if; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+-- Removing a manager unassigns open work; deleting a workflow keeps its to-dos
+delete from public.etsy_managers where email = 'manager@example.com';
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+delete from public.etsy_workflows where kind = 'new_order';
+reset role;
+do $$ begin
+  if exists (select 1 from public.etsy_todos where assigned_to is not null and done_at is null) then raise exception 'FAIL: removed manager still has work'; end if;
+  if (select count(*) from public.etsy_todos where title = 'Pack it') <> 2 then raise exception 'FAIL: to-dos lost with their workflow'; end if;
+  raise notice 'etsy to-do checks passed';
+end $$;
+
+-- Emails to the printing company: listed once, sent once, for the owner only
+delete from public.etsy_orders;
+insert into auth.users(id, email) values ('00000000-0000-0000-0000-000000000006', 'printer-manager@example.com');
+insert into public.etsy_managers (user_id, email, can_edit) values ('00000000-0000-0000-0000-000000000006', 'printer-manager@example.com', true);
+insert into public.etsy_connection (id, user_id, shop_id, shop_name, scopes, access_token, access_expires_at, refresh_token, refresh_expires_at) values (1, 1, 77, 'x', 'x', 'x', now(), 'x', now()) on conflict do nothing;
+insert into public.etsy_orders (receipt_id, status, is_paid, is_shipped, items, ordered_at, updated_at)
+  select id, st, paid, id = 102, case when id = 105 then '[{"title":"a"}]' else '[{"title":"a"},{"title":"b","personalized":true}]' end::jsonb, now() - ago, now()
+  from (values (101, 'paid', true, interval '1 minute'), (102, 'completed', true, interval '1 minute'), (103, 'paid', true, interval '2 days'), (104, 'canceled', true, interval '1 minute'),
+    (105, 'paid', true, interval '1 minute'), (106, 'open', false, interval '1 minute')) v(id, st, paid, ago);
+set role service_role;
+do $$ begin
+  perform public.etsy_printer_find();
+  if exists (select 1 from public.etsy_printer_emails) then raise exception 'FAIL: printer orders listed while switched off'; end if;
+  update public.etsy_printer_settings set enabled = true, enabled_at = now() - interval '1 hour';
+  perform public.etsy_printer_find(); perform public.etsy_printer_find();
+  if (select array_agg(receipt_id order by receipt_id) from public.etsy_printer_emails) is distinct from array[101, 102]::bigint[] then raise exception 'FAIL: wrong orders listed for the printer'; end if;
+  if not public.etsy_printer_claim(101, 'waiting', 0) or public.etsy_printer_claim(101, 'waiting', 0) or public.etsy_printer_claim(101, 'sending', 0) then raise exception 'FAIL: a printer email can be claimed twice'; end if;
+  perform public.etsy_printer_done(101, 'sent', null, 'p@example.com', true);
+  perform public.etsy_printer_find();
+  if public.etsy_printer_claim(101, 'waiting', 0) or public.etsy_printer_claim(101, 'sent', 0) then raise exception 'FAIL: an old screen can send again'; end if;
+  if not public.etsy_printer_claim(101, 'sent', 1) then raise exception 'FAIL: resend refused'; end if;
+  update public.etsy_printer_emails set claimed_at = now() - interval '11 minutes' where receipt_id = 101;
+end $$;
+reset role;
+update public.etsy_orders set status = 'canceled' where receipt_id = 102;
+set role service_role;
+do $$ begin
+  perform public.etsy_printer_find();
+  if (select string_agg(status, ',' order by receipt_id) from public.etsy_printer_emails) is distinct from 'unclear,skipped' then raise exception 'FAIL: stuck or canceled printer emails not updated'; end if;
+  perform public.etsy_printer_claim(101, 'unclear', 1); perform public.etsy_printer_done(101, 'failed', 'x', '', false);
+  if not (select maybe_sent from public.etsy_printer_emails where receipt_id = 101) then raise exception 'FAIL: forgot that a printer email may have been sent'; end if;
+end $$;
+reset role;
+create or replace function pg_temp.printer_closed() returns void language plpgsql as $$ begin
+  if exists (select 1 from public.etsy_printer_emails) or exists (select 1 from public.etsy_printer_settings) then raise exception 'FAIL: % can read the printer emails', current_user; end if;
+  begin perform public.etsy_printer_claim(101, 'failed', 1); raise exception 'FAIL: % can claim printer emails', current_user;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+select pg_temp.printer_closed();
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+select pg_temp.printer_closed();
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if (select count(*) from public.etsy_printer_emails) <> 2 then raise exception 'FAIL: owner cannot read the printer emails'; end if;
+  begin update public.etsy_printer_settings set printer_email = 'x'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+delete from public.etsy_connection where id = 1;
+do $$ begin
+  if exists (select 1 from public.etsy_printer_emails) or exists (select 1 from public.etsy_printer_settings where enabled or printer_email = 'x') then raise exception 'FAIL: printer emails left on after disconnect, or changed from outside the server'; end if;
+  raise notice 'etsy printer checks passed';
+end $$;
+delete from public.etsy_orders where receipt_id between 101 and 106;

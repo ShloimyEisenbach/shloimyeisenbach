@@ -1,5 +1,5 @@
 import { type Env } from './_lib'
-import { ETSY_API, EtsyError, getEtsyAccess, type EtsyAccess } from './_etsy'
+import { ETSY_API, etsyDb, EtsyError, getEtsyAccess, type EtsyAccess } from './_etsy'
 
 /**
  * Saves a change to one Etsy listing's title, price or stock (action "update_listing" in api/admin-etsy.ts).
@@ -8,6 +8,12 @@ import { ETSY_API, EtsyError, getEtsyAccess, type EtsyAccess } from './_etsy'
  * Docs: https://developer.etsy.com/documentation/tutorials/listings/
  */
 export interface ListingFields { title?: string; price?: number; quantity?: number }
+/** The person making the edit. */
+export interface Editor { id: string | null; email: string; owner: boolean }
+/** A price change this large (30%) is often a slipped digit. Same number as BIG_PRICE in src/admin/etsy/data.ts. */
+const BIG_PRICE = 0.3
+const MAX_DAY = 200 // price edits of one listing in 24 hours
+const isBig = (from: number, to: number) => Math.abs(to - from) >= from * BIG_PRICE
 /** Same names as the columns of etsy_listings. */
 export interface SavedListing { listing_id: number; title: string; state: string; quantity: number; price: number; currency: string; views: number; favorites: number; url: string | null }
 
@@ -54,7 +60,7 @@ function readInput(body: unknown) {
     if (!Number.isSafeInteger(was)) throw new Refuse(400, 'Reload the page and try again.')
     changes[f] = to as number; expected[f] = was as number
   }
-  return { id: b.listing_id as number, changes, expected }
+  return { id: b.listing_id as number, changes, expected, sure: (b as { confirm_big_price?: unknown }).confirm_big_price === true }
 }
 
 async function etsy<T>(a: EtsyAccess, path: string, write?: { method: string; type: string; body: string }): Promise<T> {
@@ -80,11 +86,28 @@ function only(inv: Inventory) {
   return p.length === 1 && !p[0].property_values?.length && o.length === 1 && o[0].price?.divisor > 0 ? { product: p[0], offering: o[0] } : null
 }
 
-export async function updateListing(env: Env, body: unknown): Promise<{ status: number; body: { listing: SavedListing } | { error: string; listing?: SavedListing } }> {
+/** The price before the managers' own edits of the last 24 hours, so a big change can't be made in small steps. */
+async function priceBefore(env: Env, id: number, now: number): Promise<number> {
+  const since = new Date(Date.now() - 86400_000).toISOString()
+  const rows = await etsyDb<{ by_owner: boolean; price_from: number; price_to: number }>(env, `etsy_edits?listing_id=eq.${id}&price_to=not.is.null&at=gt.${since}&select=by_owner,price_from,price_to&order=at.desc,id.desc&limit=${MAX_DAY}`)
+  // With part of the day missing, the starting price is unknown
+  if (rows.length >= MAX_DAY) throw new Refuse(409, 'This price was changed too many times today. Ask the owner to make this change.')
+  let price = now
+  for (const r of rows) {
+    if (Number(r.price_to) !== price) continue // never reached Etsy, or was replaced
+    if (r.by_owner) break
+    price = Number(r.price_from)
+  }
+  return price
+}
+
+export async function updateListing(env: Env, body: unknown, editor: Editor): Promise<{ status: number; body: { listing: SavedListing } | { error: string; listing?: SavedListing } }> {
   /** The listing after its price and stock were saved, for when the title then fails. */
   let savedStock: SavedListing | undefined
+  let logged: number | undefined
+  const outcome = async (o: string) => { if (logged !== undefined) await etsyDb(env, `etsy_edits?id=eq.${logged}`, { method: 'PATCH', prefer: 'return=minimal', body: { outcome: o } }).catch(() => {}) }
   try {
-    const { id, changes, expected } = readInput(body)
+    const { id, changes, expected, sure } = readInput(body)
     const access = await getEtsyAccess(env)
     if (!access) throw new Refuse(409, 'Connect your Etsy shop in Site settings first.')
 
@@ -108,10 +131,30 @@ export async function updateListing(env: Env, body: unknown): Promise<{ status: 
     const moved = FIELDS.filter((f) => changes[f] !== undefined && out[f] !== expected[f])
     if (moved.length) throw new Refuse(409, `The ${moved.map((f) => NAMES[f]).join(' and ')} changed on Etsy since the last sync. The newest values are filled in now, so check them and try again.`, out)
 
-    if (inv && one && ((changes.price ?? out.price) !== out.price || (changes.quantity ?? out.quantity) !== out.quantity)) {
+    const newPrice = changes.price !== undefined && changes.price !== out.price ? changes.price : null
+    const newStock = changes.quantity !== undefined && changes.quantity !== out.quantity ? changes.quantity : null
+    const newTitle = changes.title !== undefined && changes.title !== out.title ? changes.title : null
+    if (newPrice === null && newStock === null && newTitle === null) return { status: 200, body: { listing: out } }
+    if (one && changes.price !== undefined && !Number.isInteger((changes.price * one.offering.price.divisor) / 100)) throw new Refuse(400, `${out.currency} prices can’t have that many decimals.`)
+    try {
+      if (newPrice !== null) {
+        if (editor.owner) { if (isBig(out.price, newPrice) && !sure) throw new Refuse(409, 'This is a big price change. Review it again and tick the box to confirm.', out) }
+        else if (isBig(out.price, newPrice) || isBig(await priceBefore(env, id, out.price), newPrice)) throw new Refuse(409, 'Managers can’t change a price by 30% or more within a day. Ask the owner to make this change.', out)
+      }
+      const [row] = await etsyDb<{ id: number }>(env, 'etsy_edits?select=id', { method: 'POST', body: {
+        user_id: editor.id, email: editor.email, by_owner: editor.owner, listing_id: id, listing_title: out.title, currency: out.currency,
+        ...(newTitle === null ? {} : { title_from: out.title, title_to: newTitle }), ...(newPrice === null ? {} : { price_from: out.price, price_to: newPrice }), ...(newStock === null ? {} : { quantity_from: out.quantity, quantity_to: newStock }),
+      } })
+      logged = row?.id
+    } catch (e) {
+      // No record, no edit by a manager. The owner can always edit, also before migration 0020 has been run.
+      if (!(e instanceof EtsyError)) throw e
+      if (!editor.owner) throw new Refuse(503, e.code === 'setup' ? 'Editing isn’t ready yet. Ask the owner to run migration 0020_etsy_edit_log.sql.' : 'Couldn’t record this change, so nothing was saved. Try again.')
+    }
+
+    if (inv && one && (newPrice !== null || newStock !== null)) {
       const { divisor } = one.offering.price
       const price = changes.price ?? out.price
-      if (changes.price !== undefined && !Number.isInteger((price * divisor) / 100)) throw new Refuse(400, `${out.currency} prices can’t have that many decimals.`)
       const { quantity, is_enabled, readiness_state_id } = one.offering
       const saved = only(await etsy<Inventory>(access, `/listings/${id}/inventory?legacy=false`, {
         method: 'PUT', type: 'application/json', body: JSON.stringify({
@@ -123,12 +166,14 @@ export async function updateListing(env: Env, body: unknown): Promise<{ status: 
       out.price = hundredths(saved.offering.price); out.quantity = saved.offering.quantity
       savedStock = { ...out }
     }
-    if (changes.title !== undefined && changes.title !== out.title) {
-      const saved = await etsy<Listing>(access, `/shops/${access.shopId}/listings/${id}`, { method: 'PATCH', type: 'application/x-www-form-urlencoded', body: new URLSearchParams({ title: changes.title }).toString() })
-      out.title = plainTitle(saved.title ?? changes.title)
+    if (newTitle !== null) {
+      const saved = await etsy<Listing>(access, `/shops/${access.shopId}/listings/${id}`, { method: 'PATCH', type: 'application/x-www-form-urlencoded', body: new URLSearchParams({ title: newTitle }).toString() })
+      out.title = plainTitle(saved.title ?? newTitle)
     }
+    await outcome('saved')
     return { status: 200, body: { listing: out } }
   } catch (e) {
+    await outcome(savedStock ? 'partly' : e instanceof Refuse && e.status !== 502 ? 'failed' : 'unclear')
     if (e instanceof Refuse) {
       const listing = savedStock ?? e.current
       return { status: e.status, body: { error: savedStock ? `The price and stock were saved, but the title wasn’t. ${e.message}` : e.message, ...(listing ? { listing } : {}) } }

@@ -6,16 +6,17 @@ const env = { SUPABASE_URL: 'https://x.supabase.co', SUPABASE_ANON_KEY: 'anon', 
 const ID = '00000000-0000-0000-0000-000000000004'
 const reply = (data: unknown, status = 200) => new Response(data === null ? 'null' : JSON.stringify(data), { status })
 
-let role: string | null, found: unknown, inviteStatus: number
+let role: string | null, found: unknown, inviteStatus: number, codes: string[] | null
 let calls: { path: string; method: string; body: any }[]
 beforeEach(() => {
-  role = 'viewer'; found = null; inviteStatus = 200; calls = []
+  role = 'viewer'; found = null; inviteStatus = 200; codes = []; calls = []
   vi.spyOn(globalThis, 'fetch').mockImplementation(async (input: any, init: any = {}) => {
     const u = new URL(String(input)), path = u.pathname + u.search
     if (path.endsWith('/rpc/is_admin')) return reply(role === 'owner')
     if (path.endsWith('/rpc/etsy_role')) return reply(role)
     calls.push({ path, method: init.method || 'GET', body: init.body ? JSON.parse(init.body) : null })
     if (path.endsWith('/rpc/etsy_invite_lookup')) return reply(found)
+    if (path.endsWith('/rpc/etsy_manager_codes')) return codes ? reply(codes) : reply({}, 404)
     if (path.includes('/auth/v1/invite')) return reply({ id: ID }, inviteStatus)
     if (path.endsWith('/generate_link')) return reply({ id: ID, action_link: 'https://x.supabase.co/verify?token=1' })
     if (path.includes('/etsy_connection') && (init.method || 'GET') === 'GET') return reply([{ shop_id: 7, shop_name: 'TestShop', access_token: '42.secret', refresh_token: '42.r', scopes: 'shops_r', needs_reconnect: false, refresh_expires_at: '2099-01-01T00:00:00Z', access_expires_at: '2099-01-01T00:00:00Z' }])
@@ -100,6 +101,12 @@ describe('inviting managers', () => {
     expect((await managers({ action: 'invite', email: 'nope' })).status).toBe(400)
     expect((await managers({ action: 'remove', id: '1&x=eq.2' })).status).toBe(400)
     expect(saved()).toBeUndefined()
+  })
+  it('shows who has a login code', async () => {
+    const list = async () => ((await (await managers({ action: 'list' })).json()) as any).managers
+    codes = [ID]; expect(await list()).toEqual([{ user_id: ID, login_code: true }])
+    codes = []; expect((await list())[0].login_code).toBe(false)
+    codes = null; expect((await list())[0].login_code).toBe(null) // migration 0020 not run
   })
   it('changes and removes one manager', async () => {
     expect((await managers({ action: 'set_edit', id: ID, can_edit: true })).status).toBe(200)

@@ -133,7 +133,18 @@ The contact form already has a hidden honeypot field, a typing-time check, link 
 
 The site asks Etsy for permission to read orders, listings and shop details, and to edit listings (not delete them). The tokens are kept in a table that only the server can open, and are renewed whenever the site uses the connection or you open Site settings. Etsy ends a connection that hasn't been renewed for about 90 days; then press **Connect again**.
 
-**Orders and listings sync.** Run `supabase/migrations/0018_etsy_sync.sql` too, after 0017. Once Etsy is connected, a timer (`[triggers]` in `wrangler.toml`) copies orders and listings into Supabase every 2 hours, starting on even hours UTC. Within that hour it tries again every 10 minutes until the copy is complete, so a big first import or a failed try catches up by itself. It keeps 180 days of orders and never stores buyer names, emails, addresses or messages. Etsy's terms don't allow showing listing details older than 6 hours or other data older than 24 hours, so the database hides rows past that until the sync works again; `etsy_sync_status` says when it last ran and what went wrong. The owner can also press **Sync now** on the Etsy dashboard; it skips anything copied in the last 5 minutes and never overlaps another run. Disconnecting Etsy deletes the copied data.
+**Database for everything below, in one go.** After 0017 and 0018, paste all of `supabase/setup_etsy.sql` into the Supabase SQL Editor and press Run. It holds the migrations 0019 to 0024, so the steps below that ask for one of those are then done. It changes everything or nothing, and is safe to run again. Don't run 0018 again afterwards: that puts back its 180-day limit on orders.
+
+**Orders and listings sync.** Run `supabase/migrations/0018_etsy_sync.sql` too, after 0017. Once Etsy is connected, a timer (`[triggers]` in `wrangler.toml`) copies orders and listings into Supabase every 2 hours, starting on even hours UTC. Within that hour it tries again every 10 minutes until the copy is complete, so a big first import or a failed try catches up by itself. Run `supabase/migrations/0021_etsy_year.sql` as well: it keeps a year of orders (370 days) instead of 180 days, and the sync then copies the older ones in, newest first. It never stores buyer names, emails, addresses or messages. Etsy's terms don't allow showing listing details older than 6 hours or other data older than 24 hours, so the database hides rows past that until the sync works again; `etsy_sync_status` says when it last ran and what went wrong. The owner can also press **Sync now** on the Etsy dashboard; it skips anything copied in the last 5 minutes and never overlaps another run. Disconnecting Etsy deletes the copied data.
+
+**Ad costs.** Run `supabase/migrations/0022_etsy_ads.sql` after 0019. The sync then also copies what Etsy charged for Etsy Ads and Offsite Ads from the shop's payment account (180 days, nothing else from that account), and the dashboard's **Ads** tab shows it. Etsy's API has no ad views, clicks or sales from Etsy Ads. Until this file has been run, the sync skips ads.
+
+**Emails to the printing company (optional).** On the Etsy dashboard, **Printer** lists every paid order with a personalization. You check the email, add the shipping label (PDF, PNG or JPG) and press Send. Nothing is sent by itself, and it is off until you switch it on; only orders placed after that are listed. The personalization text is read from Etsy when needed and the label is passed straight on, so neither is stored. To set it up:
+
+1. In Cloudflare, open **Compute > Email Service > Email Sending**, choose **Onboard Domain** and pick `shloimyeisenbach.com`.
+2. Under **Email Routing > Destination Addresses**, add the printing company's address and your own (for test emails). Each gets an email from Cloudflare with a link that its owner has to press once. Sending to addresses confirmed this way is free; any other address needs Cloudflare's paid plan.
+3. Run `supabase/migrations/0023_etsy_printer.sql` in the Supabase SQL Editor.
+4. Open **Printer** on the Etsy dashboard, fill in the address, send yourself a test, then switch it on.
 
 ### 4c. Etsy dashboard for managers (optional)
 
@@ -143,8 +154,17 @@ The dashboard has its own address, `https://shop.shloimyeisenbach.com` (set in `
 2. In Cloudflare, open **Workers & Pages → shloimyeisenbach → Domains → + Add Domain**, enter `shop.shloimyeisenbach.com`, and under **Enable for** choose **Production and Preview**. (With only Preview, the address shows “There is nothing here yet”.) Cloudflare creates the DNS record and certificate. Leave `SITE_URL` as it is.
 3. In Supabase, open **Authentication → URL Configuration** and add `https://shop.shloimyeisenbach.com/` to **Redirect URLs**, so invite and password emails open the dashboard.
 4. Invite people at `/admin/settings` on the main domain, under **Etsy managers**. Connecting Etsy itself also stays there.
+5. Run `supabase/migrations/0020_etsy_edit_log.sql`, after 0019. It records every listing edit (who, what and when), which you can read in **Site settings → Listing edits**. Until it has been run, managers can't edit listings.
+
+A price change of 30% or more needs an extra confirmation from you, and is refused for managers, also when it's split into smaller steps within a day. The number is `BIG_PRICE` in `functions/_etsy-listings.ts` and `src/admin/etsy/data.ts`. Everyone can protect their sign-in with an authenticator app through **Login code** at the top of the dashboard, and the manager list shows who has.
 
 ---
+
+### 4d. Etsy to-dos and workflows (optional)
+
+Run `supabase/migrations/0024_etsy_todos.sql`, after 0019. It adds the **To-dos** view to the Etsy dashboard. Everyone with access, including people who can only look at listings, can add, assign, change and tick off to-dos. Only the owner can delete other people's to-dos and change workflows.
+
+Workflows create to-dos when a new order comes in, when an order has to ship soon, when a listing runs low, or on set days of the week. They run in the database after every sync (`functions/_etsy-after-sync.ts` calls `etsy_run_workflows`), act once per order or listing, and never change the Etsy shop or message anyone. Finished to-dos are removed after 90 days.
 
 ## Google Drive uploads (free)
 
@@ -205,7 +225,7 @@ SUPABASE_URL="https://<ref>.supabase.co" \
 ./scripts/backup.sh
 ```
 
-Copy the connection string from Supabase → **Connect → Session pooler**. This writes `backups/<date>/schema.sql`, `data.sql` and every media file.
+Copy the connection string from Supabase → **Connect → Session pooler**. This writes `backups/<date>/schema.sql`, `data.sql` and every media file. The files hold private data, so keep them out of Git (`backups/` is ignored) and out of shared folders. The Etsy sign-in is left out on purpose: after a restore, connect Etsy again.
 
 **Restore** into a new or empty project:
 
