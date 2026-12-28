@@ -31,8 +31,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
     if (action === 'list') {
       await findPrinterOrders(env)
-      const emails = await etsyDb(env, 'etsy_printer_emails?select=receipt_id,status,ordered_at,problem,sent_to,sent_at,with_label,times_sent&order=ordered_at.desc&limit=200')
-      return answer({ settings, emails, can_send: !!env.EMAIL })
+      // Read apart, so finished orders can never push one that still needs the owner off the list
+      const read = (statuses: string, max: number) => etsyDb(env, `etsy_printer_emails?status=in.(${statuses})&select=receipt_id,status,ordered_at,problem,sent_to,sent_at,with_label,times_sent,maybe_sent&order=ordered_at.desc&limit=${max}`)
+      const [open, done] = await Promise.all([read('waiting,failed,unclear,sending', 1000), read('sent,skipped', 200)])
+      return answer({ settings, emails: [...open, ...done], can_send: !!env.EMAIL })
     }
 
     if (action === 'settings') {

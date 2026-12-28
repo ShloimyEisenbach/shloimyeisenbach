@@ -473,11 +473,13 @@ set role service_role;
 do $$ begin
   perform public.etsy_printer_find();
   if (select string_agg(status, ',' order by receipt_id) from public.etsy_printer_emails) is distinct from 'unclear,skipped' then raise exception 'FAIL: stuck or canceled printer emails not updated'; end if;
+  perform public.etsy_printer_claim(101, 'unclear', 1); perform public.etsy_printer_done(101, 'failed', 'x', '', false);
+  if not (select maybe_sent from public.etsy_printer_emails where receipt_id = 101) then raise exception 'FAIL: forgot that a printer email may have been sent'; end if;
 end $$;
 reset role;
 create or replace function pg_temp.printer_closed() returns void language plpgsql as $$ begin
   if exists (select 1 from public.etsy_printer_emails) or exists (select 1 from public.etsy_printer_settings) then raise exception 'FAIL: % can read the printer emails', current_user; end if;
-  begin perform public.etsy_printer_claim(101, 'unclear', 1); raise exception 'FAIL: % can claim printer emails', current_user;
+  begin perform public.etsy_printer_claim(101, 'failed', 1); raise exception 'FAIL: % can claim printer emails', current_user;
   exception when insufficient_privilege then null; end;
 end $$;
 set role anon;
