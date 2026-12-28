@@ -4,6 +4,7 @@ import { seedBundle } from '@/lib/seed'
 import { IconTrash } from '@/components/Icons'
 import { db, must } from './api'
 import { EtsyConnect } from './EtsyConnect'
+import { EtsyEdits } from './EtsyEdits'
 import { EtsyManagers } from './EtsyManagers'
 import { MediaField } from './Media'
 import { RichEditor } from './RichEditor'
@@ -116,6 +117,7 @@ export function SettingsAdmin() {
       </section>
       <EtsyConnect />
       <EtsyManagers />
+      <EtsyEdits />
       <div><button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button></div>
     </div>
   )

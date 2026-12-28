@@ -5,6 +5,7 @@ dist
 !.env.example
 .dev.vars
 .wrangler
+backups/
 *.log
 .DS_Store
 *.tsbuildinfo

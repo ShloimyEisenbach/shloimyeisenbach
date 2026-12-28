@@ -8,6 +8,7 @@ import { Field, Modal, useToast } from './ui'
 import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
 import { NotSetUp, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
 
+type SaveEdit = (l: EtsyListing, c: ListingChanges, confirmBigPrice: boolean) => Promise<SaveResult>
 type View = 'overview' | 'orders' | 'listings'
 const VIEWS: [View, string][] = [['overview', 'Overview'], ['orders', 'Orders'], ['listings', 'Listings']]
 const PERIOD: Record<Period, string> = { '7': '7 days', '30': '30 days', '84': '12 weeks' }
@@ -88,7 +89,7 @@ function StockBadge({ l }: { l: EtsyListing }) {
 }
 
 /** Two steps on purpose: fill in, then read the old and new values side by side before anything is saved. */
-function EditListing({ listing, onSave, onCancel }: { listing: EtsyListing; onSave: (l: EtsyListing, c: ListingChanges) => Promise<SaveResult>; onCancel: () => void }) {
+function EditListing({ listing, owner, onSave, onCancel }: { listing: EtsyListing; owner: boolean; onSave: SaveEdit; onCancel: () => void }) {
   // Stays as it was when the form opened, even if the page refreshes behind it: the server compares with it
   const [l, setL] = useState(listing)
   const [busy, setBusy] = useState(false)
@@ -98,6 +99,7 @@ function EditListing({ listing, onSave, onCancel }: { listing: EtsyListing; onSa
   const [returned, setReturned] = useState(false)
   const [sure, setSure] = useState(false)
   const { errors, changes, changed, bigPrice } = checkDraft(l, d)
+  if (bigPrice && !owner) errors.price = 'Managers can’t change a price by 30% or more within a day. Ask the owner.'
   const bad = Object.keys(errors).length > 0
   const set = (k: keyof ListingDraft, v: string) => { setD({ ...d, [k]: v }); setSure(false); setFailed('') }
   const field = (k: keyof ListingDraft) => ({ className: 'input', value: d[k], 'aria-invalid': !!errors[k], onChange: (e: { target: { value: string } }) => set(k, e.target.value) })
@@ -106,7 +108,7 @@ function EditListing({ listing, onSave, onCancel }: { listing: EtsyListing; onSa
   const problem = failed && <p role="alert" className="rounded-xl bg-red-500/15 px-4 py-3 text-sm">{failed}</p>
   const save = async () => {
     setBusy(true)
-    const r = await onSave(l, changes)
+    const r = await onSave(l, changes, sure)
     if (!r.error) return // saved, and the window has closed
     setBusy(false); setFailed(r.error); setSure(false)
     if (r.listing) { const fresh = { ...l, ...r.listing }; setD(rebaseDraft(l, d, fresh)); setL(fresh) }
@@ -188,7 +190,7 @@ function Orders({ orders, now }: { orders: EtsyOrder[]; now: Date }) {
 }
 
 type ListingFilter = 'all' | 'low' | 'sold_out' | 'draft'
-function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: Map<number | null, number>; onSave?: (l: EtsyListing, c: ListingChanges) => Promise<SaveResult> }) {
+function Listings({ listings, sold, owner, onSave }: { listings: EtsyListing[]; owner: boolean; sold: Map<number | null, number>; onSave?: SaveEdit }) {
   const toast = useToast()
   const [edit, setEdit] = useState<EtsyListing | null>(null)
   const [f, setF] = useState<ListingFilter>('all')
@@ -198,7 +200,7 @@ function Listings({ listings, sold, onSave }: { listings: EtsyListing[]; sold: M
     <div className="grid gap-4">
       <Filter label="Filter listings" value={f} onChange={setF} options={[['all', 'All', pick.all.length], ['low', 'Low stock', pick.low.length], ['sold_out', 'Sold out', pick.sold_out.length], ['draft', 'Drafts', pick.draft.length]]} />
       {list.length === 0 ? <Empty>No listings here.</Empty> : <ul className="grid gap-2">{list.map((l) => <ListingRow key={l.listing_id} l={l} sold={sold.get(l.listing_id) ?? 0} onEdit={onSave && (() => setEdit(l))} />)}</ul>}
-      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit listing">{edit && onSave && <EditListing key={edit.listing_id} listing={edit} onCancel={() => setEdit(null)} onSave={async (l, c) => { const r = await onSave(l, c); if (!r.error) { setEdit(null); toast('Saved to Etsy') } return r }} />}</Modal>
+      <Modal open={!!edit} onClose={() => setEdit(null)} title="Edit listing">{edit && onSave && <EditListing key={edit.listing_id} listing={edit} owner={owner} onCancel={() => setEdit(null)} onSave={async (l, c, sure) => { const r = await onSave(l, c, sure); if (!r.error) { setEdit(null); toast('Saved to Etsy') } return r }} />}</Modal>
     </div>
   )
 }
@@ -243,8 +245,8 @@ function Overview({ orders, listings, known, now, go }: { known: { orders: boole
 
 const Notice = ({ children }: { children: ReactNode }) => <div role="status" className="grid gap-1 rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]">{children}</div>
 
-/** `editable` is false for managers who may only look. The server refuses their edits too. */
-export function EtsyAdmin({ editable = true }: { editable?: boolean }) {
+/** `editable` is false for managers who may only look, and `owner` is false for all managers. The server checks both too. */
+export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolean; owner?: boolean }) {
   const [params, setParams] = useSearchParams()
   const view = VIEWS.find(([v]) => v === params.get('view'))?.[0] ?? 'overview'
   const go = (v: View) => { setParams(v === 'overview' ? {} : { view: v }); window.scrollTo(0, 0) }
@@ -258,8 +260,8 @@ export function EtsyAdmin({ editable = true }: { editable?: boolean }) {
   // Also read again while the page stays open, so rows past Etsy's age limits don't linger on screen
   useEffect(() => { load(); const t = setInterval(load, 10 * 60_000); return () => clearInterval(t) }, [load])
   const put = (n: Saved) => setShop((s) => s && { ...s, listings: s.listings.map((l) => (l.listing_id === n.listing_id ? { ...l, ...n } : l)) })
-  const save = async (l: EtsyListing, c: ListingChanges) => {
-    const r = await saveListing(l, c)
+  const save: SaveEdit = async (l, c, sure) => {
+    const r = await saveListing(l, c, sure)
     if (r.listing) put(r.listing)
     return r
   }
@@ -287,7 +289,7 @@ export function EtsyAdmin({ editable = true }: { editable?: boolean }) {
           {notes.length > 0 && <Notice>{notes.map((n) => <p key={n}>{n}</p>)}</Notice>}
           {view === 'overview' && <Overview known={{ orders: haveOrders, listings: haveListings }} orders={shop.orders} listings={shop.listings} now={shop.now} go={go} />}
           {view === 'orders' && (haveOrders ? <Orders orders={shop.orders} now={shop.now} /> : <Empty>{LATER}</Empty>)}
-          {view === 'listings' && (haveListings ? <Listings listings={shop.listings} sold={sold} onSave={editable ? save : undefined} /> : <Empty>{LATER}</Empty>)}
+          {view === 'listings' && (haveListings ? <Listings listings={shop.listings} sold={sold} owner={owner} onSave={editable ? save : undefined} /> : <Empty>{LATER}</Empty>)}
         </>
       )}
       <p className="text-xs muted">The term “Etsy” is a trademark of Etsy, Inc. This application uses the Etsy API but is not endorsed or certified by Etsy, Inc.</p>

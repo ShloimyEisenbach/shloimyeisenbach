@@ -36,12 +36,12 @@ export type Saved = Omit<EtsyListing, 'image_url'>
 export interface SaveResult { listing?: Saved; error?: string }
 
 /** Sends an edit to the live shop. The server refuses it if the values the person saw are no longer true. */
-export async function saveListing(l: EtsyListing, changes: ListingChanges): Promise<SaveResult> {
+export async function saveListing(l: EtsyListing, changes: ListingChanges, confirmBigPrice = false): Promise<SaveResult> {
   const unsure = { error: 'Couldn’t tell whether the change was saved. Check the listing on Etsy before trying again.' }
   const { data } = await db().auth.getSession()
   const r = await fetch('/api/etsy/shop', {
     method: 'POST', headers: { 'content-type': 'application/json', authorization: `Bearer ${data.session?.access_token ?? ''}` },
-    body: JSON.stringify({ action: 'update_listing', listing_id: l.listing_id, expected: { title: l.title, price: l.price, quantity: l.quantity }, changes }),
+    body: JSON.stringify({ action: 'update_listing', listing_id: l.listing_id, expected: { title: l.title, price: l.price, quantity: l.quantity }, changes, ...(confirmBigPrice ? { confirm_big_price: true } : {}) }),
   }).catch(() => null)
   const j = r && ((await r.json().catch(() => null)) as SaveResult | null)
   if (!r || !j || (r.ok ? !j.listing : !j.error)) return unsure

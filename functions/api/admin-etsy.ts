@@ -1,6 +1,6 @@
 import { anonKey, json, sha256, supaUrl, type Env } from '../_lib'
 import { updateListing } from '../_etsy-listings'
-import { bearer, etsyRole } from '../_etsy-role'
+import { bearer, caller, etsyRole } from '../_etsy-role'
 import { authorizeUrl, callbackUrl, etsyDb, EtsyError, etsyKeys, getEtsyAccess, pkceChallenge, randomToken, readConnection, siteOrigin } from '../_etsy'
 
 /**
@@ -63,7 +63,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     }
 
     if (action === 'update_listing') {
-      const r = await updateListing(env, body)
+      const r = await updateListing(env, body, { ...caller(token), owner: role === 'owner' })
       if (r.body.listing) {
         // Keep the synced copy in step, also when a refusal brought back newer values. If this fails, the next sync puts it right, and the change is already on Etsy.
         const { listing_id, title, state, quantity, price } = r.body.listing

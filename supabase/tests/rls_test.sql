@@ -244,3 +244,39 @@ do $$ begin
   if (public.etsy_invite_lookup('Owner@example.com')->>'admin')::boolean is not true or (public.etsy_invite_lookup('other-manager@example.com')->>'confirmed')::boolean then raise exception 'FAIL: invite lookup is wrong'; end if;
   raise notice 'etsy manager checks passed';
 end $$;
+
+-- The edit log: only the owner reads it, and only the server writes it
+insert into public.etsy_managers (user_id, email, can_edit) values ('00000000-0000-0000-0000-000000000004', 'manager@example.com', true);
+insert into public.etsy_edits (at, listing_id) values (now() - interval '2 years', 1);
+insert into public.etsy_edits (listing_id, email, price_from, price_to) values (9, 'manager@example.com', 100, 110);
+insert into auth.mfa_factors (user_id, status) values ('00000000-0000-0000-0000-000000000004', 'verified'), ('00000000-0000-0000-0000-000000000005', 'unverified');
+do $$ begin
+  if (select array_agg(c) from public.etsy_manager_codes() c) is distinct from array['00000000-0000-0000-0000-000000000004'::uuid] then raise exception 'FAIL: wrong managers have a login code'; end if;
+end $$;
+delete from auth.mfa_factors where user_id in ('00000000-0000-0000-0000-000000000004', '00000000-0000-0000-0000-000000000005');
+create or replace function pg_temp.edit_log_closed() returns void language plpgsql as $$ begin
+  if exists (select 1 from public.etsy_edits) then raise exception 'FAIL: % can read the edit log', current_user; end if;
+  begin insert into public.etsy_edits (listing_id) values (1); raise exception 'FAIL: % can add to the edit log', current_user;
+  exception when insufficient_privilege then null; end;
+  begin delete from public.etsy_edits; exception when insufficient_privilege then null; end;
+  begin perform public.etsy_manager_codes(); raise exception 'FAIL: % can see who has a login code', current_user;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+select pg_temp.edit_log_closed();
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000004';
+do $$ begin if public.etsy_role() is distinct from 'editor' then raise exception 'FAIL: editor role missing'; end if; end $$;
+select pg_temp.edit_log_closed();
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if (select count(*) from public.etsy_edits) <> 1 then raise exception 'FAIL: owner should see one edit, and none older than a year'; end if;
+  begin update public.etsy_edits set email = 'x'; exception when insufficient_privilege then null; end;
+  begin delete from public.etsy_edits; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin
+  if (select email from public.etsy_edits) is distinct from 'manager@example.com' then raise exception 'FAIL: the edit log was changed from outside the server'; end if;
+  raise notice 'etsy edit log checks passed';
+end $$;

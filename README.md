@@ -143,6 +143,9 @@ The dashboard has its own address, `https://shop.shloimyeisenbach.com` (set in `
 2. In Cloudflare, open **Workers & Pages → shloimyeisenbach → Domains → + Add Domain**, enter `shop.shloimyeisenbach.com`, and under **Enable for** choose **Production and Preview**. (With only Preview, the address shows “There is nothing here yet”.) Cloudflare creates the DNS record and certificate. Leave `SITE_URL` as it is.
 3. In Supabase, open **Authentication → URL Configuration** and add `https://shop.shloimyeisenbach.com/` to **Redirect URLs**, so invite and password emails open the dashboard.
 4. Invite people at `/admin/settings` on the main domain, under **Etsy managers**. Connecting Etsy itself also stays there.
+5. Run `supabase/migrations/0020_etsy_edit_log.sql`, after 0019. It records every listing edit (who, what and when), which you can read in **Site settings → Listing edits**. Until it has been run, managers can't edit listings.
+
+A price change of 30% or more needs an extra confirmation from you, and is refused for managers, also when it's split into smaller steps within a day. The number is `BIG_PRICE` in `functions/_etsy-listings.ts` and `src/admin/etsy/data.ts`. Everyone can protect their sign-in with an authenticator app through **Login code** at the top of the dashboard, and the manager list shows who has.
 
 ---
 
@@ -205,7 +208,7 @@ SUPABASE_URL="https://<ref>.supabase.co" \
 ./scripts/backup.sh
 ```
 
-Copy the connection string from Supabase → **Connect → Session pooler**. This writes `backups/<date>/schema.sql`, `data.sql` and every media file.
+Copy the connection string from Supabase → **Connect → Session pooler**. This writes `backups/<date>/schema.sql`, `data.sql` and every media file. The files hold private data, so keep them out of Git (`backups/` is ignored) and out of shared folders. The Etsy sign-in is left out on purpose: after a restore, connect Etsy again.
 
 **Restore** into a new or empty project:
 

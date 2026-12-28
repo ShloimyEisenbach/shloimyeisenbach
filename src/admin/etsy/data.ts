@@ -122,6 +122,8 @@ export interface ListingDraft { title: string; price: string; quantity: string }
 export type ListingChanges = Partial<Pick<EtsyListing, 'title' | 'price' | 'quantity'>>
 export const MAX_TITLE = 140
 export const MAX_STOCK = 999
+/** Same number as BIG_PRICE in functions/_etsy-listings.ts, which enforces it. */
+const BIG_PRICE = 0.3
 
 /** Sold-out and expired listings are left out: putting them back on sale may cost a listing fee, so that stays on Etsy. */
 export const canEdit = (l: EtsyListing) => l.state === 'active' || l.state === 'draft' || l.state === 'inactive'
@@ -156,6 +158,6 @@ export function checkDraft(l: EtsyListing, d: ListingDraft) {
     else if (n !== l.quantity) changes.quantity = n
   }
   /** A new price at least 30% away from the old one is often a slipped digit, so it needs an extra tick. */
-  const bigPrice = changes.price !== undefined && Math.abs(changes.price - l.price) >= l.price * 0.3
+  const bigPrice = changes.price !== undefined && Math.abs(changes.price - l.price) >= l.price * BIG_PRICE
   return { errors, changes, changed: Object.keys(changes).length > 0, bigPrice }
 }
