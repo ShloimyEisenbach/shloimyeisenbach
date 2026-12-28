@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { afterEtsySync } from '../functions/_etsy-after-sync'
-import { KINDS, about, checkWorkflow, dayKey, dueLabel, pickTodos, whenText, type Todo } from '../src/admin/etsy/todoData'
+import { KINDS, about, byDay, checkWorkflow, countFinished, dayKey, dueLabel, monthDays, nameOf, pickTodos, whenText, type Todo } from '../src/admin/etsy/todoData'
 
 const now = new Date(2026, 11, 28, 14, 0)
 const todo = (id: number, extra: Partial<Todo> = {}): Todo => ({ id, title: `T${id}`, notes: '', assigned_to: null, due_on: null, receipt_id: null, listing_id: null, created_by: 'me', created_at: '', done_at: null, done_by: null, ...extra })
@@ -21,6 +21,27 @@ describe('to-dos', () => {
     expect(about(todo(1, { receipt_id: 7 }), [], [])).toEqual({ text: 'Order #7', url: null })
     expect(about(todo(1, { listing_id: 8 }), [], [])).toEqual({ text: 'Listing #8', url: null })
     expect(about(todo(1), [], [])).toBeNull()
+  })
+})
+
+describe('calendar and finished to-dos', () => {
+  it('shows whole weeks around a month', () => {
+    const d = monthDays(new Date(2026, 11, 1))
+    expect([d.length, dayKey(d[0]), dayKey(d[34])]).toEqual([35, '2026-11-29', '2027-01-02'])
+    expect(monthDays(new Date(2026, 1, 1))).toHaveLength(28) // Sunday the 1st to Saturday the 28th
+  })
+  it('puts open orders and open to-dos on their day', () => {
+    const order = (receipt_id: number, extra = {}) => ({ receipt_id, status: 'paid', is_paid: true, is_shipped: false, ship_by: new Date(2026, 11, 30, 9).toISOString(), items: [], ...extra }) as never
+    const days = byDay([order(1), order(2, { is_shipped: true }), order(3, { ship_by: null }), order(4, { status: 'canceled' })], [todo(1, { due_on: '2026-12-30' }), todo(2, { due_on: '2026-12-30', done_at: 'x' }), todo(3)])
+    expect([...days.keys()]).toEqual(['2026-12-30'])
+    expect(days.get('2026-12-30')).toMatchObject({ orders: [{ receipt_id: 1 }], todos: [{ id: 1 }] })
+  })
+  it('counts who finished what', () => {
+    const team = [{ user_id: 'me', name: 'Owner' }, { user_id: 'a', name: 'sarah' }, { user_id: 'b', name: 'david' }]
+    const done = (id: number, done_by: string | null) => todo(id, { done_at: 'x', done_by })
+    expect(countFinished([done(1, 'a'), done(2, null), done(3, null), done(4, 'a'), done(5, 'gone'), done(6, null)], team)).toEqual([{ id: 'a', n: 2 }, { id: 'gone', n: 1 }, { id: 'me', n: 0 }, { id: 'b', n: 0 }, { id: null, n: 3 }])
+    const data = { team, me: 'me' }
+    expect([nameOf('me', data, true), nameOf('a', data, true), nameOf('gone', data, true), nameOf('me', { team: [], me: 'a' }, false)]).toEqual(['you', 'sarah', 'someone who left', 'the owner'])
   })
 })
 

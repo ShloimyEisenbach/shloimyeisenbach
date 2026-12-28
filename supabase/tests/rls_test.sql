@@ -488,6 +488,73 @@ do $$ declare m jsonb; begin
   perform public.etsy_reminders_done('[{"user_id":"00000000-0000-0000-0000-000000000005","problem":null},{"user_id":"00000000-0000-0000-0000-000000000004","problem":"No"}]');
   if (select count(*) from public.etsy_reminders where (sent_at is null) <> (problem is null)) <> 2 then raise exception 'FAIL: results not saved'; end if;
 end $$;
+-- Comments: between the owner and the person the to-do belongs to, and not passed on when it is handed over
+insert into public.etsy_todos (title, assigned_to) values ('Talk 4', '00000000-0000-0000-0000-000000000004'), ('Talk 5', '00000000-0000-0000-0000-000000000005'), ('Talk nobody', null);
+create temp table talk as select title, id from public.etsy_todos where title like 'Talk%';
+grant select on talk to authenticated, anon;
+-- The top of this file grants everything. First with those rights: the server's own rules must still decide who wrote it and for whom
+set role authenticated;
+select pg_temp.be('4');
+insert into public.etsy_todo_comments (todo_id, body, created_by, for_user) select id, 'x', '00000000-0000-0000-0000-000000000001', '00000000-0000-0000-0000-000000000005' from talk where title = 'Talk 4';
+update public.etsy_todo_comments set body = 'pwned';
+do $$ begin if (select string_agg(body || created_by || for_user, ',') from public.etsy_todo_comments) is distinct from 'x00000000-0000-0000-0000-00000000000400000000-0000-0000-0000-000000000004' then raise exception 'FAIL: forged or changed a comment'; end if; end $$;
+delete from public.etsy_todo_comments;
+reset role;
+-- Then with the rights from 0026
+revoke all on public.etsy_todo_comments from anon, authenticated;
+grant select (id, todo_id, body, created_by, created_at), insert (todo_id, body), delete on public.etsy_todo_comments to authenticated;
+set role authenticated;
+select pg_temp.be('1');
+insert into public.etsy_todo_comments (todo_id, body) select id, 'Owner on ' || title from talk;
+select pg_temp.be('4');
+insert into public.etsy_todo_comments (todo_id, body) select id, ' From 4 ' from talk where title = 'Talk 4';
+do $$ declare t record; n int; begin
+  if (select array_agg(body order by id) from public.etsy_todo_comments) <> array['Owner on Talk 4', 'From 4'] then raise exception 'FAIL: wrong comments for a manager'; end if;
+  for t in select id from talk where title <> 'Talk 4' union all select -5 loop
+    begin insert into public.etsy_todo_comments (todo_id, body) values (t.id, 'pwned'); raise exception 'FAIL: commented on a to-do of others'; exception when insufficient_privilege then null; end;
+  end loop;
+  begin insert into public.etsy_todo_comments (todo_id, body, for_user) select id, 'x', '00000000-0000-0000-0000-000000000005' from talk; raise exception 'FAIL: chose who a comment is for'; exception when insufficient_privilege then null; end;
+  begin insert into public.etsy_todo_comments (todo_id, body, created_by) select id, 'x', '00000000-0000-0000-0000-000000000001' from talk where title = 'Talk 4'; raise exception 'FAIL: forged a comment'; exception when insufficient_privilege then null; end;
+  begin update public.etsy_todo_comments set body = 'pwned'; raise exception 'FAIL: changed a comment'; exception when insufficient_privilege then null; end;
+  begin perform for_user from public.etsy_todo_comments; raise exception 'FAIL: reads for_user'; exception when insufficient_privilege then null; end;
+  delete from public.etsy_todo_comments; get diagnostics n = row_count;
+  if n <> 1 then raise exception 'FAIL: manager deleted % comments', n; end if;
+end $$;
+insert into public.etsy_todo_comments (todo_id, body) select id, 'Secret of 4' from talk where title = 'Talk 4';
+select pg_temp.be('1');
+do $$ begin if (select count(*) from public.etsy_todo_comments) <> 4 then raise exception 'FAIL: owner should see every comment'; end if; end $$;
+update public.etsy_todos set assigned_to = '00000000-0000-0000-0000-000000000005' where title = 'Talk 4';
+insert into public.etsy_todo_comments (todo_id, body) select id, 'Now yours' from talk where title = 'Talk 4';
+select pg_temp.be('5');
+do $$ begin if (select array_agg(body order by id) from public.etsy_todo_comments) <> array['Owner on Talk 5', 'Now yours'] then raise exception 'FAIL: comments passed on with the to-do'; end if; end $$;
+select pg_temp.be('4');
+do $$ declare n int; begin
+  delete from public.etsy_todo_comments; get diagnostics n = row_count;
+  if n <> 0 or exists (select 1 from public.etsy_todo_comments) then raise exception 'FAIL: still reaches comments after handing over'; end if;
+end $$;
+select pg_temp.be('2');
+do $$ begin
+  if exists (select 1 from public.etsy_todo_comments) then raise exception 'FAIL: stranger reads comments'; end if;
+  begin insert into public.etsy_todo_comments (todo_id, body) select id, 'x' from talk; raise exception 'FAIL: stranger comments'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set role anon;
+do $$ begin begin perform id from public.etsy_todo_comments; raise exception 'FAIL: anon reads comments'; exception when insufficient_privilege then null; end; end $$;
+reset role;
+reset request.jwt.claim.sub;
+delete from public.etsy_todos where title like 'Talk%';
+do $$ begin if exists (select 1 from public.etsy_todo_comments) then raise exception 'FAIL: comments stayed behind'; end if; end $$;
+-- Personalized orders only. A bought label (shipped) still counts, unless the to-do would tick itself off for that
+insert into public.etsy_workflows (kind, steps, auto_done) values ('personalized_order', array['Print A'], false), ('personalized_order', array['Print B'], true);
+insert into public.etsy_orders (receipt_id, status, is_paid, is_shipped, items, ordered_at, updated_at)
+  select id, st, paid, shipped, case when pers then '[{"title":"a"},{"title":"b","personalized":true}]' else '[{"title":"a"}]' end::jsonb, now() + ago, now()
+  from (values (901, 'paid', true, false, true, interval '1 minute'), (902, 'completed', true, true, true, interval '1 minute'), (903, 'paid', true, false, false, interval '1 minute'),
+    (904, 'canceled', true, false, true, interval '1 minute'), (905, 'open', false, false, true, interval '1 minute'), (906, 'paid', true, false, true, interval '-1 day')) v(id, st, paid, shipped, pers, ago);
+select public.etsy_run_workflows(); select public.etsy_run_workflows();
+do $$ begin
+  if (select string_agg(title || receipt_id, ',' order by title, receipt_id) from public.etsy_todos where title like 'Print _') is distinct from 'Print A901,Print A902,Print B901' then raise exception 'FAIL: wrong personalized orders'; end if;
+end $$;
+delete from public.etsy_todos where receipt_id between 901 and 906; delete from public.etsy_workflows where kind = 'personalized_order'; delete from public.etsy_orders where receipt_id between 901 and 906;
 -- Strangers and visitors
 set role authenticated;
 set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000002';

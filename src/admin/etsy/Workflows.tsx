@@ -3,12 +3,13 @@ import { Field, Modal, Toggle, useToast } from '../ui'
 import { cn } from '@/lib/utils'
 import { plural } from './data'
 import { TeamSelect } from './Todos'
-import { KINDS, WEEKDAYS, checkWorkflow, deleteWorkflow, loadWorkflows, saveWorkflow, whenText, type TodoData, type Workflow, type WorkflowDraft, type WorkflowKind } from './todoData'
+import { KINDS, WEEKDAYS, checkWorkflow, deleteWorkflow, loadWorkflows, nameOf, saveWorkflow, whenText, type TodoData, type Workflow, type WorkflowDraft, type WorkflowKind } from './todoData'
 
 const number = (v: string) => (/^\d{1,3}$/.test(v) ? Number(v) : null)
-/** What switching it on does with what is already there. Matches etsy_run_workflows in 0024. */
+/** What switching it on does with what is already there. Matches etsy_run_workflows in 0026. */
 const FIRST: Record<WorkflowKind, string> = {
   new_order: 'Starts with orders placed after you switch it on.',
+  personalized_order: 'Only orders with personalization, placed after you switch it on. If you also have a workflow for every new order, both add their to-dos.',
   ship_soon: 'Includes orders that are already waiting to ship, except those more than 30 days late.',
   low_stock: 'Listings that are already low are skipped until they are restocked and run low again.',
   weekly: 'If today is one of the days, today counts too.',
@@ -53,6 +54,7 @@ function WorkflowForm({ start, isNew, choose, data, onSave, onCancel }: { start:
         )}
       </div>
       {d.kind !== 'weekly' && <Toggle checked={d.auto_done} onChange={(auto_done) => set({ auto_done })} label={d.kind === 'low_stock' ? 'Tick off by itself when it’s back in stock' : 'Tick off by itself when the order ships or is canceled'} />}
+      {d.kind === 'personalized_order' && d.auto_done && <p className="text-sm muted">Buying a shipping label on Etsy marks the order as shipped, so these can be ticked off before the item is made. Orders already marked as shipped when they are copied get no to-do.</p>}
       {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
       <div className="flex flex-wrap justify-end gap-2">
         <button type="button" className="btn btn-ghost" onClick={onCancel}>Cancel</button>
@@ -74,7 +76,7 @@ export function Workflows({ owner, data, onBack }: { owner: boolean; data: TodoD
     try { await job; toast(done) } catch (e) { toast((e as Error).message, 'error') }
     await load()
   }
-  const who = (id: string | null) => (id ? (id === data.me ? 'you' : data.team.find((m) => m.user_id === id)?.name ?? (owner ? 'someone who left' : 'the owner')) : 'no one yet')
+  const who = (id: string | null) => (id ? nameOf(id, data, owner) : 'no one yet')
   /** Made by a manager, so it's only ever for that manager. Never true for managers looking at their own. */
   const theirs = (w: Workflow) => owner && !!w.made_by && data.team.find((m) => m.user_id === w.made_by)?.name !== 'Owner'
   return (

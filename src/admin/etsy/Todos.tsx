@@ -5,12 +5,14 @@ import { Card } from '../Visitors'
 import { Field, Modal, confirmDelete, useToast } from '../ui'
 import { NotSetUp, type Shop } from './load'
 import { orderState, plural } from './data'
-import { about, deleteTodo, dueLabel, loadTodos, orderName, pickTodos, saveTodo, setDone, type Member, type Todo, type TodoData, type TodoDraft, type TodoFilter } from './todoData'
+import { Comments } from './Comments'
+import { Finished } from './Finished'
+import { about, deleteTodo, dueLabel, loadTodos, nameOf, orderName, pickTodos, saveTodo, setDone, type Member, type Todo, type TodoData, type TodoDraft, type TodoFilter } from './todoData'
 import { MySettings } from './Reminders'
 import { Workflows } from './Workflows'
 
 /** `now` changes whenever the shop is loaded again, for instance after a sync, which may have run workflows. */
-function useTodos(now: Date) {
+export function useTodos(now: Date) {
   const [data, setData] = useState<TodoData | null>(null)
   const [err, setErr] = useState<'' | 'setup' | 'failed'>('')
   const load = useCallback(() => loadTodos().then((d) => { setData(d); setErr('') }, (e) => setErr(e instanceof NotSetUp ? 'setup' : 'failed')), [])
@@ -21,7 +23,7 @@ function useTodos(now: Date) {
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
 
-function Due({ due, now }: { due: string; now: Date }) {
+export function Due({ due, now }: { due: string; now: Date }) {
   const { text, tone } = dueLabel(due, now)
   return <span className={cn('inline-flex h-6 shrink-0 items-center whitespace-nowrap rounded-full px-2.5 text-xs font-medium', tone === 'bad' ? 'bg-red-500/15' : tone === 'warn' ? 'bg-amber-500/20' : 'bg-[var(--surface-2)]')}>{text}</span>
 }
@@ -79,13 +81,15 @@ function TodoForm({ start, shop, data, owner, onSave, onCancel, onDelete }: { st
 }
 
 function Row({ t, shop, data, owner, busy, onDone, onOpen }: { t: Todo; shop: Shop; data: TodoData; owner: boolean; busy: boolean; onDone: () => void; onOpen: () => void }) {
-  const who = (id: string | null) => (id === data.me ? 'you' : data.team.find((m) => m.user_id === id)?.name ?? (owner ? 'someone who left' : 'the owner'))
+  const who = (id: string | null) => nameOf(id, data, owner)
+  const said = data.comments.filter((c) => c.todo_id === t.id)
   const link = about(t, shop.orders, shop.listings)
   const small: ReactNode[] = []
   if (link) small.push(link.url ? <a href={link.url} target="_blank" rel="noreferrer" className="underline-offset-4 hover:underline">{link.text}</a> : link.text)
   if (t.done_at) small.push(t.done_by ? `Done by ${who(t.done_by)}, ${day(t.done_at)}` : `Ticked off by itself, ${day(t.done_at)}`)
   else if (owner) small.push(t.assigned_to ? `For ${who(t.assigned_to)}` : 'For no one yet')
   if (t.by_workflow) small.push('From a workflow')
+  if (said.length) small.push(<b className="font-medium text-[var(--fg)]">{plural(said.length, 'comment')}, last by {who(said[0].created_by)} {day(said[0].created_at)}</b>)
   return (
     <li className="tile flex items-start gap-3 rounded-2xl px-4 py-3">
       <input type="checkbox" className="mt-0.5 h-6 w-6 shrink-0 accent-[var(--fg)]" checked={!!t.done_at !== busy} disabled={busy} onChange={onDone} aria-label={`Done: ${t.title}`} />
@@ -117,9 +121,10 @@ export function Todos({ shop, owner }: { shop: Shop; owner: boolean }) {
   const show = (p: Record<string, string>) => setParams({ view: 'todos', ...p }, { replace: true })
   const close = () => { setEdit(null); if (adding) show({}) }
 
-  if (err === 'setup') return <p role="status" className="rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]">{owner ? <>To start with to-dos, run <b className="font-[620]">supabase/migrations/0025_etsy_private_todos.sql</b> in the Supabase SQL Editor, then refresh this page.</> : 'To-dos aren’t switched on yet. Ask the owner.'}</p>
+  if (err === 'setup') return <p role="status" className="rounded-2xl bg-amber-500/15 px-5 py-4 text-[15px]">{owner ? <>To start with to-dos, run <b className="font-[620]">supabase/migrations/0026_etsy_todo_extras.sql</b> in the Supabase SQL Editor, then refresh this page.</> : 'To-dos aren’t switched on yet. Ask the owner.'}</p>
   if (!data) return err ? <p role="alert">Couldn’t load the to-dos. <button className="underline" onClick={load}>Try again</button></p> : <p className="muted">Loading…</p>
   if (params.get('show') === 'settings') return <MySettings owner={owner} onBack={() => show({})} />
+  if (owner && params.get('show') === 'finished') return <Finished shop={shop} data={data} onBack={() => show({})} />
   if (params.get('show') === 'workflows') return <Workflows owner={owner} data={data} onBack={() => { load(); show({}) }} />
 
   const list = pickTodos(data.todos, f, data.me)
@@ -141,6 +146,8 @@ export function Todos({ shop, owner }: { shop: Shop; owner: boolean }) {
         <div role="group" aria-label="Filter to-dos" className="flex flex-wrap gap-2">{chips.map(([v, l]) => <button key={v} type="button" className="chip" aria-pressed={f === v} onClick={() => { setF(v); setShown(50) }}>{l}{v !== 'done' && ` · ${pickTodos(data.todos, v, data.me).length}`}</button>)}</div>
         <div className="flex flex-wrap gap-2">
           <button className="btn btn-ghost btn-sm" onClick={() => show({ show: 'settings' })}>My settings</button>
+          {owner && <button className="btn btn-ghost btn-sm" onClick={() => show({ show: 'finished' })}>Who finished what</button>}
+          <Link className="btn btn-ghost btn-sm" to="?view=orders&show=calendar">Calendar</Link>
           <button className="btn btn-ghost btn-sm" onClick={() => show({ show: 'workflows' })}>Workflows</button>
           <button className="btn btn-primary btn-sm" onClick={() => show({ add: '1' })}>Add to-do</button>
         </div>
@@ -152,6 +159,7 @@ export function Todos({ shop, owner }: { shop: Shop; owner: boolean }) {
       {list.length > shown && <button className="btn btn-ghost justify-self-center" onClick={() => setShown(shown + 50)}>Show more</button>}
       <Modal open={adding || !!edit} onClose={close} title={edit ? 'Edit to-do' : 'Add to-do'}>
         {(adding || edit) && <TodoForm key={edit?.id ?? 'new'} start={edit ? toDraft(edit) : { ...BLANK, assigned_to: data.me, receipt_id: id('order'), listing_id: id('order') ? null : id('listing') }} shop={shop} data={data} owner={owner} onSave={save} onCancel={close} onDelete={edit && (owner || edit.created_by === data.me) ? () => remove(edit) : undefined} />}
+        {edit && <Comments todo={edit} data={data} owner={owner} onChange={load} />}
       </Modal>
     </div>
   )

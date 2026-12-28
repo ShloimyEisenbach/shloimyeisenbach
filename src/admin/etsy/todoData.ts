@@ -1,10 +1,10 @@
 import { db } from '../api'
-import { NotSetUp } from './load'
-import type { EtsyListing, EtsyOrder } from './data'
+import { NotSetUp, all } from './load'
+import { addDays, orderState, type EtsyListing, type EtsyOrder } from './data'
 
 /**
  * To-dos and workflows (0024_etsy_todos.sql), private per person since 0025_etsy_private_todos.sql: a manager only ever receives
- * their own, the owner everything. The database decides that, not this page, and fills in who did what and when.
+ * their own, the owner everything. Comments came with 0026_etsy_todo_extras.sql. The database decides that, not this page, and fills in who did what and when.
  */
 export interface Todo {
   id: number; title: string; notes: string
@@ -22,7 +22,7 @@ export interface Todo {
 }
 export type TodoDraft = Pick<Todo, 'title' | 'notes' | 'assigned_to' | 'due_on' | 'receipt_id' | 'listing_id'>
 export interface Member { user_id: string; name: string }
-export type WorkflowKind = 'new_order' | 'ship_soon' | 'low_stock' | 'weekly'
+export type WorkflowKind = 'new_order' | 'personalized_order' | 'ship_soon' | 'low_stock' | 'weekly'
 export interface Workflow {
   id: number; kind: WorkflowKind; steps: string[]
   amount: number | null
@@ -45,19 +45,25 @@ function check(error: Problem) {
   throw new Error(error.code === '23514' && !error.message.includes('violates') ? error.message : 'That didn’t work. Try again.')
 }
 
-export interface TodoData { todos: Todo[]; team: Member[]; me: string | null }
+/** Who wrote a comment and when, for the list. */
+export interface CommentHead { todo_id: number; created_by: string; created_at: string }
+export interface Comment extends CommentHead { id: number; body: string }
+export const MAX_COMMENT = 1000
+
+export interface TodoData { todos: Todo[]; team: Member[]; me: string | null; /** Newest first. */ comments: CommentHead[] }
 const COLUMNS = 'id,title,notes,assigned_to,due_on,receipt_id,listing_id,created_by,by_workflow,created_at,done_at,done_by'
 
 /** Every open to-do (at most 1,000) and the 100 finished last. */
 export async function loadTodos(): Promise<TodoData> {
-  const [open, done, team, session] = await Promise.all([
+  const [open, done, team, comments, session] = await Promise.all([
     db().from('etsy_todos').select(COLUMNS).is('done_at', null).order('due_on', { nullsFirst: false }).order('id').limit(1000),
     db().from('etsy_todos').select(COLUMNS).not('done_at', 'is', null).order('done_at', { ascending: false }).limit(100),
     db().rpc('etsy_team'),
+    db().from('etsy_todo_comments').select('todo_id,created_by,created_at').order('created_at', { ascending: false }).limit(1000),
     db().auth.getSession(),
   ])
-  for (const r of [open, done, team]) check(r.error)
-  return { todos: [...(open.data as Todo[]), ...(done.data as Todo[])], team: team.data as Member[], me: session.data.session?.user.id ?? null }
+  for (const r of [open, done, team, comments]) check(r.error)
+  return { todos: [...(open.data as Todo[]), ...(done.data as Todo[])], team: team.data as Member[], comments: comments.data as CommentHead[], me: session.data.session?.user.id ?? null }
 }
 
 /** Without an answer row nothing was saved, for instance because someone else deleted it. */
@@ -73,6 +79,24 @@ export async function setDone(id: number, done: boolean) {
   check(error); changed(data)
 }
 export async function deleteTodo(id: number) { check((await db().from('etsy_todos').delete().eq('id', id)).error) }
+
+export async function loadComments(todo: number): Promise<Comment[]> {
+  const { data, error } = await db().from('etsy_todo_comments').select('id,todo_id,body,created_by,created_at').eq('todo_id', todo).order('id')
+  check(error)
+  return data as Comment[]
+}
+export async function addComment(todo: number, body: string) {
+  const { data, error } = await db().from('etsy_todo_comments').insert({ todo_id: todo, body }).select('id')
+  if (error?.code === '42501' || error?.code === '23503') throw new Error('This to-do is no longer there, or no longer yours.')
+  check(error); changed(data)
+}
+export async function deleteComment(id: number) { check((await db().from('etsy_todo_comments').delete().eq('id', id)).error) }
+
+/** Finished to-dos are removed after this many days. */
+export const KEEP_DAYS = 90
+/** Everything finished since `from`, newest first. Only the owner receives other people's. */
+export const loadFinished = (from: Date) =>
+  all<Todo>((a, b) => db().from('etsy_todos').select(COLUMNS).gte('done_at', from.toISOString()).order('done_at', { ascending: false }).order('id').range(a, b))
 
 export async function loadWorkflows(): Promise<Workflow[]> {
   const { data, error } = await db().from('etsy_workflows').select('id,kind,steps,amount,days,due_days,assigned_to,auto_done,enabled,made_by').order('id')
@@ -98,6 +122,31 @@ export function dueLabel(due: string, now: Date): { text: string; tone?: 'warn' 
   return days === 0 ? { text: 'Due today', tone: 'warn' } : { text: days === 1 ? 'Due tomorrow' : `Due ${text}` }
 }
 
+/** Someone's name on screen. Managers only ever get to see themselves and the owner. */
+export const nameOf = (id: string | null, data: Pick<TodoData, 'team' | 'me'>, owner: boolean) => (id === data.me ? 'you' : data.team.find((m) => m.user_id === id)?.name ?? (owner ? 'someone who left' : 'the owner'))
+
+/** How many each person finished, most first. `id` null: ticked off by itself. People on the team who finished nothing are listed too. */
+export function countFinished(todos: Todo[], team: Member[]): { id: string | null; n: number }[] {
+  const n = new Map<string | null, number>(team.map((m) => [m.user_id, 0]))
+  for (const t of todos) n.set(t.done_by, (n.get(t.done_by) ?? 0) + 1)
+  return [...n].map(([id, count]) => ({ id, n: count })).sort((a, b) => Number(a.id === null) - Number(b.id === null) || b.n - a.n)
+}
+
+/** The weeks (Sunday first) that show the month of `month`, days of the neighbouring months included. */
+export function monthDays(month: Date): Date[] {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1), last = new Date(month.getFullYear(), month.getMonth() + 1, 0)
+  return Array.from({ length: Math.ceil((first.getDay() + last.getDate()) / 7) * 7 }, (_, i) => addDays(first, i - first.getDay()))
+}
+export interface CalendarDay { orders: EtsyOrder[]; todos: Todo[] }
+/** Orders still to ship by their ship-by date, and open to-dos by their due date. */
+export function byDay(orders: EtsyOrder[], todos: Todo[]): Map<string, CalendarDay> {
+  const days = new Map<string, CalendarDay>()
+  const at = (k: string) => { let d = days.get(k); if (!d) days.set(k, (d = { orders: [], todos: [] })); return d }
+  for (const o of orders) if (orderState(o) === 'open' && o.ship_by) at(dayKey(new Date(o.ship_by))).orders.push(o)
+  for (const t of todos) if (!t.done_at && t.due_on) at(t.due_on).todos.push(t)
+  return days
+}
+
 export type TodoFilter = 'mine' | 'open' | 'done'
 /** "Mine" includes what nobody has been given yet, which only the owner receives, so it can't be overlooked. Earliest due date first, then oldest. */
 export function pickTodos(todos: Todo[], f: TodoFilter, me: string | null): Todo[] {
@@ -117,6 +166,7 @@ export function about(t: Pick<Todo, 'receipt_id' | 'listing_id'>, orders: EtsyOr
 export const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export const KINDS: Record<WorkflowKind, { name: string; start: WorkflowDraft }> = {
   new_order: { name: 'A new order comes in', start: { kind: 'new_order', steps: ['Make the item', 'Pack and ship'], amount: null, days: [], due_days: 2, assigned_to: null, auto_done: true, enabled: true } },
+  personalized_order: { name: 'A new personalized order comes in', start: { kind: 'personalized_order', steps: ['Check the personalization', 'Send it to the printing company'], amount: null, days: [], due_days: 1, assigned_to: null, auto_done: false, enabled: true } },
   ship_soon: { name: 'An order has to ship soon', start: { kind: 'ship_soon', steps: ['Ship this order'], amount: 1, days: [], due_days: null, assigned_to: null, auto_done: true, enabled: true } },
   low_stock: { name: 'A listing runs low', start: { kind: 'low_stock', steps: ['Restock this listing'], amount: 3, days: [], due_days: null, assigned_to: null, auto_done: true, enabled: true } },
   weekly: { name: 'On set days of the week', start: { kind: 'weekly', steps: ['Answer Etsy messages'], amount: null, days: [1, 2, 3, 4, 5], due_days: 0, assigned_to: null, auto_done: false, enabled: true } },
@@ -125,6 +175,7 @@ export const KINDS: Record<WorkflowKind, { name: string; start: WorkflowDraft }>
 /** When a workflow starts, as a sentence. */
 export function whenText(w: Pick<Workflow, 'kind' | 'amount' | 'days'>): string {
   if (w.kind === 'new_order') return 'When a new order comes in'
+  if (w.kind === 'personalized_order') return 'When a new personalized order comes in'
   if (w.kind === 'ship_soon') return w.amount === 0 ? 'On the day an order has to ship' : `When an order has to ship within ${w.amount === 1 ? 'a day' : `${w.amount} days`}`
   if (w.kind === 'low_stock') return w.amount === 0 ? 'When a listing sells out' : `When a listing has ${w.amount} or fewer left`
   const days = [...w.days].sort()

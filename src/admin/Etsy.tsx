@@ -8,6 +8,7 @@ import { Field, Modal, useToast } from './ui'
 import { LOW_STOCK, MAX_TITLE, canEdit, checkDraft, isLate, isLow, listingsKnown, money, niceMax, ordersKnown, orderAmount, orderState, plural, rebaseDraft, summarize, syncNotes, toDraft, units, type Bucket, type EtsyListing, type EtsyOrder, type EtsySync, type ListingChanges, type ListingDraft, type OrderState, type Period } from './etsy/data'
 import { Ads } from './etsy/Ads'
 import { Printer } from './etsy/Printer'
+import { Calendar } from './etsy/Calendar'
 import { SyncNow } from './etsy/SyncNow'
 import { AddTodo, TodoCard, Todos } from './etsy/Todos'
 import { NotSetUp, loadOlderOrders, loadShop, saveListing, type SaveResult, type Saved, type Shop } from './etsy/load'
@@ -332,7 +333,10 @@ export function EtsyAdmin({ editable = true, owner = true }: { editable?: boolea
           {notes.length > 0 && <Notice>{notes.map((n) => <p key={n}>{n}</p>)}</Notice>}
           {view === 'overview' && <TodoCard now={shop.now} />}
           {view === 'overview' && <Overview known={{ orders: haveOrders, listings: haveListings }} orders={shop.orders} listings={shop.listings} now={shop.now} go={go} sync={shop.sync} />}
-          {view === 'orders' && (haveOrders ? <Orders orders={shop.orders} now={shop.now} /> : <Empty>{LATER}</Empty>)}
+          {view === 'orders' && <div className="grid grid-cols-[minmax(0,1fr)] gap-5">
+            <div className="w-full sm:w-60"><Seg label="Show orders as" value={params.get('show') === 'calendar' ? 'calendar' : 'list'} onChange={(v: 'list' | 'calendar') => setParams({ view: 'orders', ...(v === 'calendar' ? { show: v } : {}) }, { replace: true })} options={[['list', 'List'], ['calendar', 'Calendar']]} /></div>
+            {params.get('show') === 'calendar' ? <Calendar orders={shop.orders} now={shop.now} owner={owner} known={haveOrders} /> : haveOrders ? <Orders orders={shop.orders} now={shop.now} /> : <Empty>{LATER}</Empty>}
+          </div>}
           {view === 'listings' && (haveListings ? <Listings listings={shop.listings} sold={sold} owner={owner} onSave={editable ? save : undefined} /> : <Empty>{LATER}</Empty>)}
           {view === 'ads' && <Ads orders={shop.orders} ordersKnown={haveOrders} now={shop.now} />}
           {view === 'todos' && <Todos shop={shop} owner={owner} />}
