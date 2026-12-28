@@ -70,7 +70,7 @@ export function listingRow(l: Listing, state: string) {
 export function nextOrders(page: Receipt[], since: number, offset: number, now: number) {
   const done = page.length < PAGE
   const last = page.length ? updatedAt(page[page.length - 1]) - 1 : since
-  if (done) return { since: Math.max(since, Math.min(last, now - RECHECK)), offset: 0, done }
+  if (done) return { since: Math.min(Math.max(since, last), now - RECHECK), offset: 0, done }
   return last > since ? { since: last, offset: 0, done } : { since, offset: offset + PAGE / 2, done }
 }
 

@@ -168,7 +168,9 @@ describe('etsy sync paging', () => {
     }
     expect(seen.size).toBe(130)
   })
-  it('re-reads the last minutes and never moves back', () => {
+  it('re-reads the last minutes, also after full pages of recent changes', () => {
+    const busy = nextOrders(page(PAGE, (i) => NOW - 100 + i), 500, 0, NOW)
+    expect(nextOrders(page(3, () => NOW - 51), busy.since, busy.offset, NOW)).toEqual({ since: NOW - 600, offset: 0, done: true })
     expect(nextOrders(page(1, () => NOW), 500, 0, NOW)).toEqual({ since: NOW - 600, offset: 0, done: true })
     expect(nextOrders([], 500, PAGE, NOW)).toEqual({ since: 500, offset: 0, done: true })
   })
