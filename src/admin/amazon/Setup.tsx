@@ -219,8 +219,8 @@ const SOURCES: [Source, string][] = [['sales', 'Sales and traffic'], ['ads', 'Sp
 function Sources({ b, s, refresh }: { b: Book; s: Status; refresh: () => Promise<void> }) {
   const { busy, err, run } = useRun()
   const ready = (x: Source) => (x === 'ads' ? !!s.ads?.connected && s.ads.has_account : !!s.seller?.connected && (x === 'sales' || b.products.length > 0))
-  // While something started here is still being made by Amazon, keep asking. The morning timer does this on its own.
-  const working = b.sync.filter((x) => x.state === 'working' && ready(x.source) && !(Date.parse(x.next_try_at || '') > Date.now())).map((x) => x.source).join()
+  // While something is unfinished, keep asking. The server waits for its retry time. The morning timer does this on its own.
+  const working = b.sync.filter((x) => (x.state === 'working' || x.state === 'failed') && ready(x.source)).map((x) => x.source).join()
   useEffect(() => {
     if (!working) return
     const t = setInterval(async () => { for (const x of working.split(',')) await ask({ action: 'step', source: x as Source }).catch(() => {}); await refresh() }, 60_000)

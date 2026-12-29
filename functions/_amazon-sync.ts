@@ -39,15 +39,16 @@ export async function amazonTimer(env: Env, at: number): Promise<void> {
 const table = (s: Source) => `amazon_sync?source=eq.${s}`
 /** Does the next piece of one source. `now` starts the day's run again even if it is finished or waiting to retry. */
 export async function stepAmazon(env: Env, source: Source, at = Date.now(), now = false): Promise<void> {
-  const { day: today } = newYork(at), iso = (t: number) => new Date(t).toISOString()
+  const { day: today, hour } = newYork(at), iso = (t: number) => new Date(t).toISOString()
+  const run_day = hour < START ? plusDays(today, -1) : today // so a sync started by hand at night doesn't stand in for the morning's
   let row: Row | undefined
   try { row = (await etsyDb<Row>(env, `${table(source)}&select=source,run_day,state,job,tries,next_try_at,lease_until`))[0] } catch (e) { if (e instanceof EtsyError && e.code === 'setup') return; throw e }
   if (!row) return
-  const fresh = now || row.run_day !== today
+  const fresh = now || row.run_day !== run_day
   if (!fresh && (row.state === 'done' || Date.parse(row.next_try_at || '') > at)) return
   const lease = crypto.randomUUID()
   const won = await etsyDb(env, `${table(source)}&or=(lease_until.is.null,lease_until.lt.%22${iso(at)}%22)&select=source`, { method: 'PATCH', body: {
-    lease, lease_until: iso(at + LEASE), last_try_at: iso(at), ...(fresh ? { run_day: today, state: 'working', job: {}, tries: 0, next_try_at: null, last_error: null, note: null } : {}),
+    lease, lease_until: iso(at + LEASE), last_try_at: iso(at), ...(fresh ? { run_day, state: 'working', job: {}, tries: 0, next_try_at: null, last_error: null, note: null } : {}),
   } })
   if (!won.length) return // another try is still going
   const mine = `${table(source)}&lease=eq.${lease}`

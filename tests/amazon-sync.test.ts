@@ -83,6 +83,12 @@ describe('the 7:00 a.m. timer', () => {
     await day(SEVEN, 120)
     for (const t of at) expect(at.filter((x) => x >= t && x < t + 300_000).length).toBeLessThanOrEqual(3)
   })
+  it('still runs at 7:00 a.m. after a sync by hand during the night', async () => {
+    const night = Date.parse(`${D}T07:00:00Z`); vi.setSystemTime(night)
+    await stepAmazon(env, 'prices', night, true); expect(row('prices').state).toBe('done')
+    const n = asked.length; await stepAmazon(env, 'prices', night + 60_000); expect(asked.length).toBe(n)
+    await day(SEVEN, 10); expect(row('prices').run_day).toBe(D); expect(asked.length).toBeGreaterThan(n)
+  })
   it('the next morning keeps yesterday’s prices, reads all recent ads again, and only the last 3 days of sales', async () => {
     await day(SEVEN, 120); saves = []
     await day('2026-12-30T12:00:00Z', 120)
