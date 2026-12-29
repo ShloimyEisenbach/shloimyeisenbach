@@ -31,7 +31,10 @@ function ConfirmHost() {
   useEffect(() => {
     if (!open) return
     getLenis()?.stop()
-    return () => { getLenis()?.start() }
+    // Keys stop here, before the page's own shortcuts on the window (the invitation editor, the timer, the wheel)
+    const hold = (e: KeyboardEvent) => e.stopPropagation()
+    document.addEventListener('keydown', hold)
+    return () => { getLenis()?.start(); document.removeEventListener('keydown', hold) }
   }, [open])
   const answer = (yes: boolean) => { req?.resolve(yes); setOpen(false) }
   return (

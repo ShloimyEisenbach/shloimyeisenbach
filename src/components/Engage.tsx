@@ -40,6 +40,8 @@ export function Clap({ target, className }: { target: string; className?: string
 
 interface C { id: string; author_name: string; body: string; rating: number | null; status: string; reply: string | null; created_at: string; user_id: string }
 
+/** Counts like the database's limit on comments, where most emoji are one character */
+const commentLength = (s: string) => [...s.trim()].length
 const RATING_WORDS = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent']
 
 /** Comments on articles and projects, or star reviews on tools (kind="review"). Posting needs an account. */
@@ -109,7 +111,7 @@ export function Comments({ target, kind = 'comment', title }: { target: string; 
               </Rating>
             </div>
           )}
-          <CharacterCountInputGroup label={review ? 'Your review' : 'Your comment'} limit={2000} placeholder={review ? 'What did you like? What could be better?' : 'Add a comment…'} value={body} onValueChange={setBody} actionType="submit" busy={busy} actionLabel={busy ? 'Posting…' : review ? 'Post review' : 'Post comment'} className="max-w-none" />
+          <CharacterCountInputGroup label={review ? 'Your review' : 'Your comment'} limit={2000} count={commentLength} placeholder={review ? 'What did you like? What could be better?' : 'Add a comment…'} value={body} onValueChange={setBody} actionType="submit" busy={busy} actionLabel={busy ? 'Posting…' : review ? 'Post review' : 'Post comment'} className="max-w-none" />
           <p className="text-xs muted">Posting as {(user.user_metadata as { full_name?: string }).full_name || user.email}. Your email and phone aren’t shown.</p>
           {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-sm muted' : 'text-sm text-red-500'}>{msg.text}</p>}
         </form>

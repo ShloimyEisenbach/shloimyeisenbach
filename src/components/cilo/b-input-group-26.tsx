@@ -32,6 +32,7 @@ function countCharacters(text: string) {
 function CharacterCountInputGroup({
   label = "Bio",
   limit = LIMIT,
+  count = countCharacters,
   value,
   onValueChange,
   actionLabel = "Post",
@@ -45,6 +46,8 @@ function CharacterCountInputGroup({
 > & {
   label?: string;
   limit?: number;
+  // How the limit counts, for a server that counts another way.
+  count?: (text: string) => number;
   value?: string;
   onValueChange?: (value: string) => void;
   // null leaves the button out, for a form with its own.
@@ -58,7 +61,7 @@ function CharacterCountInputGroup({
   const draft = value ?? held;
   const id = React.useId();
   const countId = React.useId();
-  const left = limit - countCharacters(draft);
+  const left = limit - count(draft);
   const over = left < 0;
   const threshold = over
     ? `Over the ${limit}-character limit.`
@@ -109,4 +112,4 @@ function CharacterCountInputGroup({
   );
 }
 
-export { CharacterCountInputGroup, countCharacters };
+export { CharacterCountInputGroup };

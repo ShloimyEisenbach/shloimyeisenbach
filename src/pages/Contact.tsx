@@ -3,7 +3,7 @@ import { PageHeader } from '@/components/Blocks'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import { logEvent } from '@/lib/analytics'
-import { CharacterCountInputGroup, countCharacters } from '@/components/cilo/b-input-group-26'
+import { CharacterCountInputGroup } from '@/components/cilo/b-input-group-26'
 import { RadioGroupChoiceCard, type ChoiceCardOption } from '@/components/cilo/b-radio-group-3'
 import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 
@@ -13,8 +13,9 @@ const TOPICS: ChoiceCardOption[] = [
   { value: 'project', title: 'A project idea', description: 'A website, an app or a business to build.' },
   { value: 'tools', title: 'Feedback on the tools', description: 'Something broken, missing or loved.' },
 ]
-/** The server keeps this many characters of a message */
+/** The server keeps this many characters of a message (functions/api/contact.ts), counted the same way */
 const MESSAGE_LIMIT = 5000
+const messageLength = (s: string) => s.trim().length
 
 type State = { kind: 'idle' | 'sending' | 'sent' | 'error'; message?: string }
 
@@ -37,7 +38,7 @@ export default function Contact() {
       message: message.trim(), website: String(f.get('website') || ''), elapsed: Date.now() - started.current, token,
     }
     if (payload.message.length < 10) return setState({ kind: 'error', message: 'Write a little more — at least 10 characters.' })
-    if (countCharacters(message) > MESSAGE_LIMIT) return setState({ kind: 'error', message: `Shorten your message to ${MESSAGE_LIMIT.toLocaleString('en-US')} characters.` })
+    if (messageLength(message) > MESSAGE_LIMIT) return setState({ kind: 'error', message: `Shorten your message to ${MESSAGE_LIMIT.toLocaleString('en-US')} characters.` })
     if (needCheck && !token) return setState({ kind: 'error', message: 'Complete the verification check above the button.' })
     setState({ kind: 'sending' })
     try {
@@ -73,7 +74,7 @@ export default function Contact() {
               <span id="contact-topic">What is it about?</span>
               <RadioGroupChoiceCard name="topic" options={TOPICS} aria-labelledby="contact-topic" className="sm:grid-cols-2" />
             </div>
-            <CharacterCountInputGroup label="Message" name="message" required minLength={10} rows={7} limit={MESSAGE_LIMIT} value={message} onValueChange={setMessage} actionLabel={null} className="max-w-none" />
+            <CharacterCountInputGroup label="Message" name="message" required minLength={10} rows={7} limit={MESSAGE_LIMIT} count={messageLength} value={message} onValueChange={setMessage} actionLabel={null} className="max-w-none" />
             <label aria-hidden className="absolute left-[-9999px]">Leave empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
             <BotCheck ref={check} action="contact" onState={(req, t) => { setNeedCheck(req); setToken(t) }} />
             {state.kind === 'error' && <p role="alert" className="text-[15px] text-red-500">{state.message}</p>}
