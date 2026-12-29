@@ -1,5 +1,6 @@
 import type { Session } from '@supabase/supabase-js'
-import { useEffect, useState, type FormEvent } from 'react'
+import { lazy, Suspense, useEffect, useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { EtsyAdmin } from '@/admin/Etsy'
 import { LoginCode } from '@/admin/LoginCode'
 import { CodeStep, Login } from '@/admin/SignIn'
@@ -8,6 +9,9 @@ import { IconMoon, IconSun } from '@/components/Icons'
 import { useMeta } from '@/lib/meta'
 import { initSupabase, sb } from '@/lib/supabase'
 import { useTheme } from '@/lib/theme'
+import { Seg } from '@/tools/kit'
+
+const AmazonAdmin = lazy(() => import('@/admin/Amazon').then((m) => ({ default: m.AmazonAdmin })))
 
 /**
  * The Etsy dashboard on its own address (src/lib/etsyHost.ts), for the owner and the managers he invites.
@@ -127,18 +131,22 @@ function ChoosePassword({ email, onDone }: { email: string; onDone: () => void }
 function Portal({ email, role }: { email: string; role: Role }) {
   const { theme, toggle } = useTheme()
   const [security, setSecurity] = useState(false)
+  // The Nestl Amazon dashboard is the owner's alone; the database refuses everybody else
+  const [params, setParams] = useSearchParams()
+  const amazon = role === 'owner' && params.get('shop') === 'amazon'
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-20 border-b hairline bg-[var(--bg)]/85 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center gap-2 px-4 py-2.5 sm:px-5 md:px-10">
-          <div className="min-w-0 flex-1"><div className="font-[620]">Etsy dashboard</div><div className="truncate text-xs muted">{email}{role === 'viewer' && ' · View only'}</div></div>
+          <div className="min-w-0 flex-1"><div className="font-[620]">{amazon ? 'Amazon dashboard' : 'Etsy dashboard'}</div><div className="truncate text-xs muted">{email}{role === 'viewer' && ' · View only'}</div></div>
           <button className="btn-icon" onClick={toggle} aria-label="Toggle theme">{theme === 'dark' ? <IconSun /> : <IconMoon />}</button>
           <button className="btn btn-ghost btn-sm" onClick={() => setSecurity(true)}>Login code</button>
           <button className="btn btn-ghost btn-sm" onClick={() => sb().auth.signOut({ scope: 'local' })}>Sign out</button>
         </div>
       </header>
       <main className="mx-auto max-w-6xl px-4 py-6 pb-16 sm:px-5 md:px-10 md:py-10">
-        <EtsyAdmin editable={role !== 'viewer'} owner={role === 'owner'} />
+        {role === 'owner' && <div className="mb-6 w-full sm:w-80"><Seg label="Shop" value={amazon ? 'amazon' : 'etsy'} onChange={(v) => { setParams(v === 'amazon' ? { shop: 'amazon' } : {}); window.scrollTo(0, 0) }} options={[['etsy', 'Etsy'], ['amazon', 'Nestl on Amazon']]} /></div>}
+        {amazon ? <Suspense fallback={<p className="muted">Loading…</p>}><AmazonAdmin /></Suspense> : <EtsyAdmin editable={role !== 'viewer'} owner={role === 'owner'} />}
       </main>
       <Modal open={security} onClose={() => setSecurity(false)} title="Protect your login">
         <div className="grid gap-4">

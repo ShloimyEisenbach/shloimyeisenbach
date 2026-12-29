@@ -17,8 +17,9 @@ run_worker_first = ["/api/*", "/sitemap.xml", "/projects/*", "/ideas/*", "/studi
 # Copy Etsy orders and listings into Supabase every 2 hours (functions/_etsy-sync.ts). Does nothing until Etsy is connected.
 # Within that hour there is a try every 10 minutes: once one has finished the copy, the rest do nothing.
 # Every hour: reminder emails about to-dos (functions/_etsy-reminders.ts, which repeats this exact text). The free plan allows 5 timers.
+# Every minute from 11:00 to 17:59 UTC: the daily Amazon sync, from 7:00 a.m. New York time (functions/_amazon-sync.ts, which repeats this exact text).
 [triggers]
-crons = ["*/10 */2 * * *", "5 * * * *"]
+crons = ["*/10 */2 * * *", "5 * * * *", "* 11-17 * * *"]
 
 # Emails to the printing company (functions/_etsy-printer.ts) and reminders (functions/_etsy-reminders.ts). Free to addresses confirmed under Email Routing > Destination Addresses.
 [[send_email]]

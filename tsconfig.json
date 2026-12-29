@@ -34,6 +34,7 @@
     "tests/etsy-connection.test.ts",
     "tests/etsy-listings.test.ts",
     "tests/etsy-sync.test.ts",
+    "tests/amazon-sync.test.ts",
     "tests/etsy-managers.test.ts",
     "tests/etsy-printer.test.ts",
     "tests/etsy-todos.test.ts",
