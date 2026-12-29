@@ -30,7 +30,7 @@ export interface BotCheckHandle { reset: () => void }
  */
 export const BotCheck = forwardRef<BotCheckHandle, { onState: (required: boolean, token: string) => void; action?: string }>(function BotCheck({ onState, action }, ref) {
   const box = useRef<HTMLDivElement>(null)
-  const id = useRef<string>()
+  const id = useRef<string | undefined>(undefined)
   const [failed, setFailed] = useState(false)
   // Only a check that is actually on screen can be reset; with no check set up, nothing is required
   useImperativeHandle(ref, () => ({ reset: () => { if (!id.current) return; window.turnstile?.reset(id.current); onState(true, '') } }))

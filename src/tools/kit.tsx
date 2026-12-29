@@ -1,3 +1,4 @@
+import { confirmDialog } from '@/lib/confirm'
 import { useDialog } from '@/lib/dialog'
 import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { AnimatePresence, motion } from 'motion/react'
@@ -77,7 +78,7 @@ export function L({ label, children, className }: { label: string; children: Rea
 }
 
 export function ResetButton({ onReset }: { onReset: () => void }) {
-  return <button className="btn btn-ghost btn-sm" onClick={() => { if (confirm('Start over? Your current settings will be cleared.')) onReset() }}><IconReset width={16} />Reset</button>
+  return <button className="btn btn-ghost btn-sm" onClick={async () => { if (await confirmDialog({ title: 'Start over?', body: 'Your current settings will be cleared.', action: 'Start over' })) onReset() }}><IconReset width={16} />Reset</button>
 }
 
 export function FullscreenButton({ onClick }: { onClick: () => void }) {

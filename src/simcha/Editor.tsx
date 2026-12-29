@@ -1,3 +1,4 @@
+import { confirmDialog } from '@/lib/confirm'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { cn } from '@/lib/utils'
@@ -137,7 +138,7 @@ export function Editor({ template: original, fonts, categories, admin, draftKey,
   }
   const duplicate = (l: Layer) => { const id = uid(); apply((c) => ({ ...c, layers: [...c.layers, { ...l, id, locked: false, x: Math.min(95, l.x + 2), y: Math.min(95, l.y + 2) }] })); setSel(id) }
   const reorder = (l: Layer, dir: 1 | -1) => apply((c) => { const i = c.layers.findIndex((x) => x.id === l.id), j = i + dir; if (j < 0 || j >= c.layers.length) return c; const a = c.layers.slice(); [a[i], a[j]] = [a[j], a[i]]; return { ...c, layers: a } })
-  const startOver = () => { if (confirm('Start over with the original design? Your changes will be lost.')) { apply(() => template); setSel(null); setRestored(false) } }
+  const startOver = async () => { if (await confirmDialog({ title: 'Start over with the original design?', body: 'Your changes will be lost.', action: 'Start over' })) { apply(() => template); setSel(null); setRestored(false) } }
 
   // ── Fit the canvas into its pane
   const pane = useRef<HTMLDivElement>(null)

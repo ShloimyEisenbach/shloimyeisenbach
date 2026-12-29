@@ -1,0 +1,75 @@
+/* The look of the installed Cilo and shadcn parts (src/components/cilo, src/components/ui).
+   Their colors come from the site's own, so they follow light and dark mode; the rules below give them the
+   site's glass. Change their look here, not inside the installed files. */
+
+@theme inline {
+  --color-background: var(--bg);
+  --color-foreground: var(--fg);
+  --color-popover: var(--bg);
+  --color-popover-foreground: var(--fg);
+  --color-primary: var(--fg);
+  --color-primary-foreground: var(--bg);
+  --color-secondary: var(--surface-2);
+  --color-secondary-foreground: var(--fg);
+  --color-muted: var(--surface-2);
+  --color-muted-foreground: var(--muted);
+  --color-destructive: var(--destructive);
+  --color-border: var(--line);
+  --color-input: var(--line);
+  --color-ring: var(--fg);
+}
+:root { --destructive: #d4202a; --radius: 0.75rem; --secondary: var(--surface-2); --foreground: var(--fg); }
+[data-theme="dark"] { --destructive: #ff6961; }
+
+/* Labels and hints, like the site's other fields */
+[data-slot="field"] > [data-slot="field-label"] { font-size: .85rem; font-weight: 400; color: var(--muted); }
+[data-slot="field"] > [data-slot="field-description"] { font-size: .75rem; }
+
+/* Text boxes: the same recessed glass as .input */
+[data-slot="input-group"] {
+  min-height: 2.75rem; border-radius: 12px; border-color: var(--lg-edge);
+  background: linear-gradient(180deg, rgb(127 127 127 / 0.1), rgb(127 127 127 / 0.05));
+}
+[data-slot="input-group"]:focus-within { background: var(--lg-fill-strong); }
+/* One focus outline around the whole box, not a second one inside it */
+[data-slot="input-group-control"]:focus-visible { outline: none; }
+[data-slot="input-group"]:has([data-slot="input-group-control"]:focus-visible) { outline: 2px solid var(--fg); outline-offset: 3px; box-shadow: none; }
+[data-slot="input-group-control"] { padding-inline: .9rem; font-size: .95rem; }
+textarea[data-slot="input-group-control"] { min-height: 6rem; padding-top: .7rem; line-height: 1.5; }
+[data-slot="input-group-addon"][data-align="block-end"] { padding: .25rem .5rem .5rem .9rem; }
+[data-slot="input-group-addon"] [data-slot="button"] { border-radius: 999px; padding-inline: .9rem; height: 2.1rem; }
+/* Phones zoom into form fields smaller than 16px */
+@media (max-width: 767px) { [data-slot="input-group-control"] { font-size: 16px; } }
+
+/* Choice cards: glass tiles, the chosen one with a solid rim */
+[data-slot="field-label"]:has(> [data-slot="field"]) {
+  cursor: pointer; border-radius: 16px; border-color: var(--lg-edge); color: var(--fg);
+  background: var(--lg-fill); transition: background .25s, border-color .25s;
+}
+[data-slot="field-label"]:has(> [data-slot="field"]):hover { background: var(--lg-fill-strong); }
+[data-slot="field-label"]:has([data-checked]) { background: var(--lg-fill-strong); border-color: var(--fg); }
+[data-slot="field-label"] > [data-slot="field"] { padding: .9rem 1rem; }
+[data-slot="field-content"] > [data-slot="field-label"] { font-size: .95rem; font-weight: 560; letter-spacing: -0.01em; }
+[data-slot="field-content"] > [data-slot="field-description"] { font-size: .82rem; }
+[data-slot="radio-group-item"] { border-color: var(--faint); }
+
+/* Confirmation dialog: above everything, in frosted glass */
+[data-slot="alert-dialog-overlay"] { z-index: 400; background: rgb(0 0 0 / .32); }
+[data-slot="alert-dialog-content"] {
+  z-index: 401; width: calc(100% - 2.5rem); padding: 1.5rem; border-radius: 26px;
+  background: color-mix(in srgb, var(--bg) 82%, transparent);
+  -webkit-backdrop-filter: blur(28px) saturate(180%); backdrop-filter: blur(28px) saturate(180%);
+  border: 1px solid var(--lg-edge); box-shadow: inset 0 1px 0 var(--lg-rim), 0 30px 80px -20px rgb(0 0 0 / .5);
+}
+[data-slot="alert-dialog-title"] { font-size: 1.2rem; font-weight: 620; letter-spacing: -0.025em; line-height: 1.2; }
+[data-slot="alert-dialog-description"] { font-size: .95rem; line-height: 1.45; }
+[data-slot="alert-dialog-footer"] { margin: .5rem 0 0; padding: 0; border: 0; background: none; }
+[data-slot="alert-dialog-footer"] [data-slot] { height: 2.6rem; padding-inline: 1.25rem; border-radius: 999px; font-size: .95rem; }
+@keyframes cilo-dialog-in { from { opacity: 0; scale: .95; } }
+@keyframes cilo-fade-in { from { opacity: 0; } }
+[data-slot="alert-dialog-content"][data-open] { animation: cilo-dialog-in .3s var(--ease-out-expo); }
+[data-slot="alert-dialog-overlay"][data-open] { animation: cilo-fade-in .2s ease-out; }
+
+@media (prefers-reduced-transparency: reduce) {
+  [data-slot="alert-dialog-content"] { background: var(--bg); -webkit-backdrop-filter: none; backdrop-filter: none; }
+}

@@ -1,3 +1,4 @@
+import { confirmDialog } from '@/lib/confirm'
 import { useEffect, useState } from 'react'
 import { projects as idb, type SavedProject } from '@/lib/storage'
 import { uid } from '@/lib/utils'
@@ -27,7 +28,7 @@ export function ProjectShelf<T>({ tool, current, onOpen, defaultName }: { tool: 
       {list.length > 0 && <ul className="grid gap-1">{list.map((p) => (
         <li key={p.id} className="flex items-center gap-2 text-sm">
           <button className="min-w-0 flex-1 truncate rounded-lg px-2 py-1.5 text-left hover:bg-[var(--surface-2)]" onClick={() => { onOpen(p.data); setId(p.id) }}>{p.name}<span className="ml-2 text-xs muted">{new Date(p.updated).toLocaleDateString()}</span></button>
-          <button className="btn-icon !h-7 !w-7" aria-label={`Delete ${p.name}`} onClick={async () => { if (confirm(`Delete “${p.name}”?`)) { await idb.remove(p.id); if (id === p.id) setId(null); load() } }}><IconTrash width={14} /></button>
+          <button className="btn-icon !h-7 !w-7" aria-label={`Delete ${p.name}`} onClick={async () => { if (await confirmDialog({ title: `Delete “${p.name}”?`, body: 'This saved project will be removed. This can’t be undone.', action: 'Delete' })) { await idb.remove(p.id); if (id === p.id) setId(null); load() } }}><IconTrash width={14} /></button>
         </li>))}</ul>}
     </Group>
   )

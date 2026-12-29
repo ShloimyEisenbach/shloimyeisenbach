@@ -18,4 +18,5 @@
 - React + TypeScript + Vite + Tailwind 4. Server code: `functions/` (handlers) wrapped by `worker/index.ts` for the Worker.
 - Runtime variables are set on the Worker in Cloudflare: `SUPABASE_URL`, `SUPABASE_ANON_KEY`, `SITE_URL`, secret `SUPABASE_SERVICE_ROLE_KEY`. Never commit keys.
 - Database schema: `supabase/migrations/`. Schema changes must be run in the Supabase SQL editor as a new migration file; tell Shloimy to run it.
+- Cilo and shadcn parts are installed files in `src/components/cilo` and `src/components/ui` (add more with the `cilo` skill). Their glass look is in `src/styles/cilo.css`; change it there, not in the installed files. `shadcn add` with `--overwrite` replaces `src/lib/utils.ts`: restore it with `git checkout`.
 - Everything must stay free to run: no paid APIs or services.

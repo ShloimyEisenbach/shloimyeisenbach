@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, type ReactElement } from 'react'
 import { motion, useReducedMotion } from 'motion/react'
 import { Cover } from '@/components/Cover'
 import { QrImage } from '@/components/Qr'
@@ -34,7 +34,7 @@ export default function Card() {
     wa && { label: 'WhatsApp', href: `https://wa.me/${wa}`, icon: <IconWhatsApp width={18} /> },
     c.email && { label: 'Email', href: `mailto:${c.email}` },
     c.website && { label: 'Website', href: c.website },
-  ].filter(Boolean) as { label: string; href: string; icon?: JSX.Element }[]
+  ].filter(Boolean) as { label: string; href: string; icon?: ReactElement }[]
   const share = async () => {
     if (navigator.share) { try { await navigator.share({ title: s.name, url: pageUrl }); return } catch { /* cancelled */ } }
     await navigator.clipboard.writeText(pageUrl); setCopied(true); setTimeout(() => setCopied(false), 1600)
