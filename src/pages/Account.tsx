@@ -1,3 +1,5 @@
+import { confirmDialog } from '@/lib/confirm'
+import { PasswordField } from '@/components/PasswordField'
 import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/Blocks'
@@ -45,7 +47,7 @@ function EmailSignIn() {
   return (
     <form onSubmit={submit} className="grid gap-3">
       <label className="field">Email<input className="input" type="email" autoComplete="email" required value={email} onChange={(e) => setEmail(e.target.value)} /></label>
-      {mode === 'signin' && <label className="field">Password<input className="input" type="password" autoComplete="current-password" required value={password} onChange={(e) => setPassword(e.target.value)} /></label>}
+      {mode === 'signin' && <PasswordField label="Password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />}
       <BotCheck ref={check} action="visitor-signin" onState={(r, t) => { setNeed(r); setToken(t) }} />
       {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-sm muted' : 'text-sm text-red-500'}>{msg.text}</p>}
       {unconfirmed && <button type="button" className="btn btn-primary w-full" disabled={busy} onClick={resend}>Resend confirmation email</button>}
@@ -81,7 +83,7 @@ function CreateAccount() {
       <label className="field">Full name<input className="input" autoComplete="name" required value={f.name} onChange={set('name')} maxLength={80} /></label>
       <label className="field">Phone number<input className="input" type="tel" autoComplete="tel" required placeholder="(732) 555-0123" value={f.phone} onChange={set('phone')} maxLength={20} /></label>
       <label className="field">Email<input className="input" type="email" autoComplete="email" required value={f.email} onChange={set('email')} /></label>
-      <label className="field">Password<input className="input" type="password" autoComplete="new-password" required minLength={8} value={f.password} onChange={set('password')} /><span className="text-xs muted">At least 8 characters.</span></label>
+      <PasswordField label="Password" autoComplete="new-password" minLength={8} value={f.password} onChange={set('password')} hint="At least 8 characters." />
       <BotCheck ref={check} action="visitor-signup" onState={(r, t) => { setNeed(r); setToken(t) }} />
       {msg && <p role="alert" className="text-sm text-red-500">{msg.text}</p>}
       <button className="btn btn-primary w-full" disabled={busy}>{busy ? 'Creating…' : 'Create account'}</button>
@@ -128,7 +130,7 @@ function FinishSignUp({ user, step, onDone }: { user: User; step: 'invite' | 're
         <form onSubmit={submit} className="tile grid gap-4 rounded-[24px] p-6 sm:p-8">
           {needDetails && <label className="field">Full name<input className="input" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>}
           {needDetails && <label className="field">Phone number<input className="input" type="tel" autoComplete="tel" required placeholder="(732) 555-0123" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} /></label>}
-          {needPassword && <label className="field">{step === 'recovery' ? 'New password' : 'Choose a password'}<input className="input" type="password" autoComplete="new-password" required minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} /><span className="text-xs muted">At least 8 characters. You’ll use it with your email to sign in.</span></label>}
+          {needPassword && <PasswordField label={step === 'recovery' ? 'New password' : 'Choose a password'} autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} hint="At least 8 characters. You’ll use it with your email to sign in." />}
           {needCode && <label className="field">Login code<input className="input" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /><span className="text-xs muted">The 6-digit code from your authenticator app.</span></label>}
           {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
           <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : step === 'recovery' ? 'Save password' : 'Create my account'}</button>
@@ -221,7 +223,7 @@ export default function Account() {
                     {it.name}<span className="ml-2 text-xs muted">{new Date(it.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                   </button>
                   <button className="btn btn-ghost btn-sm" onClick={async () => { const n = prompt('New name', it.name); if (n && n.trim()) { await saved.rename(it.id, n.trim()).catch((e) => setMsg(e.message)); refresh() } }}>Rename</button>
-                  <button className="btn-icon" aria-label={`Delete ${it.name}`} onClick={async () => { if (confirm(`Delete “${it.name}”?`)) { await saved.remove(it.id).catch((e) => setMsg(e.message)); refresh() } }}><IconTrash width={16} /></button>
+                  <button className="btn-icon" aria-label={`Delete ${it.name}`} onClick={async () => { if (await confirmDialog({ title: `Delete “${it.name}”?`, body: 'It will be removed from your account. This can’t be undone.', action: 'Delete' })) { await saved.remove(it.id).catch((e) => setMsg(e.message)); refresh() } }}><IconTrash width={16} /></button>
                 </li>
               ))}
             </ul>
@@ -234,7 +236,7 @@ export default function Account() {
             <span><b className="font-[600]">Keep me signed in on this device</b><span className="block muted">Leave this off on shared phones and computers. When it’s off, you’re signed out as soon as you close this tab.</span></span>
           </label>
           <button className="w-fit text-red-500 underline" onClick={async () => {
-            if (!confirm('Delete your account and everything you saved? This can’t be undone.')) return
+            if (!await confirmDialog({ title: 'Delete your account?', body: 'Your account and everything you saved will be deleted. This can’t be undone.', action: 'Delete my account' })) return
             try { await saved.deleteAccount(); setItems(null); setMsg('Your account and everything you saved were deleted.') } catch (e) { setMsg((e as Error).message) }
           }}>Delete my account</button>
         </div>

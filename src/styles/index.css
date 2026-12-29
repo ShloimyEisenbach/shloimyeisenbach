@@ -2,6 +2,7 @@
 @import "@fontsource-variable/inter/opsz.css";
 @import "@fontsource-variable/fraunces";
 @import "@fontsource-variable/frank-ruhl-libre";
+@import "./cilo.css";
 
 @custom-variant dark (&:where([data-theme=dark], [data-theme=dark] *));
 

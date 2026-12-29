@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import { visitorClient, useVisitor } from '@/lib/account'
 import { cn } from '@/lib/utils'
+import { confirmDialog } from '@/lib/confirm'
+import { CharacterCountInputGroup } from './cilo/b-input-group-26'
+import { Rating, RatingClear, RatingGroup, RatingItem, RatingValue } from './cilo/rating/rating'
 
 /* ---------- 👏 Claps ---------- */
 
@@ -37,15 +40,9 @@ export function Clap({ target, className }: { target: string; className?: string
 
 interface C { id: string; author_name: string; body: string; rating: number | null; status: string; reply: string | null; created_at: string; user_id: string }
 
-function Stars({ value, onChange, size = 'text-lg' }: { value: number; onChange?: (v: number) => void; size?: string }) {
-  return (
-    <span className={cn('inline-flex gap-0.5', size)} role={onChange ? 'radiogroup' : 'img'} aria-label={`${value} out of 5 stars`}>
-      {[1, 2, 3, 4, 5].map((i) => onChange
-        ? <button key={i} type="button" role="radio" aria-checked={value === i} aria-label={`${i} star${i > 1 ? 's' : ''}`} onClick={() => onChange(i)} className={cn('leading-none transition-transform hover:scale-110', i <= value ? 'text-amber-500' : 'text-[var(--faint)]')}>★</button>
-        : <span key={i} className={i <= value + 0.25 ? 'text-amber-500' : 'text-[var(--faint)]'}>★</span>)}
-    </span>
-  )
-}
+/** Counts like the database's limit on comments, where most emoji are one character */
+const commentLength = (s: string) => [...s.trim()].length
+const RATING_WORDS = ['Poor', 'Fair', 'Good', 'Very good', 'Excellent']
 
 /** Comments on articles and projects, or star reviews on tools (kind="review"). Posting needs an account. */
 export function Comments({ target, kind = 'comment', title }: { target: string; kind?: 'comment' | 'review'; title?: string }) {
@@ -54,7 +51,7 @@ export function Comments({ target, kind = 'comment', title }: { target: string; 
   const [list, setList] = useState<C[] | null>(null)
   const [summary, setSummary] = useState<{ count: number; average: number | null } | null>(null)
   const [body, setBody] = useState('')
-  const [rating, setRating] = useState(0)
+  const [rating, setRating] = useState<number | null>(null)
   const [msg, setMsg] = useState<{ ok?: boolean; text: string } | null>(null)
   const [busy, setBusy] = useState(false)
   const review = kind === 'review'
@@ -77,13 +74,13 @@ export function Comments({ target, kind = 'comment', title }: { target: string; 
       const c = await visitorClient()
       const { data, error } = await c!.from('comments').insert({ target, body: body.trim(), ...(review ? { rating } : {}) }).select('status').single()
       if (error) throw new Error(/one_review_per_person|duplicate/.test(error.message) ? 'You’ve already reviewed this tool.' : /row-level|violates/.test(error.message) ? 'Your account can’t post right now.' : error.message)
-      setBody(''); setRating(0)
+      setBody(''); setRating(null)
       setMsg({ ok: true, text: (data as { status: string }).status === 'pending' ? 'Thanks! It will appear once it’s approved.' : review ? 'Thanks for your review!' : 'Posted.' })
       load()
     } catch (err) { setMsg({ text: (err as Error).message }) } finally { setBusy(false) }
   }
   const remove = async (id: string) => {
-    if (!confirm('Delete this?')) return
+    if (!await confirmDialog({ title: review ? 'Delete your review?' : 'Delete your comment?', body: 'It disappears from the page right away. This can’t be undone.', action: 'Delete' })) return
     const c = await visitorClient(); await c?.from('comments').delete().eq('id', id); load()
   }
 
@@ -93,7 +90,7 @@ export function Comments({ target, kind = 'comment', title }: { target: string; 
     <section className="grid gap-5" aria-labelledby={`h-${target}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-3">
         <h2 id={`h-${target}`} className="h3">{heading}{shown.length ? <span className="muted"> · {shown.length}</span> : null}</h2>
-        {review && summary && summary.count > 0 && <span className="flex items-center gap-2 text-sm muted"><Stars value={summary.average ?? 0} /> {summary.average} out of 5</span>}
+        {review && summary && summary.count > 0 && <span className="flex items-center gap-2 text-sm muted"><Rating readOnly value={summary.average} aria-label="Average rating" /> <span aria-hidden>{summary.average} out of 5</span></span>}
       </div>
 
       {!ready ? null : !user ? (
@@ -104,12 +101,18 @@ export function Comments({ target, kind = 'comment', title }: { target: string; 
         <p className="text-sm muted">You reviewed this tool. Thanks!</p>
       ) : (
         <form onSubmit={submit} className="tile grid gap-3 rounded-2xl p-4">
-          {review && <div className="flex items-center gap-3 text-sm muted">Your rating <Stars value={rating} onChange={setRating} size="text-2xl" /></div>}
-          <textarea className="input min-h-24 py-3" maxLength={2000} placeholder={review ? 'What did you like? What could be better?' : 'Add a comment…'} value={body} onChange={(e) => setBody(e.target.value)} aria-label={review ? 'Your review' : 'Your comment'} />
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <span className="text-xs muted">Posting as {(user.user_metadata as { full_name?: string }).full_name || user.email}. Your email and phone aren’t shown.</span>
-            <button className="btn btn-primary btn-sm" disabled={busy}>{busy ? 'Posting…' : review ? 'Post review' : 'Post comment'}</button>
-          </div>
+          {review && (
+            <div className="grid gap-1.5 text-sm">
+              <span id="review-rating" className="muted">Your rating</span>
+              <Rating value={rating} onValueChange={setRating} size="lg" labels={{ words: RATING_WORDS }}>
+                <RatingGroup aria-labelledby="review-rating"><RatingItem /></RatingGroup>
+                <RatingValue>{(n, word) => (n ? word : 'Choose a rating')}</RatingValue>
+                {rating !== null && <RatingClear>Clear</RatingClear>}
+              </Rating>
+            </div>
+          )}
+          <CharacterCountInputGroup label={review ? 'Your review' : 'Your comment'} limit={2000} count={commentLength} placeholder={review ? 'What did you like? What could be better?' : 'Add a comment…'} value={body} onValueChange={setBody} actionType="submit" busy={busy} actionLabel={busy ? 'Posting…' : review ? 'Post review' : 'Post comment'} className="max-w-none" />
+          <p className="text-xs muted">Posting as {(user.user_metadata as { full_name?: string }).full_name || user.email}. Your email and phone aren’t shown.</p>
           {msg && <p role={msg.ok ? 'status' : 'alert'} className={msg.ok ? 'text-sm muted' : 'text-sm text-red-500'}>{msg.text}</p>}
         </form>
       )}
@@ -123,7 +126,7 @@ export function Comments({ target, kind = 'comment', title }: { target: string; 
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <span className="grid h-8 w-8 place-items-center rounded-full bg-[var(--surface-2)] text-sm font-[600]">{c.author_name[0]?.toUpperCase()}</span>
                 <span className="font-medium">{c.author_name}</span>
-                {c.rating ? <Stars value={c.rating} size="text-sm" /> : null}
+                {c.rating ? <Rating readOnly value={c.rating} size="sm" /> : null}
                 <span className="text-xs muted">{new Date(c.created_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}</span>
                 {c.status !== 'published' && <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs text-amber-600">Waiting for approval</span>}
                 {c.user_id === user?.id && <button className="ml-auto text-xs underline muted" onClick={() => remove(c.id)}>Delete</button>}

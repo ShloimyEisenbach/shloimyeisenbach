@@ -1,3 +1,4 @@
+import { confirmDialog } from '@/lib/confirm'
 import { useEffect, useState, useSyncExternalStore } from 'react'
 import { useSearchParams, Link } from 'react-router-dom'
 import { activeTool } from '@/tools/kit'
@@ -78,7 +79,7 @@ export function SaveBar({ slug, title }: { slug: string; title: string }) {
               <button className="min-w-0 flex-1 truncate rounded-lg px-2 py-2 text-left hover:bg-[var(--surface-2)]" onClick={() => load(it.id)}>
                 {it.name}<span className="ml-2 text-xs muted">{new Date(it.updated_at).toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}</span>
               </button>
-              <button className="btn-icon" aria-label={`Delete ${it.name}`} onClick={async () => { if (!confirm(`Delete “${it.name}”?`)) return; await saved.remove(it.id).catch((e) => setMsg(e.message)); if (current?.id === it.id) setCurrent(null); refresh() }}><IconTrash width={16} /></button>
+              <button className="btn-icon" aria-label={`Delete ${it.name}`} onClick={async () => { if (!await confirmDialog({ title: `Delete “${it.name}”?`, body: 'It will be removed from your account. This can’t be undone.', action: 'Delete' })) return; await saved.remove(it.id).catch((e) => setMsg(e.message)); if (current?.id === it.id) setCurrent(null); refresh() }}><IconTrash width={16} /></button>
             </li>
           ))}
           <li className="pt-1 text-sm"><Link to="/account" className="underline muted">Everything you’ve saved</Link></li>
