@@ -599,3 +599,36 @@ do $$ begin
   raise notice 'target checks passed';
 end $$;
 reset role;
+
+-- Nestl on Amazon: the owner only, and the keys not even in the owner's browser
+insert into public.amazon_connection (kind, client_id, client_secret) values ('ads', 'id', 'secret');
+create or replace function pg_temp.amazon_keys_closed() returns void language plpgsql as $$ begin
+  begin if exists (select 1 from public.amazon_connection) or exists (select 1 from public.amazon_sign_ins) then raise exception 'FAIL: % can read the Amazon keys', current_user; end if;
+  exception when insufficient_privilege then null; end;
+  begin update public.amazon_sync set last_error = 'x'; if found then raise exception 'FAIL: % can change the sync', current_user; end if;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+select pg_temp.amazon_keys_closed();
+do $$ begin
+  if exists (select 1 from public.amazon_sync) then raise exception 'FAIL: visitors can read Amazon results'; end if;
+  begin perform public.amazon_save('sales', '{}', '[]', 'upload'); raise exception 'FAIL: visitors can call amazon_save'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+select pg_temp.amazon_keys_closed();
+select public.amazon_set_products('[{"asin":"B0SAMPLE01","name":"Sheets","target_acos":25}]');
+select public.amazon_save('sales', '{2026-12-01}', '[{"day":"2026-12-01","asin":"B0SAMPLE01","sales":100}]', 'upload');
+select public.amazon_save('sales', '{2026-12-01}', '[{"day":"2026-12-01","asin":"B0SAMPLE01","sales":200}]', 'upload');
+do $$ begin
+  if (select count(*) from public.amazon_sales where day = '2026-12-01') <> 1 or (select sales from public.amazon_sales where day = '2026-12-01') <> 200 then raise exception 'FAIL: the owner can’t save Amazon sales, or a day was doubled'; end if;
+end $$;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+select pg_temp.amazon_keys_closed();
+do $$ begin
+  if exists (select 1 from public.amazon_sales) or exists (select 1 from public.amazon_products) or exists (select 1 from public.amazon_sync) then raise exception 'FAIL: someone who isn’t the owner can read Amazon results'; end if;
+  begin perform public.amazon_save('sales', '{2026-12-02}', '[]', 'upload'); raise exception 'FAIL: someone who isn’t the owner can save Amazon results'; exception when insufficient_privilege then null; end;
+end $$;
+reset role;
+do $$ begin raise notice 'amazon checks passed'; end $$;

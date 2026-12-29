@@ -19,6 +19,8 @@ import { onRequestPost as adminEtsyManagers } from '../functions/api/admin-etsy-
 import { onRequestPost as etsyPrinter } from '../functions/api/etsy-printer'
 import { onRequestPost as etsyReminders } from '../functions/api/etsy-reminders'
 import { onRequestPost as targetIngest } from '../functions/api/target-ingest'
+import { onRequestPost as amazon } from '../functions/api/amazon'
+import { onRequestGet as amazonCallback } from '../functions/api/amazon-callback'
 import { onRequestGet as etsyCallback } from '../functions/api/etsy-callback'
 import { onRequestPost as shortCreate, openShortLink } from '../functions/api/short'
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
@@ -27,6 +29,7 @@ import { afterAdmin, guard, trustHandler } from '../functions/_guard'
 import { runEtsySync } from '../functions/_etsy-sync'
 import { afterEtsySync } from '../functions/_etsy-after-sync'
 import { REMINDER_CRON, sendReminders } from '../functions/_etsy-reminders'
+import { AMAZON_CRON, amazonTimer } from '../functions/_amazon-sync'
 import { isEtsyHost } from '../src/lib/etsyHost'
 
 type Handler = (ctx: any) => Promise<Response> | Response
@@ -47,6 +50,8 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/etsy/printer': { POST: etsyPrinter },
   '/api/etsy/reminders': { POST: etsyReminders },
   '/api/etsy/callback': { GET: etsyCallback },
+  '/api/amazon': { POST: amazon },
+  '/api/amazon/callback': { GET: amazonCallback },
   '/api/target/ingest': { POST: targetIngest },
   '/api/short': { POST: shortCreate },
   '/api/admin/trust': { POST: trustHandler },
@@ -54,7 +59,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
 }
 
 /** All the Etsy dashboard's own address answers. The rest of the site's API, the admin's included, is only on the main address. */
-const ETSY_HOST_API = new Set(['/api/config', '/api/etsy/shop', '/api/etsy/printer', '/api/etsy/reminders'])
+const ETSY_HOST_API = new Set(['/api/config', '/api/etsy/shop', '/api/etsy/printer', '/api/etsy/reminders', '/api/amazon', '/api/amazon/callback'])
 
 export default {
   async fetch(request: Request, env: Env, ctx: ExecutionContext): Promise<Response> {
@@ -80,6 +85,7 @@ export default {
   /** Runs on the timers in wrangler.toml ([triggers]) */
   async scheduled(event: ScheduledController, env: Env): Promise<void> {
     if (event.cron === REMINDER_CRON) return sendReminders(env)
+    if (event.cron === AMAZON_CRON) return amazonTimer(env, event.scheduledTime)
     await afterEtsySync(env, await runEtsySync(env, Math.floor(event.scheduledTime / 1000)))
   },
 } satisfies ExportedHandler<Env>

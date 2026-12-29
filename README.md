@@ -174,6 +174,12 @@ Run `supabase/migrations/0027_target_ads.sql`. It adds **Target** to the admin, 
 
 Numbers come in two ways. **Import a report** reads a CSV downloaded from Target, in the browser, and shows what it understood before saving. The **Chrome extension** (kept outside this repository) sends yesterday's total once a day to `/api/target/ingest`, with a key made on the page. Only the key's fingerprint is stored, and it can do nothing but add one day's total. When a day has both, the one read last counts.
 
+### 4f. Nestl on Amazon (optional)
+
+Run `supabase/migrations/0028_amazon.sql`. It adds **Nestl on Amazon** beside the Etsy dashboard on `shop.shloimyeisenbach.com`, for the owner only: today's tasks, sales, Sponsored Products and competitor prices for up to five products.
+
+It works with uploads alone: **Upload a report** takes the sales, ads and competitor price CSVs and says what it understood before saving. The **daily sync** starts at 7:00 a.m. New York time once Seller Central and Amazon Ads are connected in **Setup**. Sales, ads and prices run and retry separately until 1:00 p.m. (`functions/_amazon-sync.ts`). Keys are stored in Supabase, where only the server can read them. Seller Central's client secret must be replaced every 180 days, and Amazon Ads asks for a new approval every year. Amazon has announced the end of the Ads reporting version used here for June 30, 2027.
+
 ## Google Drive uploads (free)
 
 PDFs and documents uploaded in the admin go straight to a **ShloimyEisenbach.com** folder in your Google Drive and are shared as “Anyone with the link”. The site only gets permission to see files it created itself (`drive.file`).
