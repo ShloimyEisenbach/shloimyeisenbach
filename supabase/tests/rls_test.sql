@@ -570,3 +570,32 @@ do $$ begin
   raise notice 'etsy printer checks passed';
 end $$;
 delete from public.etsy_orders where receipt_id between 101 and 106;
+
+-- Target ads: the owner only, and the extension's key opens nothing but one day's total
+insert into public.target_key (key_hash) values (repeat('a', 64));
+set role service_role;
+do $$ begin
+  if public.target_ingest(repeat('b', 64), '2026-12-01', 1, 1) then raise exception 'FAIL: a wrong Target key was accepted'; end if;
+  if not public.target_ingest(repeat('a', 64), '2026-12-01', 100, 300) or not public.target_ingest(repeat('a', 64), '2026-12-01', 200, 500) then raise exception 'FAIL: the right Target key was refused'; end if;
+end $$;
+reset role;
+create or replace function pg_temp.target_closed() returns void language plpgsql as $$ begin
+  if exists (select 1 from public.target_ads) or exists (select 1 from public.target_key) then raise exception 'FAIL: % can read Target ads', current_user; end if;
+  begin insert into public.target_ads (day, spend, sales) values ('2026-12-02', 1, 1); raise exception 'FAIL: % can add Target ads', current_user;
+  exception when insufficient_privilege then null; end;
+  begin perform public.target_ingest(repeat('a', 64), '2026-12-01', 1, 1); raise exception 'FAIL: % can call target_ingest', current_user;
+  exception when insufficient_privilege then null; end;
+end $$;
+set role anon;
+select pg_temp.target_closed();
+reset role;
+set role authenticated;
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000006';
+select pg_temp.target_closed();
+set request.jwt.claim.sub = '00000000-0000-0000-0000-000000000001';
+do $$ begin
+  if (select count(*) from public.target_ads) <> 1 or (select sales from public.target_ads) <> 500 then raise exception 'FAIL: the owner can’t read Target ads, or a day was doubled'; end if;
+  insert into public.target_ads (day, campaign, spend, sales) values ('2026-12-01', 'Sheets', 1, 2);
+  raise notice 'target checks passed';
+end $$;
+reset role;

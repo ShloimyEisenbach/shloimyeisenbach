@@ -38,6 +38,7 @@
     "tests/etsy-printer.test.ts",
     "tests/etsy-todos.test.ts",
     "tests/etsy-reminders.test.ts",
-    "tests/functions-instagram.test.ts"
+    "tests/functions-instagram.test.ts",
+    "tests/target-ingest.test.ts"
   ]
 }

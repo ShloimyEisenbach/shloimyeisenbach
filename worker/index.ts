@@ -18,6 +18,7 @@ import { onRequestPost as adminEtsy } from '../functions/api/admin-etsy'
 import { onRequestPost as adminEtsyManagers } from '../functions/api/admin-etsy-managers'
 import { onRequestPost as etsyPrinter } from '../functions/api/etsy-printer'
 import { onRequestPost as etsyReminders } from '../functions/api/etsy-reminders'
+import { onRequestPost as targetIngest } from '../functions/api/target-ingest'
 import { onRequestGet as etsyCallback } from '../functions/api/etsy-callback'
 import { onRequestPost as shortCreate, openShortLink } from '../functions/api/short'
 import { onRequestGet as reactGet, onRequestPost as reactPost } from '../functions/api/react'
@@ -46,6 +47,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/etsy/printer': { POST: etsyPrinter },
   '/api/etsy/reminders': { POST: etsyReminders },
   '/api/etsy/callback': { GET: etsyCallback },
+  '/api/target/ingest': { POST: targetIngest },
   '/api/short': { POST: shortCreate },
   '/api/admin/trust': { POST: trustHandler },
   '/api/react': { GET: reactGet, POST: reactPost },
