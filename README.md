@@ -168,6 +168,12 @@ Workflows create to-dos when a new order comes in, when an order has to ship soo
 
 **Reminder emails.** Under **To-dos → My settings** everyone can switch on an email with their own to-dos, and choose which ones, the time and the days. It is off until they do. An hourly timer sends them (`functions/_etsy-reminders.ts`), at most one per person per day, from `reminders@shloimyeisenbach.com`. They use the same free Cloudflare sending as the emails to the printing company, so do step 1 there once, and add **every manager's address** under **Email Routing > Destination Addresses**. Each manager then presses the link in Cloudflare's email once, and can check it with **Send me a test**.
 
+### 4e. Target ads (optional)
+
+Run `supabase/migrations/0027_target_ads.sql`. It adds **Target** to the admin, for the owner only: sales from ads, ad spend, return on ad spend (ROAS) and campaigns, for full days up to yesterday.
+
+Numbers come in two ways. **Import a report** reads a CSV downloaded from Target, in the browser, and shows what it understood before saving. The **Chrome extension** (kept outside this repository) sends yesterday's total once a day to `/api/target/ingest`, with a key made on the page. Only the key's fingerprint is stored, and it can do nothing but add one day's total. When a day has both, the one read last counts.
+
 ## Google Drive uploads (free)
 
 PDFs and documents uploaded in the admin go straight to a **ShloimyEisenbach.com** folder in your Google Drive and are shared as “Anyone with the link”. The site only gets permission to see files it created itself (`drive.file`).
