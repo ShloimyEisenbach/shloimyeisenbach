@@ -24,8 +24,14 @@ describe('Target numbers', () => {
     expect(r.guess).toMatchObject({ day: -1, spend: 3, sales: 4 })
   })
   it('counts a day once, by whichever was read last', () => {
-    const t = dayTotals([row('2026-12-01', '', 100, 200), row('2026-12-01', 'A', 60, 90, '2026-12-28T12:00:00+00:00'), row('2026-12-01', 'B', 50, 150), row('2026-12-02', '', 7, 8, '2026-12-28T12:00:00Z'), row('2026-12-02', 'A', 1, 1)])
+    const t = dayTotals([row('2026-12-01', '', 100, 200), row('2026-12-01', 'A', 60, 90, '2026-12-28T12:00:00+00:00'), row('2026-12-01', 'B', 50, 150, '2026-12-28T12:00:00Z'), row('2026-12-02', '', 7, 8, '2026-12-28T12:00:00Z'), row('2026-12-02', 'A', 1, 1)])
     expect([...t.values()]).toEqual([{ spend: 110, sales: 240 }, { spend: 7, sales: 8 }])
+  })
+  it('lets a newer import replace a day, so a renamed campaign isn’t counted twice', () => {
+    const rows = [row('2026-12-28', 'Old name', 100, 400), row('2026-12-28', 'New name', 100, 450, '2026-12-29T08:00:00Z'), row('2026-12-27', 'Old name', 10, 20)]
+    const s = summarizeTarget(rows, 7, new Date(2026, 11, 29, 9))
+    expect(s.total).toEqual({ spend: 110, sales: 470 })
+    expect(s.campaigns).toEqual([{ campaign: 'New name', spend: 100, sales: 450 }, { campaign: 'Old name', spend: 10, sales: 20 }])
   })
   it('sums full days, and compares only complete periods', () => {
     const now = new Date(2026, 11, 29, 9), days = Array.from({ length: 14 }, (_, i) => row(`2026-12-${15 + i}`, 'A', i < 7 ? 100 : 200, 400))

@@ -15,15 +15,24 @@ export const roas = (s: Sums) => (s.spend > 0 ? s.sales / s.spend : null)
 export const roasText = (s: Sums) => { const r = roas(s); return r === null ? '–' : `${r.toFixed(2)}×` }
 const add = (list: Sums[]): Sums => list.reduce<Sums>((n, r) => ({ spend: n.spend + r.spend, sales: n.sales + r.sales }), { spend: 0, sales: 0 })
 
+/** Per day, the campaigns of the newest import only: a campaign that was renamed or left out since must not be counted beside the new ones. */
+export function newestCampaigns(rows: TargetRow[]): Map<string, { at: number; list: TargetRow[] }> {
+  const days = new Map<string, { at: number; list: TargetRow[] }>()
+  for (const r of rows) {
+    if (!r.campaign) continue
+    const at = Date.parse(r.captured_at), d = days.get(r.day) // one import gives all its rows the same time
+    if (!d || at > d.at) days.set(r.day, { at, list: [r] })
+    else if (at === d.at) d.list.push(r)
+  }
+  return days
+}
+
 /** Each day once. A day can have both a total and campaigns: whichever was read last counts, because Target keeps adding sales to past days. */
 export function dayTotals(rows: TargetRow[]): Map<string, Sums> {
-  const days = new Map<string, TargetRow[]>()
-  for (const r of rows) days.set(r.day, [...(days.get(r.day) ?? []), r])
-  return new Map([...days].map(([day, list]) => {
-    const total = list.find((r) => !r.campaign), campaigns = list.filter((r) => r.campaign)
-    const newest = campaigns.reduce((t, r) => (r.captured_at > t ? r.captured_at : t), '')
-    return [day, total && (!campaigns.length || Date.parse(total.captured_at) > Date.parse(newest)) ? add([total]) : add(campaigns)]
-  }))
+  const campaigns = newestCampaigns(rows)
+  const totals = new Map([...campaigns].map(([day, c]) => [day, add(c.list)]))
+  for (const r of rows) if (!r.campaign && !((campaigns.get(r.day)?.at ?? -1) >= Date.parse(r.captured_at))) totals.set(r.day, add([r]))
+  return totals
 }
 
 /** The last N full days (today isn't over yet), the N days before, and bars per day (per week for 12 weeks). */
@@ -35,7 +44,7 @@ export function summarizeTarget(rows: TargetRow[], n: number, now: Date) {
   const step = n > 31 ? 7 : 1, buckets: Bucket[] = []
   for (let i = 0; i < n; i += step) { const from = plus(start, i), to = plus(start, i + step); buckets.push({ from, to, ...add(within(from, to)) }) }
   const names = new Map<string, Sums>()
-  for (const r of rows) if (r.campaign && r.day >= start && r.day < today) names.set(r.campaign, add([names.get(r.campaign) ?? { spend: 0, sales: 0 }, r]))
+  for (const [day, c] of newestCampaigns(rows)) if (day >= start && day < today) for (const r of c.list) names.set(r.campaign, add([names.get(r.campaign) ?? { spend: 0, sales: 0 }, r]))
   // A comparison with days that were never copied would be wrong, so both periods must be complete
   const complete = list.length === n && previous.length === n
   return {
