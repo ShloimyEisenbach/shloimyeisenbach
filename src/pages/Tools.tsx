@@ -3,6 +3,7 @@ import { Link, useSearchParams } from 'react-router-dom'
 import { useFavorites } from '@/components/Favorite'
 import { IconSearch } from '@/components/Icons'
 import { openSearch } from '@/components/SiteSearch'
+import { Opening } from '@/components/mind/Opening'
 import { ToolArt } from '@/components/ToolArt'
 import { ToolTiles } from '@/components/ToolTiles'
 import { enabledTools } from '@/lib/catalog'
@@ -53,19 +54,19 @@ export default function Tools() {
 
   return (
     <>
-      <header className="wrap pb-6 pt-36 md:pt-52">
+      <Opening kind="tools">
         <h1 className="h1">Free Tools</h1>
-        <p className="lede mt-7 !max-w-[34ch] md:mt-9">{known ? `${tools.length} tools` : 'Tools'} for everyday life, business and celebrations. No account needed.</p>
-        <label className="relative mt-10 block max-w-[44rem]">
+        <p className="lede mt-3 md:mt-6">{known ? `${tools.length} tools` : 'Tools'} for everyday life, business and celebrations. No account needed.</p>
+        <label className="relative mt-6 block max-w-[44rem] md:mt-9">
           <span className="sr-only">Search the tools</span>
           <IconSearch width={20} height={20} className="pointer-events-none absolute left-5 top-1/2 z-10 -translate-y-1/2 muted" />
-          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" dir="auto" enterKeyHint="search" autoComplete="off" placeholder={search.placeholder} className="input !h-16 !rounded-full !pl-13 !pr-4 !text-[16.5px] sm:!pl-14 sm:!text-[18px]" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" dir="auto" enterKeyHint="search" autoComplete="off" placeholder={search.placeholder} className="input !h-14 !rounded-full !pl-13 !pr-4 !text-[16px] sm:!pl-14" />
         </label>
-        <div className="swipe-row mt-6" role="group" aria-label="Categories">
+        <div className="swipe-row mt-4" role="group" aria-label="Categories">
           <button className="chip chip-lg" aria-pressed={cat === 'all'} onClick={() => setCat('all')}>All</button>
           {cats.map((c) => <button key={c} className="chip chip-lg" aria-pressed={cat === c} onClick={() => setCat(c)}>{CATEGORY_LABELS[c]}</button>)}
         </div>
-      </header>
+      </Opening>
 
       {!typed && cat === 'all' && (
         <section aria-label="Shortcuts" className="wrap mt-8">

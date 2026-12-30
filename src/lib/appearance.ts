@@ -116,3 +116,6 @@ export function useMotionLevel(): MotionLevel {
 export function webglAvailable() {
   try { const c = document.createElement('canvas'); return !!(c.getContext('webgl2') || c.getContext('webgl')) } catch { return false }
 }
+
+/** 3D scenes need WebGL and gzip in the browser, and are left out when the visitor saves data. */
+export const canShow3D = () => typeof DecompressionStream !== 'undefined' && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData && webglAvailable()

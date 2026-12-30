@@ -17,7 +17,7 @@ export default function About() {
   const lists: [string, string[]][] = [['What I do', s.skills], ['What I love', s.interests], ['Along the way', s.achievements]]
   return (
     <>
-      <PageHeader title={`About ${s.name.split(' ')[0]}`} lede={s.intro} />
+      <PageHeader art="about" title={`About ${s.name.split(' ')[0]}`} lede={s.intro} />
       <section className={`wrap ${s.portrait_url ? 'grid gap-16 md:grid-cols-[minmax(0,5fr)_minmax(0,7fr)]' : ''}`}>
         {s.portrait_url && <Reveal>
           <div className="aspect-[4/5] overflow-hidden rounded-[32px] md:sticky md:top-28">
@@ -25,25 +25,25 @@ export default function About() {
           </div>
         </Reveal>}
         <div className="max-w-3xl">
-          <div className="prose-se !font-sans !text-[1.25rem] !leading-[1.6] !tracking-[-0.015em] md:!text-[1.45rem]" dangerouslySetInnerHTML={{ __html: sanitizeHtml(s.bio_html) }} />
+          <div className="prose-se !font-sans !text-[1.0625rem] !leading-[1.6] !tracking-[-0.015em] md:!text-[1.25rem]" dangerouslySetInnerHTML={{ __html: sanitizeHtml(s.bio_html) }} />
           {s.location && <p className="mt-10 text-[1.0625rem] muted">Based in {s.location}.</p>}
-          <div className="mt-24 grid gap-24 md:mt-32 md:gap-32">
+          <div className="mt-16 grid gap-20 md:mt-24 md:gap-28">
             {lists.filter(([, l]) => l.length).map(([title, list]) => (
               <Reveal key={title}>
-                <h2 className="h2">{title}</h2>
+                <h2 className="h2 arrive-word">{title}</h2>
                 {title === 'Along the way'
-                  ? <ul className="mt-9 grid gap-9">{list.map((x) => <li key={x} className="max-w-[30ch] text-[clamp(1.375rem,2.2vw,1.75rem)] font-[500] leading-[1.3] tracking-[-0.03em]">{x}</li>)}</ul>
-                  : <ul className="mt-7 sm:columns-2 sm:gap-12">{list.map((x) => <li key={x} className="break-inside-avoid border-b hairline py-5 text-[1.25rem] tracking-[-0.02em]">{x}</li>)}</ul>}
+                  ? <ul className="mt-9 grid gap-9">{list.map((x) => <li key={x} className="arrive max-w-[34ch] text-[clamp(1.2rem,1.8vw,1.5rem)] font-[500] leading-[1.3] tracking-[-0.03em]">{x}</li>)}</ul>
+                  : <ul className="mt-7 sm:columns-2 sm:gap-12">{list.map((x) => <li key={x} className="arrive break-inside-avoid border-b hairline py-5 text-[1.25rem] tracking-[-0.02em]">{x}</li>)}</ul>}
               </Reveal>
             ))}
             {numbers.length > 0 && (
               <Reveal>
-                <h2 className="h2">On this site today</h2>
-                <ul className="mt-9 grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-4">{numbers.map(([n, label, to]) => <li key={to}><Link to={to} className="group block"><span className="block text-[clamp(4rem,7vw,6rem)] font-[480] leading-none tracking-[-0.065em] tabular-nums">{n}</span><span className="mt-3 block text-[1.0625rem] muted group-hover:text-[var(--fg)]">{label}</span></Link></li>)}</ul>
+                <h2 className="h2 arrive-word">On this site today</h2>
+                <ul className="mt-9 grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-4">{numbers.map(([n, label, to]) => <li key={to}><Link to={to} className="group block"><span className="block text-[clamp(3rem,5.4vw,4.6rem)] font-[480] leading-none tracking-[-0.065em] tabular-nums">{n}</span><span className="mt-3 block text-[1.0625rem] muted group-hover:text-[var(--fg)]">{label}</span></Link></li>)}</ul>
               </Reveal>
             )}
             <Reveal>
-              <h2 className="h2">Keep reading</h2>
+              <h2 className="h2 arrive-word">Keep reading</h2>
               <ul className="mt-6">{[['The whole timeline', '/timeline'], ['What I’m doing right now', '/now'], ['Explore my universe', '/universe']].map(([l, to]) => <li key={to}><Link to={to} className="group flex min-h-[4.75rem] items-center justify-between border-b hairline text-[1.25rem] tracking-[-0.02em]">{l}<IconArrow className="muted transition-transform group-hover:translate-x-1" /></Link></li>)}</ul>
             </Reveal>
           </div>

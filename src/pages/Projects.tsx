@@ -17,7 +17,7 @@ export default function Projects() {
   const kinds = KINDS.filter((k) => k.k === 'all' || bundle.projects.some((p) => p.kind === k.k))
   return (
     <>
-      <PageHeader title="Projects" lede="Things I have built, launched, or am still figuring out.">
+      <PageHeader art="notes" title="Projects" lede="Things I have built, launched, or am still figuring out.">
         <div className="flex flex-wrap gap-2" role="group" aria-label="Filter projects">
           {kinds.map((k) => <button key={k.k} className="chip" aria-pressed={kind === k.k} onClick={() => setKind(k.k)}>{k.label}</button>)}
         </div>

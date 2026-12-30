@@ -113,11 +113,11 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
         <p ref={count} aria-hidden className="mind-count" />
       </div>
       <Stop i={0}>
-        <h1 aria-label={hero.headline} className="mind-name">{lines.map((l, i) => <span key={i} aria-hidden className="block">{l}</span>)}</h1>
-        <p className="mt-4 text-[1.2rem] font-[540] leading-[1.3] tracking-[-0.025em] lg:mt-7 lg:text-[1.5rem]">{hero.subtitle}</p>
+        <h1 aria-label={hero.headline} className="mind-name">{lines.map((l, i) => <span key={i} aria-hidden className="lg:block">{l}{i < lines.length - 1 && ' '}</span>)}</h1>
+        <p className="mind-sub">{hero.subtitle}</p>
         <p className="mind-text">{hero.description}</p>
         <div className="mind-links">
-          {hero.primary.label && <GoTo url={hero.primary.url} className="btn btn-primary btn-lg max-sm:w-full">{hero.primary.label}</GoTo>}
+          {hero.primary.label && <GoTo url={hero.primary.url} className="btn btn-primary btn-lg">{hero.primary.label}</GoTo>}
           {hero.secondary.label && <GoTo url={hero.secondary.url} className="more group max-sm:hidden">{hero.secondary.label}<IconArrow className="transition-transform duration-300 group-hover:translate-x-1" /></GoTo>}
         </div>
         {ann.enabled && ann.text && <p className="mt-9 max-w-[40ch] text-[15px] leading-[1.5] muted max-lg:hidden">{ann.link ? <GoTo url={ann.link} className="inline-block py-1 underline decoration-[var(--faint)] underline-offset-[5px] hover:text-[var(--fg)]">{ann.text}</GoTo> : ann.text}</p>}
@@ -126,12 +126,12 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
         <Stop key={k} i={n + 1}>
           <h2 className="mind-title">{d.title}</h2>
           <p className="mind-text">{d.text}</p>
-          <div className="mind-links"><GoTo url={d.url} className="btn btn-primary btn-lg max-sm:w-full">{d.button}</GoTo></div>
+          <div className="mind-links"><GoTo url={d.url} className="btn btn-primary btn-lg">{d.button}</GoTo></div>
         </Stop>) })}
       <Stop i={4}>
         <h2 className="mind-title">{about?.title || 'About me'}</h2>
         <p className="mind-text">{statement}</p>
-        <div className="mind-links"><GoTo url="/about" className="btn btn-primary btn-lg max-sm:w-full">More about me</GoTo><GoTo url="/universe" className="more max-sm:hidden"><span aria-hidden className="planet" />Explore my universe</GoTo></div>
+        <div className="mind-links"><GoTo url="/about" className="btn btn-primary btn-lg">More about me</GoTo><GoTo url="/universe" className="more max-sm:hidden"><span aria-hidden className="planet" />Explore my universe</GoTo></div>
       </Stop>
     </section>
   )

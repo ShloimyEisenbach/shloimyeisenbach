@@ -11,11 +11,11 @@ export function ToolTiles({ title, items, favorites, toggle }: { title: string; 
   const label = useId()
   return (
     <div role="group" aria-labelledby={label} className="tool-tiles">
-      <h2 id={label} className="h2">{title}</h2>
-      <ItemGroup className="mt-9 grid grid-cols-2 items-start gap-x-4 gap-y-12 md:mt-12 md:grid-cols-3 md:gap-x-8 md:gap-y-20">
+      <h2 id={label} className="h2 arrive-word">{title}</h2>
+      <ItemGroup className="arrive-grid mt-7 grid grid-cols-2 items-start gap-x-4 gap-y-12 md:mt-12 md:grid-cols-3 md:gap-x-8 md:gap-y-20">
         {items.map((t) => (
-          <Item key={t.slug} role="listitem" className="group relative flex-col flex-nowrap items-stretch p-0">
-            <ItemMedia className="tool-plate w-full"><ToolArt slug={t.slug} glyph={t.glyph} className="w-[68%] transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-1.5 group-hover:scale-[1.05]" /></ItemMedia>
+          <Item key={t.slug} role="listitem" className="arrive group relative flex-col flex-nowrap items-stretch p-0">
+            <ItemMedia className="tool-plate w-full"><ToolArt slug={t.slug} glyph={t.glyph} className="arrive-pop w-[88%] transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-1.5 group-hover:scale-[1.05]" /></ItemMedia>
             <ItemContent className="min-w-0">
               {/* The link covers the tile; the star sits above it */}
               <ItemTitle><Link to={`/tools/${t.slug}`} className="after:absolute after:inset-0 after:rounded-[26px]">{t.title}</Link></ItemTitle>

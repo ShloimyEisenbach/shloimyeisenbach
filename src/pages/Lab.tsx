@@ -16,7 +16,7 @@ export default function Lab() {
   useMeta('The Lab', 'Experiments, interactive demos and ideas in progress.')
   return (
     <>
-      <PageHeader title="The Lab" lede="Experiments, interactive demos and ideas that are not ready yet — on purpose." />
+      <PageHeader art="notes" title="The Lab" lede="Experiments, interactive demos and ideas that are not ready yet — on purpose." />
       <section className="wrap">
         {!items.length ? <Empty title="The lab is empty" body="New experiments will show up here." /> : (
           <div className="grid gap-5 md:grid-cols-3">

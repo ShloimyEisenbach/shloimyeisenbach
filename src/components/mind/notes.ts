@@ -49,3 +49,12 @@ function doodle(x: CanvasRenderingContext2D, s: string, r: () => number) {
   else if (s === 'arrows') { L(() => { x.moveTo(-76, 50); x.quadraticCurveTo(-20, -80, 66, -40); x.moveTo(36, -66); x.lineTo(68, -39); x.lineTo(34, -14) }); L(() => x.arc(-40, 58, 22, 0, 6.3)) }
   else L(() => { for (let k = 0; k < 60; k++) x.lineTo(Math.cos(k * 1.3) * (20 + k), Math.sin(k * 1.7) * (16 + k * 0.9)) })
 }
+
+/** Sticky notes: one mesh for all of them. `write` puts a text from NOTE_TEXT on a note. */
+export function noteMesh(N: number) {
+  const geo = new T.PlaneGeometry(1, 1, 5, 5), gp = geo.attributes.position; for (let i = 0; i < gp.count; i++) { const y = gp.getY(i), x = gp.getX(i), k = Math.max(0, .3 - y); gp.setZ(i, k * k * .24 + Math.max(0, x - y - .45) ** 2 * .42) } geo.computeVertexNormals()
+  const uvo = new Float32Array(N * 2), ig = new T.InstancedBufferGeometry(); ig.index = geo.index; ig.attributes = { ...geo.attributes }; ig.setAttribute('cell', new T.InstancedBufferAttribute(uvo, 2)); const mat = new T.MeshStandardMaterial({ map: noteAtlas(), roughness: .82, metalness: 0, side: T.DoubleSide, envMapIntensity: .62 })
+  mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv=vec2((uv.x*.985+.0075+cell.x)/${COLS}.0,1.-(1.-uv.y*.985-.0075+cell.y)/${ROWS}.0);`); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb=vColor.rgb*.8;') }
+  const mesh = new T.InstancedMesh(ig, mat, N); mesh.frustumCulled = false
+  return { mesh, write: (i: number, cell: number) => { uvo[i * 2] = cell % COLS; uvo[i * 2 + 1] = Math.floor(cell / COLS) } }
+}

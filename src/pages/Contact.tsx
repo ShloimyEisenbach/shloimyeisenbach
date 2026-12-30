@@ -60,11 +60,11 @@ export default function Contact() {
     }
   }
 
-  const field = (name: string) => ({ name, 'aria-invalid': !!errors[name] || undefined, 'aria-describedby': errors[name] ? `${name}-error` : undefined, onInput: () => clear(name), className: 'input !h-16 !rounded-[18px] !px-5 !text-[1.125rem]' })
+  const field = (name: string) => ({ name, 'aria-invalid': !!errors[name] || undefined, 'aria-describedby': errors[name] ? `${name}-error` : undefined, onInput: () => clear(name), className: 'input !h-14 !rounded-[18px] !px-5 !text-[1rem]' })
   const problem = (name: string) => errors[name] && <span id={`${name}-error`} className="text-[15px] text-[var(--bad)]">{errors[name]}</span>
   return (
     <>
-      <PageHeader title="Let’s talk" lede={s.collaboration_note} />
+      <PageHeader art="contact" title="Let’s talk" lede={s.collaboration_note} />
       <section className={cn('wrap grid gap-24', email && 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-28')}>
         {state.kind === 'sent' ? (
           <div className="self-start" role="status">
@@ -74,9 +74,9 @@ export default function Contact() {
           </div>
         ) : (
           <form ref={form} onSubmit={submit} className="grid gap-9" noValidate data-clarity-mask="true">
-            <label className="field !gap-3 !text-[1.0625rem]">Name<input {...field('name')} required maxLength={120} autoComplete="name" />{problem('name')}</label>
-            <label className="field !gap-3 !text-[1.0625rem]">Email<input {...field('email')} type="email" inputMode="email" required maxLength={200} autoComplete="email" />{problem('email')}</label>
-            <label className="field !gap-3 !text-[1.0625rem]">Message<textarea {...field('message')} required rows={6} dir="auto" value={message} onChange={(e) => setMessage(e.target.value)} className="input min-h-56 !rounded-[18px] !px-5 !py-4 !text-[1.125rem]" />{problem('message')}{messageLength(message) > MESSAGE_LIMIT - 500 && <span>{(MESSAGE_LIMIT - messageLength(message)).toLocaleString('en-US')} characters left</span>}</label>
+            <label className="field !gap-3 !text-[1rem]">Name<input {...field('name')} required maxLength={120} autoComplete="name" />{problem('name')}</label>
+            <label className="field !gap-3 !text-[1rem]">Email<input {...field('email')} type="email" inputMode="email" required maxLength={200} autoComplete="email" />{problem('email')}</label>
+            <label className="field !gap-3 !text-[1rem]">Message<textarea {...field('message')} required rows={6} dir="auto" value={message} onChange={(e) => setMessage(e.target.value)} className="input min-h-56 !rounded-[18px] !px-5 !py-4 !text-[1rem]" />{problem('message')}{messageLength(message) > MESSAGE_LIMIT - 500 && <span>{(MESSAGE_LIMIT - messageLength(message)).toLocaleString('en-US')} characters left</span>}</label>
             <label aria-hidden className="absolute left-[-9999px]">Leave empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
             <BotCheck ref={check} action="contact" onState={(req, t) => { setNeedCheck(req); setToken(t) }} />
             {state.kind === 'error' && <p role="alert" className="text-[15px] text-[var(--bad)]">{state.message}</p>}

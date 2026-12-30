@@ -21,7 +21,7 @@ export default function Timeline() {
   const list = all.filter((e) => !kind || e.kind === kind)
   return (
     <>
-      <PageHeader title="The story so far" lede="The moments that changed what I do next.">
+      <PageHeader art="notes" title="The story so far" lede="The moments that changed what I do next.">
         <div className="flex flex-wrap gap-2">
           <button className="chip" aria-pressed={!kind} onClick={() => setKind(null)}>Everything</button>
           {(Object.keys(KIND) as TimelineEntry['kind'][]).filter((k) => all.some((e) => e.kind === k)).map((k) => <button key={k} className="chip" aria-pressed={kind === k} onClick={() => setKind(k)}>{KIND[k]}</button>)}
@@ -65,7 +65,7 @@ function Milestone({ e, side, year }: { e: TimelineEntry; side: 'left' | 'right'
   const ref = useRef<HTMLLIElement>(null)
   const reduce = useReducedMotion()
   const { scrollYProgress: p } = useScroll({ target: ref, offset: ['start 90%', 'end 20%'] })
-  const opacity = useTransform(p, [0, 0.3, 0.6, 1], [0.15, 1, 1, 0.38])
+  const opacity = useTransform(p, [0, 0.3, 0.6, 1], [0.96, 1, 1, 0.96])
   const x = useTransform(p, [0, 0.35], [side === 'left' ? -60 : 60, 0])
   const yearScale = useTransform(p, [0, 0.4], [0.85, 1])
   const dot = useTransform(p, [0.25, 0.4, 0.7, 0.85], [0, 1, 1, 0.3])

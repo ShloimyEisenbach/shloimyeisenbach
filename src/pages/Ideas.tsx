@@ -24,7 +24,7 @@ export default function Ideas() {
     .sort((a, b) => (b.published_at || '').localeCompare(a.published_at || ''))
   return (
     <>
-      <PageHeader title="Ideas & thoughts" lede="Notes on building, working and paying attention.">
+      <PageHeader art="notes" title="Ideas & thoughts" lede="Notes on building, working and paying attention.">
         <div className="flex flex-wrap items-center gap-2">
           <input className="input !h-9 !w-56 !rounded-full" placeholder="Search writing" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search articles" />
           <button className="chip" aria-pressed={!tag} onClick={() => setTag(null)}>All topics</button>

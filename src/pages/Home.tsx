@@ -4,7 +4,7 @@ import { AboutShort, ClosingContact, FeaturedTools, SelectedWork } from '@/compo
 import { Hero } from '@/components/Hero'
 import { useHome, type LayoutSection } from '@/lib/home'
 import { MindStory } from '@/components/mind/MindStory'
-import { useMotionLevel, webglAvailable } from '@/lib/appearance'
+import { canShow3D, useMotionLevel } from '@/lib/appearance'
 import { useMeta } from '@/lib/meta'
 
 const ExtraSection = lazy(() => import('@/components/home/ExtraSections'))
@@ -18,8 +18,6 @@ export default function Home() {
   const mind = home.hero.scene === 'mind' && able && !still && at('hero') >= 0 && at('destinations') === at('hero') + 1 && home.destinations.every((d) => d.enabled)
   return <>{sections.filter((s) => !mind || (s.key !== 'destinations' && s.key !== 'about')).map((s) => mind && s.key === 'hero' ? <MindStory key="mind" about={sections[at('about')]} onFail={() => setAble(false)} /> : <Block key={s.key} s={s} />)}</>
 }
-
-const canShow3D = () => typeof DecompressionStream !== 'undefined' && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData && webglAvailable()
 
 function Block({ s }: { s: LayoutSection }) {
   switch (s.key) {

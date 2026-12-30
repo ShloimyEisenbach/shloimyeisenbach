@@ -30,7 +30,7 @@ export default function Studio() {
   const list = useMemo(() => items.filter((i) => filter === 'all' || i.subtype === filter), [items, filter])
   return (
     <>
-      <PageHeader title="Creative Work" lede="Videos, designs and digital projects, made for clients, for simchas and for the joy of it.">
+      <PageHeader art="work" title="Creative Work" lede="Videos, designs and digital projects, made for clients, for simchas and for the joy of it.">
         <div className="swipe-row" role="group" aria-label="Filter by medium">
           <button className="chip chip-lg shrink-0" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All work</button>
           {types.map(([k, v]) => <button key={k} className="chip chip-lg shrink-0" aria-pressed={filter === k} onClick={() => setFilter(k)}>{v}</button>)}
@@ -41,8 +41,8 @@ export default function Studio() {
           <motion.div layout className="columns-1 gap-8 sm:columns-2 xl:gap-12">
             <AnimatePresence>
               {list.map((c, i) => (
-                <motion.figure layout key={c.id} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -6% 0px' }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: (i % 3) * 0.06 }} className="group relative mb-14 break-inside-avoid md:mb-20">
-                  <Link to={`/studio/${c.slug}`} className="block">
+                <motion.figure layout key={c.id} initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true, margin: '0px 0px -6% 0px' }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: (i % 3) * 0.06 }} className="group relative mb-14 break-inside-avoid md:mb-20">
+                  <Link to={`/studio/${c.slug}`} className="arrive block">
                     <div className={cn('relative overflow-hidden rounded-[26px] md:rounded-[32px]', isVertical(c) ? 'aspect-[9/16]' : isVideo(c) ? 'aspect-video' : coverOf(c) ? 'min-h-48' : ASPECTS[i % ASPECTS.length])}><Cover src={coverOf(c)} seed={c.slug} alt={c.title} className="transition-transform duration-[1.2s] group-hover:scale-[1.04]" />{isVideo(c) && <span aria-hidden className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md ring-1 ring-white/30 transition-transform duration-500 group-hover:scale-110"><IconPlay width={24} height={24} /></span>}</div>
                     <figcaption className="pt-5">
                       <div dir="auto" className="text-left text-[1.375rem] font-[540] leading-[1.25] tracking-[-0.03em]">{c.title}</div>
@@ -71,7 +71,7 @@ function DigitalProjects() {
     <section className="wrap mt-20 md:mt-28">
       <SectionHead title="Digital projects" link="/projects" linkLabel="All projects" />
       <div className="grid gap-x-6 gap-y-10 sm:grid-cols-2">{ps.map((p) => (
-        <Link key={p.id} to={`/projects/${p.slug}`} className="group block">
+        <Link key={p.id} to={`/projects/${p.slug}`} className="arrive group block">
           <span className="block aspect-[16/10] overflow-hidden rounded-[20px] ring-1 ring-[var(--line)] bg-[var(--surface-2)]"><Cover src={projectCover(p)} seed={p.slug} className="object-left-top transition-transform duration-700 group-hover:scale-[1.03]" /></span>
           <span className="mt-4 block text-[19px] font-[590] tracking-[-0.02em]">{p.title}</span><span className="mt-1 block max-w-[52ch] text-[16px] leading-snug muted">{p.summary}</span>
         </Link>))}</div>

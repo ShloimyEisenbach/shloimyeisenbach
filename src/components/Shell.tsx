@@ -1,6 +1,7 @@
 import Lenis from 'lenis'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { useMotionLevel } from '@/lib/appearance'
 import { prefersReducedMotion } from '@/lib/utils'
 
 let lenis: Lenis | null = null
@@ -22,6 +23,27 @@ export function ScrollToTop() {
   const { pathname } = useLocation()
   useEffect(() => { lenis ? lenis.scrollTo(0, { immediate: true, force: true }) : window.scrollTo(0, 0) }, [pathname])
   return null
+}
+
+const NOTES = ['Next idea!', 'Automate this!', 'Video ad', 'Poster', 'Call back!!', 'New ad!!', 'Free tools', 'Mazal tov!', 'Big idea', 'Marketing']
+const NOTE_COLORS = ['#ffd23f', '#ff86ad', '#6fc3ff', '#a4e57c', '#ffa552']
+/** Moving to another part of the site: sticky notes cover the screen for an instant and fly away from the new page. */
+export function NotesSweep() {
+  const { pathname } = useLocation(), { still } = useMotionLevel()
+  const area = pathname.split('/')[1], [from, setFrom] = useState(area), [run, setRun] = useState(0)
+  // Set while rendering, so the notes are there in the same frame as the new page
+  if (area !== from) { setFrom(area); if (!still) setRun((n) => n + 1) }
+  useEffect(() => { if (!run) return; const t = setTimeout(() => setRun(0), 1300); return () => clearTimeout(t) }, [run])
+  if (!run) return null
+  const cols = innerWidth < innerHeight ? 4 : 8, w = 100 / cols, side = innerWidth / cols, rows = Math.ceil(innerHeight / side) + 1
+  return (
+    <div key={run} aria-hidden className="notes-sweep">
+      {Array.from({ length: cols * rows }, (_, i) => {
+        const x = i % cols - (cols - 1) / 2, y = Math.floor(i / cols) - (rows - 1) / 2, r = ((i * 7919) % 97) / 97, d = Math.hypot(x / cols, y / rows)
+        return <i key={i} style={{ left: `${(i % cols) * w - w * .22}%`, top: Math.floor(i / cols) * side - side * .35, width: `${w * 1.44}%`, height: side * 1.44, ['--c' as string]: NOTE_COLORS[(i * 3 + Math.floor(i / cols)) % 5], ['--r' as string]: `${(r - .5) * 26}deg`, ['--a' as string]: `${(r - .5) * 220}deg`, ['--x' as string]: `${x * side * 2.4 + (r - .5) * side}px`, ['--y' as string]: `${y * side * 2.2 + (r - .5) * side * 2}px`, ['--w' as string]: `${(d * .26 + r * .1).toFixed(3)}s` }}>{NOTES[(i * 3) % NOTES.length]}</i>
+      })}
+    </div>
+  )
 }
 
 /** Page transition: the new page is there at once and settles into place. Nothing waits for the old one to leave. */

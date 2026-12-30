@@ -4,9 +4,12 @@ import type { ContentItem, Project } from '@/lib/types'
 import { cn, formatDate, readingTime } from '@/lib/utils'
 import { Cover } from './Cover'
 import { projectCover } from './home/media'
+import { Opening } from './mind/Opening'
+import type { Kind } from './mind/pages'
 import { ParallaxMedia, RevealText, Tilt } from './motion'
 
-export function PageHeader({ title, lede, children }: { title: string; lede?: string; children?: ReactNode }) {
+export function PageHeader({ title, lede, children, art }: { title: string; lede?: string; children?: ReactNode; art?: Kind }) {
+  if (art) return <Opening kind={art}><h1 className="h1">{title}</h1>{lede && <p className="lede mt-3 md:mt-6">{lede}</p>}{children && <div className="mt-6 md:mt-9">{children}</div>}</Opening>
   return (
     <header className="wrap pb-14 pt-36 md:pb-20 md:pt-52">
       <h1 className="h1 max-w-[16ch]">{title}</h1>
@@ -53,7 +56,7 @@ export function ProjectCard({ p, large }: { p: Project; large?: boolean }) {
 
 export function ArticleRow({ a }: { a: ContentItem }) {
   return (
-    <Link to={`/ideas/${a.slug}`} className="group grid gap-2 border-t hairline py-8 md:grid-cols-[180px_1fr_auto] md:items-baseline md:gap-10">
+    <Link to={`/ideas/${a.slug}`} className="arrive group grid gap-2 border-t hairline py-8 md:grid-cols-[180px_1fr_auto] md:items-baseline md:gap-10">
       <span className="text-sm muted">{formatDate(a.published_at, { month: 'short', day: 'numeric', year: 'numeric' })}</span>
       <div>
         <h3 className="h3 transition-transform duration-500 group-hover:translate-x-1.5">{a.title}</h3>

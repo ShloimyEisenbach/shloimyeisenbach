@@ -5,6 +5,7 @@ import { hasVisitorSession } from '@/lib/analytics'
 import { useMeta } from '@/lib/meta'
 import { buildIndex, searchIndex } from '@/lib/search'
 import { OCCASIONS } from '@/lib/searchWords'
+import { Opening } from '@/components/mind/Opening'
 import { cn } from '@/lib/utils'
 import { useSimcha } from '@/simcha/data'
 import { Steps, TemplateThumb } from '@/simcha/Thumb'
@@ -59,27 +60,30 @@ function Gallery() {
   const found = q.trim() ? searchIndex(index, q, 60).map((d) => templates.find((t) => t.id === d.id)!) : templates
   const list = found.filter((t) => (!picked || t.category === picked.id) && (lang === 'all' || t.lang === lang))
 
+  const words = (
+    <>
+      <Steps at={choosing ? 0 : 1} />
+      <h1 className="mt-3 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <span className="h1">{picked ? picked.name : 'Simcha Studio'}</span>
+        <span dir="rtl" lang="he" className="text-[clamp(1.35rem,2.6vw,2.4rem)] font-[400] leading-tight muted" style={{ fontFamily: HE }}>{picked ? picked.name_he : 'סטודיו לשמחות'}</span>
+      </h1>
+      {choosing && <p className="lede mt-3 md:mt-6">Beautiful invitations in English, Hebrew and Yiddish, ready for your own words.</p>}
+      {!user && choosing && <p className="mt-2 max-w-[40ch] text-[.9375rem] leading-[1.5] muted">Look around freely. You need a free account only to edit a design.</p>}
+      <div className="mt-6 flex flex-col gap-3 md:mt-9 md:flex-row md:flex-wrap md:items-center">
+        <label className="relative block w-full md:max-w-[24rem]">
+          <span className="sr-only">Search designs</span>
+          <IconSearch className="pointer-events-none absolute left-5 top-1/2 z-10 -translate-y-1/2 muted" />
+          <input value={q} onChange={(e) => setQ(e.target.value)} type="search" dir="auto" enterKeyHint="search" autoComplete="off" placeholder="Search designs" className="input !h-14 !rounded-full !pl-[3.4rem] !text-[16px]" />
+        </label>
+        <div className="flex self-start rounded-full bg-[var(--surface-2)] p-1" role="group" aria-label="Language of the design">
+          {(['all', 'en', 'he', 'yi'] as const).map((l) => <button key={l} aria-pressed={lang === l} onClick={() => setParams(l === 'all' ? (cat ? { c: cat } : {}) : { ...(cat ? { c: cat } : {}), l }, { replace: true })} className={cn('min-h-12 rounded-full px-5 text-[1rem] transition-colors max-[359px]:px-3', lang === l ? 'bg-[var(--bg)] font-[600] shadow-sm' : 'muted hover:text-[var(--fg)]')}>{l === 'all' ? 'All' : LANG_LABELS[l]}</button>)}
+        </div>
+      </div>
+    </>
+  )
   return (
     <>
-      <header className={cn('wrap', choosing ? 'pb-16 pt-36 md:pb-24 md:pt-48' : 'pb-8 pt-28 md:pt-40')}>
-        <Steps at={choosing ? 0 : 1} />
-        <h1 className="mt-5 flex flex-wrap items-baseline gap-x-8 gap-y-3">
-          <span className="h1">{picked ? picked.name : 'Simcha Studio'}</span>
-          <span dir="rtl" lang="he" className="text-[clamp(1.9rem,4vw,3.6rem)] font-[400] leading-tight muted" style={{ fontFamily: HE }}>{picked ? picked.name_he : 'סטודיו לשמחות'}</span>
-        </h1>
-        {choosing && <p className="lede mt-7 !max-w-[34ch] md:mt-9">Beautiful invitations in English, Hebrew and Yiddish, ready for your own words.</p>}
-        {!user && choosing && <p className="mt-4 max-w-[40ch] text-[1.0625rem] leading-[1.55] muted">Look around freely. You need a free account only to edit a design.</p>}
-        <div className="mt-10 flex flex-col gap-4 md:flex-row md:items-center">
-          <label className="relative block w-full md:max-w-[24rem]">
-            <span className="sr-only">Search designs</span>
-            <IconSearch className="pointer-events-none absolute left-5 top-1/2 z-10 -translate-y-1/2 muted" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} type="search" dir="auto" enterKeyHint="search" autoComplete="off" placeholder="Search designs" className="input !h-16 !rounded-full !pl-[3.4rem] !text-[17px]" />
-          </label>
-          <div className="flex self-start rounded-full bg-[var(--surface-2)] p-1" role="group" aria-label="Language of the design">
-            {(['all', 'en', 'he', 'yi'] as const).map((l) => <button key={l} aria-pressed={lang === l} onClick={() => setParams(l === 'all' ? (cat ? { c: cat } : {}) : { ...(cat ? { c: cat } : {}), l }, { replace: true })} className={cn('min-h-12 rounded-full px-5 text-[1rem] transition-colors max-[359px]:px-3', lang === l ? 'bg-[var(--bg)] font-[600] shadow-sm' : 'muted hover:text-[var(--fg)]')}>{l === 'all' ? 'All' : LANG_LABELS[l]}</button>)}
-          </div>
-        </div>
-      </header>
+      {choosing ? <Opening kind="simcha">{words}</Opening> : <header className="wrap pb-8 pt-28 md:pt-40">{words}</header>}
 
       {choosing ? (
         <section aria-label="Occasions" className="wrap pb-10">
@@ -90,12 +94,12 @@ function Gallery() {
             </div>
           )}
           <h2 className="sr-only">What are you celebrating?</h2>
-          <ul className="grid grid-cols-2 gap-x-5 gap-y-12 sm:gap-x-8 md:gap-y-20 lg:grid-cols-4 lg:gap-x-12">
+          <ul className="arrive-grid grid grid-cols-2 gap-x-5 gap-y-12 sm:gap-x-8 md:gap-y-20 lg:grid-cols-4 lg:gap-x-12">
             {shownCats.map((c) => {
               const a = byCat.get(c.id)![0]
               return (
                 <li key={c.id} className="-mx-5 -my-4 px-5 py-4 [contain-intrinsic-size:auto_22rem] [content-visibility:auto]">
-                  <Link to={to(c.id, 'all')} className="group block px-1 pb-2 pt-3">
+                  <Link to={to(c.id, 'all')} className="arrive group block px-1 pb-2 pt-3">
                     <span aria-hidden className="block overflow-hidden rounded-[10px] shadow-[0_26px_50px_-22px_rgb(0_0_0/0.5),0_2px_6px_rgb(0_0_0/0.08)] transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-2 group-hover:rotate-[-1.2deg]"><TemplateThumb t={a} fonts={fonts} /></span>
                     <span className="mt-6 block text-center text-[1.1875rem] font-[560] leading-tight tracking-[-0.03em] sm:text-[1.375rem]">{c.name}</span>
                     <span dir="rtl" lang="he" className="mt-1.5 block text-center text-[1.125rem] leading-tight muted" style={{ fontFamily: HE }}>{c.name_he}</span>
@@ -125,7 +129,7 @@ function Gallery() {
               </div>
             ) : (
               <ul className="grid grid-cols-2 gap-x-5 gap-y-12 md:gap-x-10 md:gap-y-20 lg:grid-cols-3">
-                {list.map((t) => <li key={t.id}><DesignLink t={t} fonts={fonts} note={picked ? undefined : catOf(t.category)?.name} /></li>)}
+                {list.map((t) => <li key={t.id} className="arrive"><DesignLink t={t} fonts={fonts} note={picked ? undefined : catOf(t.category)?.name} /></li>)}
               </ul>
             )}
           </section>

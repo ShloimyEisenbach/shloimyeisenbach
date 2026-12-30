@@ -3,7 +3,7 @@ import { logEvent } from '@/lib/analytics'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from '@/components/Footer'
 import { Nav } from '@/components/Nav'
-import { PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
+import { NotesSweep, PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
 import { CursorLight, ScrollVars } from '@/components/fx'
 import { SiteSearch } from '@/components/SiteSearch'
 import { UniverseReturn } from '@/components/UniverseReturn'
@@ -70,6 +70,7 @@ function PublicSite() {
           <feDisplacementMap in="SourceGraphic" in2="soft" scale="38" xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </svg>
+      <NotesSweep />
       <SmoothScroll />
       <ScrollVars />
       <CursorLight />

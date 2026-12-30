@@ -1,7 +1,7 @@
 import * as T from 'three'
 import modelsUrl from '@/assets/mind/models.bin?url'
 import { band, clamp, filmReel, filmTexture, invitationCard, lerp, loadModels, makeMats, model, rng, smooth, smoother, studio } from './kit'
-import { COLS, NOTE_TEXT, ROWS, noteAtlas } from './notes'
+import { NOTE_TEXT, noteMesh } from './notes'
 
 /**
  * The homepage story: a mind crowded with sticky notes. Every scroll sorts it and clears some of it, and the notes that
@@ -45,11 +45,8 @@ export async function createMind(o: MindOptions) {
   const inside = (x: number, y: number) => { let k = false; for (let i = 0, j = 160; i <= 160; j = i++) { const a = poly[i], b = poly[j]; if (a.y > y !== b.y > y && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) k = !k } return k }
   const edge = (x: number, y: number) => Math.sqrt(Math.min(...poly.map(p => (p.x - x) ** 2 + (p.y - y) ** 2)))
   /* ---- the notes ---- */
-  const N = phone ? 430 : 680, SZ = .44, geo = new T.PlaneGeometry(1, 1, 5, 5), gp = geo.attributes.position; for (let i = 0; i < gp.count; i++) { const y = gp.getY(i), x = gp.getX(i), k = Math.max(0, .3 - y); gp.setZ(i, k * k * .24 + Math.max(0, x - y - .45) ** 2 * .42) } geo.computeVertexNormals()
-  const uvo = new Float32Array(N * 2), ig = new T.InstancedBufferGeometry(); ig.index = geo.index; ig.attributes = { ...geo.attributes }; ig.setAttribute('cell', new T.InstancedBufferAttribute(uvo, 2)); const mat = new T.MeshStandardMaterial({ map: noteAtlas(), roughness: .82, metalness: 0, side: T.DoubleSide, envMapIntensity: .62 })
-  mat.onBeforeCompile = s => { s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec2 cell;').replace('#include <uv_vertex>', `#include <uv_vertex>\nvMapUv=vec2((uv.x*.985+.0075+cell.x)/${COLS}.0,1.-(1.-uv.y*.985-.0075+cell.y)/${ROWS}.0);`); s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\nif(!gl_FrontFacing)diffuseColor.rgb=vColor.rgb*.8;') }
-  const mesh = new T.InstancedMesh(ig, mat, N); mesh.frustumCulled = false; scene.add(mesh)
-  const e3 = new T.Euler(), Q = (x: number, y: number, z: number) => new T.Quaternion().setFromEuler(e3.set(x, y, z)), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), notes: Note[] = [], ph = phone ? .78 : 1
+  const N = phone ? 430 : 680, SZ = .44, { mesh, write } = noteMesh(N); scene.add(mesh)
+  const e3 = new T.Euler(), Q = (x: number, y: number, z: number) => new T.Quaternion().setFromEuler(e3.set(x, y, z)), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), notes: Note[] = [], ph = phone ? .78 : 1, CARD = phone ? 2.65 : 2.75
   // tidy places
   const GR = 9, grid = (i: number) => V((i % 3 - 1) * 1.5 * ph, (1 - Math.floor(i / 3)) * 1.5 * ph, 0), fan = (i: number) => { const q = i - 2; return V(q * (phone ? .74 : .98), .25 - q * q * .13 * ph, .5 - Math.abs(q) * .3) }
   const cp: T.Vector3[] = []; for (let i = 0; i <= 60; i++) { const k = i / 60, a = k * 8.4 - 1.4; cp.push(V(Math.sin(a) * 2.25 * ph, (k - .5) * 3.7 * ph, Math.cos(a) * 2.25 * ph)) } const fc = new T.CatmullRomCurve3(cp), FR = 26
@@ -63,17 +60,17 @@ export async function createMind(o: MindOptions) {
     // where it goes, and at which scroll it is done with
     let gone = 5, scale = [1, 1, 1, 1, 1], exit: Note['exit'] = null
     if (role === 'tool') { P.push(grid(i), V(grid(i).x, grid(i).y - 9, 2)); O.push(Q(0, 0, 0), Q(2, 1, 1)); gone = 1; scale[1] = 2.35 * ph }
-    else if (role === 'card') { const c = i - GR; P.push(V((c - 2) * 1.05, -3.2, -3.4), fan(c), V(fan(c).x, 8, 2)); O.push(Q(0, 0, 0), Q(0, 3.1416, (c - 2) * -.13), Q(2, 2, 1)); gone = 2; scale[2] = phone ? 2 : 2.65 }
+    else if (role === 'card') { const c = i - GR; P.push(V((c - 2) * 1.05, -3.2, -3.4), fan(c), V(fan(c).x, 8, 2)); O.push(Q(0, 0, 0), Q(0, 3.1416, (c - 2) * -.13), Q(2, 2, 1)); gone = 2; scale[2] = CARD / .81 }
     else if (role === 'film') { const c = i - GR - 5, u = (c + .5) / FR, p = fc.getPointAt(u); P.push(wall(c, FR, 13, .72, -4.6, 0).add(V(0, 3.4, 0)), wall(c, FR, 13, .62, -4.6, 0).add(V(0, 2.9, 0)), p.clone()); O.push(Q(0, 0, 0), Q(0, 0, 0), Q(0, Math.atan2(p.x, p.z), 0)); gone = 3; scale[3] = 1.7 * ph }
     else if (k < last) { const w = wall(k, last, phone ? 8 : 12, .66, -5.6, 0); P.push(wall(k, last, phone ? 9 : 14, .8, -5.2, .22), w, V(0, 0, -7), V(0, 0, -7)); O.push(Q((r() - .5) * .2, (r() - .5) * .2, (r() - .5) * .3), Q(0, 0, 0), Q(0, 0, 0)); gone = 2; exit = 'stack' }
     else if (k < tidy) { P.push(wall(k, tidy, phone ? 11 : 19, .74, -4.4 - r() * 1.4, .55)); O.push(Q((r() - .5) * .5, (r() - .5) * .5, (r() - .5) * .8)); gone = 1; exit = 'drop' }
     else { gone = 0; exit = 'fly' }
-    const cell = i === N - 1 ? NOTE_TEXT.length - 1 : i % (NOTE_TEXT.length - 1); uvo[i * 2] = cell % COLS; uvo[i * 2 + 1] = Math.floor(cell / COLS)
+    const cell = i === N - 1 ? NOTE_TEXT.length - 1 : i % (NOTE_TEXT.length - 1); write(i, cell)
     mesh.setColorAt(i, new T.Color(NOTE_COLORS[i === N - 1 ? 0 : kind])); notes.push({ role, P, O, gone, exit, scale, d: r(), a: r() * 6.28, ax: V(r() - .5, r() - .5, r() - .5).normalize(), sz: SZ * (.72 + r() * .5), f: r() })
   }
   /* ---- what the notes turn into ---- */
   const tools = o.tools.slice(0, GR).map((k, i) => { const o = model(models, mats, k, .36 * ph); o.position.copy(grid(i)).add(V(0, 0, .55)); scene.add(o); return o })
-  const cards = o.cards.map((k) => { const c = invitationCard(k, phone ? 1.62 : 2.15, mats); scene.add(c); return c })
+  const cards = o.cards.map((k) => { const c = invitationCard(k, CARD, mats); scene.add(c); return c })
   const film = new T.Mesh(band(fc, 1.12 * ph, 320, 5), filmMat), FULL = film.geometry.index!.count, rl = filmReel(1.05 * ph, mats); const work = new T.Group(); work.add(film, rl); scene.add(work)
   // the one clear idea at the end
   const idea = new T.Group(); idea.add(model(models, mats, 'S', .5)); scene.add(idea); const NOTE = notes.length - 1
@@ -119,9 +116,14 @@ export async function createMind(o: MindOptions) {
     const turn = Math.sin((s - i) * Math.PI); scene.rotation.set(my * .1, mx * .2 + Math.sin(t * .3) * .07, 0); cam.up.set(0, 1, 0); cam.position.set(0, 0, (phone ? 10 : 8.8) - turn * 1.6); cam.lookAt(0, 0, 0); const wide = Math.max(1 - smooth(s, .1, .6), smooth(s, 3.2, 3.8)) * (phone ? 2.5 + smooth(s, 3, 4) * 1.1 : 1.3); cam.position.z += wide
     // at a stop the object sits beside the words, or above them on a phone
     const rest = 1 - smooth(Math.abs(s - Math.round(s)), 0, .3)
-    cam.fov = ((phone ? 48 : 40) + turn * 16) * (H / W > 2 ? 1.06 : 1) * (phone && H < 720 ? 1.2 : 1); cam.aspect = W / H
-    cam.setViewOffset(W, H, phone ? 0 : -.2 * rest * W, phone ? ((s < .5 || s > 2.5 ? .19 : .155) + (H < 720 ? .05 : 0)) * rest * H : 0, W, H)
+    const k = smooth(s - i), tall = lerp(frame(i), frame(i + 1), k)
+    cam.fov = (Math.atan(tall / 2 / (cam.position.z + turn * 1.6)) * 360) / Math.PI + turn * 16; cam.aspect = W / H
+    // on a phone the object stands in the middle of the space the words leave free
+    cam.setViewOffset(W, H, phone ? 0 : -.21 * rest * W, phone ? Math.min(.17, lerp(...(i ? [68, i === 3 ? 100 : 68] : [92, 68]) as [number, number], k) / H) * rest * H : 0, W, H)
   }
+  /** How much of the scene fits in the picture's height at each stop: small numbers mean a big object. */
+  const WIDE = [4.55, 3.55, 3.85, 3.45, 4.2], LOW = [8.2, 6.2, 5.6, 6.2, 7.2], DESK = [6.5, 5, 5.7, 5.4, 6.1]
+  const frame = (i: number) => phone ? Math.max(WIDE[i] * H / W, LOW[i]) : Math.max(DESK[i], DESK[i] * 1.45 * H / W)
   const v = V(), near = (g: T.Object3D, x: number, y: number) => { g.getWorldPosition(v).project(cam); return Math.hypot((v.x + 1) / 2 * W - x, (1 - v.y) / 2 * H - y) }
   return {
     total: N,
