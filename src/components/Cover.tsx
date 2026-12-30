@@ -10,16 +10,12 @@ export function Cover({ src, seed, alt = '', className, label }: { src?: string 
   const [failed, setFailed] = useState<string | null>(null)
   if (src && failed !== src) return <img src={imageUrl(src, 1600)!} referrerPolicy="no-referrer" alt={alt} loading="lazy" decoding="async" onError={() => setFailed(src)} className={cn('h-full w-full object-cover', className)} />
   const h = hash(seed)
-  const a = h % 360, b = (h >> 8) % 100, c = (h >> 16) % 100
-  const shape = h % 3
+  // A close look at the site's sculpture, framed differently for every item
+  const x = h % 30 + 35, y = [24, 38, 52, 66, 80][(h >> 8) % 5], zoom = 115 + (h >> 16) % 60
   return (
-    <div {...(alt || label ? { role: 'img', 'aria-label': alt || label } : { 'aria-hidden': true })} className={cn('relative h-full w-full overflow-hidden', className)}
-      style={{ background: `conic-gradient(from ${a}deg at ${20 + b * 0.6}% ${30 + c * 0.4}%, #0d0e10, #6b7079, #e9ebee, #3d4046, #0d0e10)` }}>
-      <div className="absolute inset-0" style={{ background: `radial-gradient(circle at ${100 - b}% ${c}%, rgb(255 255 255 / .35), transparent 40%)`, mixBlendMode: 'overlay' }} />
-      {shape === 0 && <div className="absolute rounded-full border border-white/30" style={{ width: '70%', aspectRatio: '1', left: `${b / 3}%`, top: `${c / 4}%` }} />}
-      {shape === 1 && <div className="absolute inset-x-0 h-px bg-white/40" style={{ top: `${30 + (c % 40)}%` }} />}
-      {shape === 2 && <div className="absolute border-l border-white/30 h-full" style={{ left: `${25 + (b % 50)}%` }} />}
-      {label && <span className="absolute bottom-4 left-5 text-[13px] font-medium text-white/80">{label}</span>}
+    <div {...(alt || label ? { role: 'img', 'aria-label': alt || label } : { 'aria-hidden': true })} className={cn('relative h-full w-full overflow-hidden bg-[#101115] [container-type:size]', className)}>
+      <div className="cover-s absolute inset-0" style={{ backgroundPosition: `${x}% ${y}%`, backgroundSize: `max(${zoom}%, 100cqh) auto` }} />
+      {label && <span className="absolute bottom-4 left-5 text-[14px] font-medium text-white/80">{label}</span>}
     </div>
   )
 }

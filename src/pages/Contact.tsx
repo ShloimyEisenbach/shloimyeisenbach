@@ -3,16 +3,11 @@ import { PageHeader } from '@/components/Blocks'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import { logEvent } from '@/lib/analytics'
-import { CharacterCountInputGroup } from '@/components/cilo/b-input-group-26'
-import { RadioGroupChoiceCard, type ChoiceCardOption } from '@/components/cilo/b-radio-group-3'
+import { cn } from '@/lib/utils'
+import { CopyEmail } from '@/components/CopyEmail'
+import { contactEmail } from '@/lib/home'
 import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 
-const TOPICS: ChoiceCardOption[] = [
-  { value: 'general', title: 'Just saying hello', description: 'A question, a thought or a thank you.' },
-  { value: 'collaboration', title: 'Collaboration', description: 'Something we could make together.' },
-  { value: 'project', title: 'A project idea', description: 'A website, an app or a business to build.' },
-  { value: 'tools', title: 'Feedback on the tools', description: 'Something broken, missing or loved.' },
-]
 /** The server keeps this many characters of a message (functions/api/contact.ts), counted the same way */
 const MESSAGE_LIMIT = 5000
 const messageLength = (s: string) => s.trim().length
@@ -30,15 +25,26 @@ export default function Contact() {
   const [needCheck, setNeedCheck] = useState(false)
   const check = useRef<BotCheckHandle>(null)
 
+  const email = contactEmail(s)
+  const [errors, setErrors] = useState<Record<string, string>>({})
+  const form = useRef<HTMLFormElement>(null)
+  const clear = (k: string) => setErrors((e) => (e[k] ? { ...e, [k]: '' } : e))
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault()
     const f = new FormData(e.currentTarget)
     const payload = {
-      name: String(f.get('name') || '').trim(), email: String(f.get('email') || '').trim(), topic: String(f.get('topic') || 'general'),
+      name: String(f.get('name') || '').trim(), email: String(f.get('email') || '').trim(), topic: 'general',
       message: message.trim(), website: String(f.get('website') || ''), elapsed: Date.now() - started.current, token,
     }
-    if (payload.message.length < 10) return setState({ kind: 'error', message: 'Write a little more — at least 10 characters.' })
-    if (messageLength(message) > MESSAGE_LIMIT) return setState({ kind: 'error', message: `Shorten your message to ${MESSAGE_LIMIT.toLocaleString('en-US')} characters.` })
+    const bad: Record<string, string> = {}
+    if (!payload.name) bad.name = 'Enter your name.'
+    if (!/^\S+@\S+\.\S+$/.test(payload.email)) bad.email = 'Enter an email address like name@example.com, so I can answer.'
+    if (payload.message.length < 10) bad.message = 'Write a little more, at least 10 characters.'
+    else if (messageLength(message) > MESSAGE_LIMIT) bad.message = `Shorten your message to ${MESSAGE_LIMIT.toLocaleString('en-US')} characters.`
+    setErrors(bad)
+    const first = Object.keys(bad)[0]
+    if (first) { setState({ kind: 'idle' }); (form.current?.elements.namedItem(first) as HTMLElement | null)?.focus(); return }
     if (needCheck && !token) return setState({ kind: 'error', message: 'Complete the verification check above the button.' })
     setState({ kind: 'sending' })
     try {
@@ -49,42 +55,40 @@ export default function Contact() {
       setMessage('')
       logEvent('contact', payload.topic)
     } catch (err) {
-      setState({ kind: 'error', message: (err as Error).message + (s.email_public ? ` You can also email ${s.email_public}.` : '') })
+      setState({ kind: 'error', message: (err as Error).message + (email ? ` You can also email ${email}.` : '') })
       check.current?.reset()
     }
   }
 
+  const field = (name: string) => ({ name, 'aria-invalid': !!errors[name] || undefined, 'aria-describedby': errors[name] ? `${name}-error` : undefined, onInput: () => clear(name), className: 'input !h-14 !rounded-[18px] !px-5 !text-[1rem]' })
+  const problem = (name: string) => errors[name] && <span id={`${name}-error`} className="text-[15px] text-[var(--bad)]">{errors[name]}</span>
   return (
     <>
-      <PageHeader title="Let’s talk" lede={s.collaboration_note} />
-      <section className="wrap grid gap-16 lg:grid-cols-[minmax(0,7fr)_minmax(0,4fr)]">
+      <PageHeader art="contact" title="Let’s talk" lede={s.collaboration_note} />
+      <section className={cn('wrap grid gap-24', email && 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-28')}>
         {state.kind === 'sent' ? (
-          <div className="tile rounded-[28px] p-10" role="status">
+          <div className="self-start" role="status">
             <h2 className="h2">Message sent.</h2>
             <p className="mt-4 text-lg muted">Thanks for writing. I read every message and reply when I can.</p>
-            <button className="btn btn-ghost mt-8" onClick={() => setState({ kind: 'idle' })}>Send another</button>
+            <button className="btn btn-ghost mt-8" onClick={() => { started.current = Date.now(); setState({ kind: 'idle' }) }}>Send another</button>
           </div>
         ) : (
-          <form onSubmit={submit} className="grid gap-5" noValidate={false} data-clarity-mask="true">
-            <div className="grid gap-5 sm:grid-cols-2">
-              <label className="field">Your name<input name="name" required maxLength={120} className="input" autoComplete="name" /></label>
-              <label className="field">Email<input name="email" type="email" required maxLength={200} className="input" autoComplete="email" /></label>
-            </div>
-            <div className="field">
-              <span id="contact-topic">What is it about?</span>
-              <RadioGroupChoiceCard name="topic" options={TOPICS} aria-labelledby="contact-topic" className="sm:grid-cols-2" />
-            </div>
-            <CharacterCountInputGroup label="Message" name="message" required minLength={10} rows={7} limit={MESSAGE_LIMIT} count={messageLength} value={message} onValueChange={setMessage} actionLabel={null} className="max-w-none" />
+          <form ref={form} onSubmit={submit} className="grid gap-9" noValidate data-clarity-mask="true">
+            <label className="field !gap-3 !text-[1rem]">Name<input {...field('name')} required maxLength={120} autoComplete="name" />{problem('name')}</label>
+            <label className="field !gap-3 !text-[1rem]">Email<input {...field('email')} type="email" inputMode="email" required maxLength={200} autoComplete="email" />{problem('email')}</label>
+            <label className="field !gap-3 !text-[1rem]">Message<textarea {...field('message')} required rows={6} dir="auto" value={message} onChange={(e) => setMessage(e.target.value)} className="input min-h-56 !rounded-[18px] !px-5 !py-4 !text-[1rem]" />{problem('message')}{messageLength(message) > MESSAGE_LIMIT - 500 && <span>{(MESSAGE_LIMIT - messageLength(message)).toLocaleString('en-US')} characters left</span>}</label>
             <label aria-hidden className="absolute left-[-9999px]">Leave empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
             <BotCheck ref={check} action="contact" onState={(req, t) => { setNeedCheck(req); setToken(t) }} />
-            {state.kind === 'error' && <p role="alert" className="text-[15px] text-red-500">{state.message}</p>}
-            <div><button className="btn btn-primary" disabled={state.kind === 'sending'}>{state.kind === 'sending' ? 'Sending…' : 'Send message'}</button></div>
+            {state.kind === 'error' && <p role="alert" className="text-[15px] text-[var(--bad)]">{state.message}</p>}
+            <div><button className="btn btn-primary btn-lg max-sm:w-full" disabled={state.kind === 'sending'}>{state.kind === 'sending' ? 'Sending…' : 'Send Message'}</button></div>
           </form>
         )}
-        <aside className="grid content-start gap-2">
-          <h2 className="mb-2 text-sm muted">Elsewhere</h2>
-          {s.socials.map((l) => <a key={l.url} href={l.url} target={l.url.startsWith('http') ? '_blank' : undefined} rel="noopener noreferrer" className="flex justify-between border-b hairline py-3 text-lg"><span>{l.label}</span><span className="muted">↗</span></a>)}
-        </aside>
+        {email && (
+          <aside className="self-start lg:pt-1">
+            <h2 className="h2 mb-6">Prefer email?</h2>
+            <CopyEmail email={email} large />
+          </aside>
+        )}
       </section>
     </>
   )

@@ -1,7 +1,7 @@
 import Lenis from 'lenis'
-import { AnimatePresence, motion, useReducedMotion } from 'motion/react'
 import { useEffect, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
+import { useMotionLevel } from '@/lib/appearance'
 import { prefersReducedMotion } from '@/lib/utils'
 
 let lenis: Lenis | null = null
@@ -11,8 +11,6 @@ export function SmoothScroll() {
   useEffect(() => {
     if (prefersReducedMotion() || matchMedia('(pointer: coarse)').matches) return
     lenis = new Lenis({ lerp: 0.16, wheelMultiplier: 1 }) // close behind the wheel, so it feels smooth but never late
-    // keep GSAP ScrollTrigger (if a page uses it) in step with the smoothed scroll
-    import('gsap/ScrollTrigger').then(({ ScrollTrigger }) => lenis?.on('scroll', ScrollTrigger.update)).catch(() => {})
     let raf = 0
     const loop = (t: number) => { lenis?.raf(t); raf = requestAnimationFrame(loop) }
     raf = requestAnimationFrame(loop)
@@ -23,24 +21,36 @@ export function SmoothScroll() {
 
 export function ScrollToTop() {
   const { pathname } = useLocation()
-  useEffect(() => { lenis ? lenis.scrollTo(0, { immediate: true }) : window.scrollTo(0, 0) }, [pathname])
+  useEffect(() => { lenis ? lenis.scrollTo(0, { immediate: true, force: true }) : window.scrollTo(0, 0) }, [pathname])
   return null
 }
 
-/** Page transition: outgoing page fades, a silver curtain sweeps, incoming page rises. */
-export function PageTransition({ children }: { children: ReactNode }) {
-  const loc = useLocation()
-  const reduce = useReducedMotion()
-  const key = loc.pathname.split('/').slice(0, 3).join('/')
-  if (reduce) return <>{children}</>
+const NOTES = ['Next idea!', 'Automate this!', 'Video ad', 'Poster', 'Call back!!', 'New ad!!', 'Free tools', 'Mazal tov!', 'Big idea', 'Marketing']
+const NOTE_COLORS = ['#ffd23f', '#ff86ad', '#6fc3ff', '#a4e57c', '#ffa552']
+/** Moving to another part of the site: sticky notes cover the screen for an instant and fly away from the new page. */
+export function NotesSweep() {
+  const { pathname } = useLocation(), { still } = useMotionLevel()
+  const area = pathname.split('/')[1], [from, setFrom] = useState(area), [run, setRun] = useState(0)
+  // Set while rendering, so the notes are there in the same frame as the new page
+  if (area !== from) { setFrom(area); if (!still) setRun((n) => n + 1) }
+  useEffect(() => { if (!run) return; const t = setTimeout(() => setRun(0), 1300); return () => clearTimeout(t) }, [run])
+  if (!run) return null
+  const cols = innerWidth < innerHeight ? 3 : 5, w = 100 / cols, side = innerWidth / cols, rows = Math.ceil(innerHeight / side) + 1
   return (
-    <AnimatePresence mode="wait" initial={false}>
-      <motion.div key={key} initial={{ opacity: 0, y: 18, filter: 'blur(6px)' }} animate={{ opacity: 1, y: 0, filter: 'blur(0px)' }} exit={{ opacity: 0, y: -10, filter: 'blur(4px)' }} transition={{ duration: 0.45, ease: [0.16, 1, 0.3, 1] }}>
-        {children}
-      </motion.div>
-    </AnimatePresence>
+    <div key={run} aria-hidden className="notes-sweep">
+      {Array.from({ length: cols * rows }, (_, i) => {
+        const x = i % cols - (cols - 1) / 2, y = Math.floor(i / cols) - (rows - 1) / 2, r = ((i * 7919) % 97) / 97, a = Math.atan2(y * side || .1, x * side || (r - .5)), far = Math.hypot(innerWidth, innerHeight) / 2 + side * 1.1, turn = (r - .5) * 26
+        return <i key={i} style={{ left: `${(i % cols) * w - w * .22}%`, top: Math.floor(i / cols) * side - side * .35, width: `${w * 1.44}%`, height: side * 1.44, ['--c' as string]: NOTE_COLORS[(i * 3 + Math.floor(i / cols)) % 5], ['--r' as string]: `${turn}deg`, ['--a' as string]: `${turn + (r - .5) * 150}deg`, ['--x' as string]: `${Math.round(Math.cos(a) * far)}px`, ['--y' as string]: `${Math.round(Math.sin(a) * far)}px`, ['--w' as string]: `${(.06 + (1 - Math.min(1, Math.hypot(x * side, y * side) / far)) * .16).toFixed(3)}s` }}>{NOTES[(i * 3) % NOTES.length]}</i>
+      })}
+    </div>
   )
 }
 
-/** The first-visit loading screen was removed in V2 (no forced loading screens); the hero's entrance replaces it. */
-export const introDelay = () => 0
+/** Page transition: the new page is there at once and settles into place. Nothing waits for the old one to leave. */
+export function PageTransition({ children }: { children: ReactNode }) {
+  const loc = useLocation(), area = loc.pathname.split('/')[1]
+  // When the sticky notes cover the change, the page itself stays still under them
+  const [seen, setSeen] = useState({ area, path: loc.pathname, swept: false })
+  if (seen.path !== loc.pathname) setSeen({ area, path: loc.pathname, swept: seen.area !== area })
+  return <div key={loc.pathname.split('/').slice(0, 3).join('/')} className={seen.swept ? 'page-still' : 'page-in'}>{children}</div>
+}

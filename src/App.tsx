@@ -3,14 +3,25 @@ import { logEvent } from '@/lib/analytics'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from '@/components/Footer'
 import { Nav } from '@/components/Nav'
-import { PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
+import { preloadStills } from '@/components/mind/Opening'
+import { NotesSweep, PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
 import { CursorLight, ScrollVars } from '@/components/fx'
+import { SiteSearch } from '@/components/SiteSearch'
 import { UniverseReturn } from '@/components/UniverseReturn'
 import { isEtsyHost } from '@/lib/etsyHost'
 import { SiteProvider, useSite } from '@/lib/site'
 import { analyticsPage, startAnalytics } from '@/lib/thirdParty'
 import Home from '@/pages/Home'
 import NotFound from '@/pages/NotFound'
+
+/** Once the first page has settled, the main pages' code is fetched quietly, so opening them feels instant. */
+function usePrefetch() {
+  useEffect(() => {
+    if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
+    const t = setTimeout(() => { for (const f of [() => import('@/pages/Tools'), () => import('@/pages/Studio'), () => import('@/pages/About'), () => import('@/pages/Contact'), () => import('@/pages/Simcha'), () => import('@/pages/Projects'), () => import('@/pages/ToolPage')]) f().catch(() => {}); preloadStills() }, 2500)
+    return () => clearTimeout(t)
+  }, [])
+}
 
 const About = lazy(() => import('@/pages/About'))
 const Projects = lazy(() => import('@/pages/Projects'))
@@ -26,7 +37,7 @@ const Timeline = lazy(() => import('@/pages/Timeline'))
 const Now = lazy(() => import('@/pages/Now'))
 const Contact = lazy(() => import('@/pages/Contact'))
 const Tools = lazy(() => import('@/pages/Tools'))
-const ToolPage = lazy(() => import('@/pages/Tools').then((m) => ({ default: m.ToolPage })))
+const ToolPage = lazy(() => import('@/pages/ToolPage'))
 const Universe = lazy(() => import('@/pages/Universe'))
 const Privacy = lazy(() => import('@/pages/Privacy'))
 const Account = lazy(() => import('@/pages/Account'))
@@ -39,6 +50,7 @@ const Admin = lazy(() => import('@/admin/AdminApp'))
 
 function PublicSite() {
   const loc = useLocation()
+  usePrefetch()
   useEffect(() => { logEvent('page') }, [loc.pathname])
   // Moving to another page puts keyboard and screen-reader focus at the start of its content (not on the old link)
   const firstRoute = useRef(true)
@@ -59,14 +71,17 @@ function PublicSite() {
           <feDisplacementMap in="SourceGraphic" in2="soft" scale="38" xChannelSelector="R" yChannelSelector="G" />
         </filter>
       </svg>
+      <NotesSweep />
       <SmoothScroll />
       <ScrollVars />
       <CursorLight />
       <ScrollToTop />
       {!bare && <Nav />}
+      {!bare && <SiteSearch />}
       <main id="main" tabIndex={-1} className="min-h-[70vh] outline-none">
-        <PageTransition>
-          <Suspense fallback={<div className="min-h-screen" />}>
+        {/* Suspense stays outside: the old page then remains until the new one is complete, and never a blank one in between */}
+        <Suspense fallback={<div className="min-h-screen" />}>
+          <PageTransition>
             <Routes location={loc}>
               <Route path="/" element={<Home />} />
               <Route path="/about" element={<About />} />
@@ -95,8 +110,8 @@ function PublicSite() {
               <Route path="/card" element={<Card />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </Suspense>
-        </PageTransition>
+          </PageTransition>
+        </Suspense>
       </main>
       {!immersive && <Footer />}
       {!immersive && <UniverseReturn />}

@@ -16,7 +16,9 @@ const SECTIONS: [string, string[]][] = [
     'Anything you type or add in the tools. They run entirely in your browser, and nothing you make is ever sent to the site.',
   ]],
   ['What you make in the tools', [
-    'Your countdowns, invitations, lists and photos stay only in the browser tab you made them in, and are erased when you close it. Someone using the same device afterwards can’t see them.',
+    'Your countdowns, lists and photos stay only in the browser tab you made them in, and are erased when you close it. Someone using the same device afterwards can’t see them.',
+    'Tools you mark as favorites are remembered on this device, only as a list of tool names. Unmark them and they are gone. The site search also runs in your browser, and what you type there is never sent anywhere.',
+    'An invitation you edit in Simcha Studio is kept on the device you made it on until you start over, so you don’t lose your work.',
     'When you share a countdown, invitation or card, the site makes a short link (like /s/abc1234) and saves what you shared and a preview picture of it, so the link looks right in WhatsApp and messages. Anyone with the link can open it. Uploaded photos are never included.',
   ]],
   ['If you sign in', [

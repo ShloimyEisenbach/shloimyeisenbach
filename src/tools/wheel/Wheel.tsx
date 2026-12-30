@@ -94,7 +94,7 @@ export default function Wheel() {
         <Group title="Wheel">
           <L label="Title"><input className="input" value={c.title} onChange={(e) => set('title', e.target.value)} /></L>
           <L label={`Entries, one per line (${names.length} on the wheel)`}><textarea className="input" rows={10} dir="auto" value={c.text} onChange={(e) => set('text', e.target.value)} /></L>
-          <div className="flex gap-2"><button className="btn btn-ghost btn-sm" onClick={() => set('text', c.text.split('\n').sort(() => Math.random() - 0.5).join('\n'))}>Shuffle</button><button className="btn btn-ghost btn-sm" onClick={() => set('text', [...new Set(c.text.split('\n').map((s) => s.trim()).filter(Boolean))].sort().join('\n'))}>Sort & remove duplicates</button></div>
+          <div className="flex flex-wrap gap-2"><button className="btn btn-ghost btn-sm" onClick={() => set('text', c.text.split('\n').sort(() => Math.random() - 0.5).join('\n'))}>Shuffle</button><button className="btn btn-ghost btn-sm" onClick={() => set('text', [...new Set(c.text.split('\n').map((s) => s.trim()).filter(Boolean))].sort().join('\n'))}>Sort & remove duplicates</button></div>
         </Group>
         <Group title="Options">
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.eliminate} onChange={(e) => set('eliminate', e.target.checked)} />Elimination mode — remove each winner</label>

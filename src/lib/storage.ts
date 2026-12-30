@@ -41,6 +41,18 @@ export const recentTools = {
   push(slug: string) { tab.set(RECENT, [slug, ...recentTools.get().filter((s) => s !== slug)].slice(0, 6)) },
 }
 
+/** Tools the visitor starred. Only the names of tools, kept on this device because they asked for it. */
+const FAV = 'favorite-tools'
+export const favoriteTools = {
+  get: () => local.get<string[]>(FAV, []),
+  has: (slug: string) => favoriteTools.get().includes(slug),
+  toggle(slug: string) {
+    const all = favoriteTools.get(), next = all.includes(slug) ? all.filter((s) => s !== slug) : [slug, ...all]
+    local.set(FAV, next)
+    return next
+  },
+}
+
 /** Older versions kept tool data on the device. Erase it so nobody else on this device can see it. */
 export function eraseOldDeviceData() {
   try {

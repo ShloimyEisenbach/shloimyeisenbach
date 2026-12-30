@@ -16,7 +16,7 @@ export default function Lab() {
   useMeta('The Lab', 'Experiments, interactive demos and ideas in progress.')
   return (
     <>
-      <PageHeader title="The Lab" lede="Experiments, interactive demos and ideas that are not ready yet — on purpose." />
+      <PageHeader art="notes" title="The Lab" lede="Experiments, interactive demos and ideas that are not ready yet — on purpose." />
       <section className="wrap">
         {!items.length ? <Empty title="The lab is empty" body="New experiments will show up here." /> : (
           <div className="grid gap-5 md:grid-cols-3">
@@ -50,7 +50,7 @@ export function LabItem() {
   const embed = toEmbedUrl(c.embed_url)
   return (
     <article className="wrap max-w-[1000px] pt-40">
-      <Link to="/lab" className="text-sm muted hover:text-[var(--fg)]">The Lab</Link>
+      <Link to="/lab" className="inline-block py-2 text-[15px] muted hover:text-[var(--fg)]">The Lab</Link>
       <h1 className="h1 mt-4">{c.title}</h1>
       <p className="lede mt-5">{c.excerpt}</p>
       {embed && <iframe src={embed} title={c.title} className="mt-12 aspect-video w-full rounded-[28px]" allow="fullscreen" loading="lazy" />}

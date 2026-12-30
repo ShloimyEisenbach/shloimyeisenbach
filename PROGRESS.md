@@ -61,3 +61,14 @@ Status of every requirement in the brief. ✅ built and tested · ☐ needs your
 - ✅ Admin → Appearance & Motion: section order/visibility, intensity, phones setting, background effects, particle density, accent + glow colours, headlines, laptop screen, project screenshots/videos, featured projects and tools, Universe destinations, live preview (desktop/phone), restore defaults
 - ✅ Performance: Three.js and below-the-fold sections load on demand, canvases and 3D pause off screen and in background tabs, reduced-motion visitors get a still layout, low-powered devices get lighter effects, no horizontal overflow on any route at 390px
 - ☐ Run `supabase/migrations/0010_v2_motion.sql` in Supabase (new homepage sections, timeline media, most-used tools). The site works without it; those three features switch on once it’s run.
+
+## V3: Simpler homepage and navigation
+
+- ✅ Homepage: hero, three destinations, featured tools, selected work, about, contact. The V2 scroll scenes are kept and switched off (Admin → Homepage & menu)
+- ✅ Homepage story “Clear my mind” (src/components/mind): a 3D head full of sticky notes that sorts itself with every scroll and turns into tools, invitations, film and one clear idea. Holds the hero, the three destinations and About. Switch: Admin → Homepage & menu → Sticky-note story. Reduced motion, data saver or no WebGL: the silver S and calm sections. Models: gzip in src/assets/mind/models.bin
+- ✅ V4 look: more space, larger and lighter type, a sculpted silver S (src/assets/art) and one silver object per tool (public/art, rendered in Blender)
+- ✅ Main menu of five; everything else in the footer. On phones, search and a full-screen menu sit at the top
+- ✅ Site search on every page (Ctrl/⌘ K): `src/lib/search.ts` ranks, `src/lib/searchWords.ts` holds the English, Hebrew and Yiddish words. Runs in the browser
+- ✅ Homepage, menus and search words are stored in `site_settings.data.home` (`src/lib/home.ts`), so there's no database change
+- ✅ Every tool count comes from `src/tools/count.ts`. Write `{tools}` in a text to show it
+- Built-in Simcha designs show ready pictures from `public/simcha/thumb/<slug>.webp`. A new or changed built-in design needs a new picture; without one it's drawn on the spot

@@ -192,7 +192,7 @@ export function Editor({ template: original, fonts, categories, admin, draftKey,
   return (
     <div className="simcha-editor grid min-h-0 gap-4 lg:h-[calc(100svh-7rem)] lg:grid-cols-[minmax(0,1fr)_400px]">
       <style>{`.simcha-editor [data-layer]:hover .simcha-hover{opacity:1!important}`}</style>
-      <section className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border hairline bg-[var(--surface)]">
+      <section className="simcha-stage flex min-h-0 flex-col overflow-hidden rounded-[24px] border hairline bg-[var(--surface)]">
         <div className="flex flex-wrap items-center gap-2 border-b hairline px-3 py-2">
           {header}
           <div className="ms-auto flex items-center gap-1">
@@ -225,18 +225,18 @@ export function Editor({ template: original, fonts, categories, admin, draftKey,
             <button className="underline" onClick={startOver}>Start over</button>
           </div>
         )}
-        <div ref={pane} className="relative grid h-[min(62svh,640px)] min-h-0 place-items-center bg-[repeating-conic-gradient(var(--surface-2)_0_25%,transparent_0_50%)] bg-[length:22px_22px] lg:h-auto lg:flex-1" onPointerDown={(e) => { if (e.target === e.currentTarget) setSel(null) }}>
+        <div ref={pane} className="simcha-pane relative grid h-[min(62svh,640px)] min-h-0 place-items-center bg-[repeating-conic-gradient(var(--surface-2)_0_25%,transparent_0_50%)] bg-[length:22px_22px] lg:h-auto lg:flex-1" onPointerDown={(e) => { if (e.target === e.currentTarget) setSel(null) }}>
           <div className="shadow-[0_24px_60px_-20px_rgb(0_0_0/0.45)]">
             <Design t={t} fonts={fonts} scale={scale} ui={{ selected: sel, canMoveLocked: !!admin, onSelect: select, onChange: (id, p, s) => patchLayer(id, p, s), onEdit: (id) => { select(id); setTimeout(() => document.getElementById('simcha-text')?.focus(), 50) } }} />
           </div>
         </div>
-        <p className="border-t hairline px-4 py-2 text-[12px] muted">{admin ? 'Tap an element to edit it, drag to move it, and use the blue handles to resize. Pink lines show when it is centred.' : 'Tap any text to change its words, font and colour. Things you add yourself can be dragged and resized.'}</p>
+        <p className="border-t hairline px-4 py-2 text-[12px] muted max-lg:hidden">{admin ? 'Tap an element to edit it, drag to move it, and use the blue handles to resize. Pink lines show when it is centred.' : 'Tap any text to change its words, font and colour. Things you add yourself can be dragged and resized.'}</p>
       </section>
 
       <aside className="flex min-h-0 flex-col overflow-hidden rounded-[24px] border hairline bg-[var(--surface)]">
         <div role="tablist" className="flex gap-1 border-b hairline p-2">
           {([...(admin ? [['template', 'Template']] : []), ['wording', 'Wording'], ['element', 'Selected'], ['background', 'Background']] as [Tab, string][]).map(([k, l]) => (
-            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('flex-1 rounded-xl px-2 py-2 text-[14px] transition-colors', tab === k ? 'bg-[var(--surface-2)] font-[600]' : 'muted hover:text-[var(--fg)]')}>{l}</button>
+            <button key={k} role="tab" aria-selected={tab === k} onClick={() => setTab(k)} className={cn('min-h-11 flex-1 rounded-xl px-2 py-2 text-[14px] transition-colors', tab === k ? 'bg-[var(--surface-2)] font-[600]' : 'muted hover:text-[var(--fg)]')}>{l}</button>
           ))}
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto p-4" data-lenis-prevent>
@@ -246,7 +246,7 @@ export function Editor({ template: original, fonts, categories, admin, draftKey,
             <div className="grid gap-3">
               {ordered.map((l) => (
                 <label key={l.id} className={cn('grid gap-1 rounded-2xl p-2 transition-colors', sel === l.id && 'bg-[var(--surface-2)]')}>
-                  <span className="text-[12px] font-medium muted">{l.label || 'Text'}</span>
+                  <span className="text-[13px] font-medium muted">{l.label || 'Text'}</span>
                   <textarea dir="auto" rows={Math.min(5, l.text.split('\n').length)} className="input !h-auto resize-y py-2 leading-snug" value={l.text}
                     onFocus={() => setSel(l.id)} onChange={(e) => patchLayer(l.id, { text: e.target.value }, soft('text' + l.id))} />
                 </label>

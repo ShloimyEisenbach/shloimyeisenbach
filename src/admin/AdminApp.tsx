@@ -12,7 +12,8 @@ import { Dashboard } from './Dashboard'
 import { ContentList, ContentEditor } from './Content'
 import { ProjectList, ProjectEditor } from './Projects'
 import { MediaLibrary } from './Media'
-import { TimelineAdmin, HomepageAdmin } from './Structure'
+import { TimelineAdmin } from './Structure'
+import { HomepageAdmin } from './Homepage'
 import { SettingsAdmin } from './Settings'
 import { AppearanceAdmin } from './Appearance'
 import { ToolsAdmin } from './ToolsAdmin'
@@ -31,7 +32,7 @@ import { SimchaAdmin, SimchaDesigner } from './SimchaAdmin'
 
 const NAV: [string, string][] = [
   ['Dashboard', '/admin'], ['Etsy', '/admin/etsy'], ['Target', '/admin/target'], ['Visitors', '/admin/visitors'], ['Users', '/admin/users'], ['Comments', '/admin/comments'], ['Security', '/admin/security'], ['Articles', '/admin/content/article'], ['Creative work', '/admin/content/creative'], ['Lab', '/admin/content/lab'], ['Currently', '/admin/content/now'],
-  ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Appearance & Motion', '/admin/appearance'], ['Homepage', '/admin/homepage'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Simcha Studio', '/admin/simcha'], ['Inbox', '/admin/inbox'],
+  ['Import videos', '/admin/import'], ['Projects', '/admin/projects'], ['Timeline', '/admin/timeline'], ['Media', '/admin/media'], ['Homepage & menu', '/admin/homepage'], ['Appearance & Motion', '/admin/appearance'], ['Links & card', '/admin/links'], ['Site settings', '/admin/settings'], ['Toolbox', '/admin/tools'], ['Simcha Studio', '/admin/simcha'], ['Inbox', '/admin/inbox'],
 ]
 
 export default function AdminApp() {

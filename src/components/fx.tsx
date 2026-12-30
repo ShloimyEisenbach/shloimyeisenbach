@@ -1,14 +1,8 @@
-import { animate, motion, motionValue, useInView, useReducedMotion } from 'motion/react'
+import { animate, motion, useInView, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useMotionLevel } from '@/lib/appearance'
 import { cn } from '@/lib/utils'
-
-/**
- * How visible the navigation logo is (0–1). On the homepage the hero name shrinks into the logo,
- * so the hero drives this; everywhere else it stays at 1.
- */
-export const navLogo = motionValue(1)
 
 /** True while the element is on (or near) the screen: used to pause canvases, videos and 3D. */
 export function useOnScreen<T extends Element>(ref: React.RefObject<T | null>, margin = '0px') {
@@ -48,31 +42,9 @@ export function CursorLight() {
   return <div ref={ref} aria-hidden className="cursor-light pointer-events-none fixed left-0 top-0 z-[1] h-[600px] w-[600px] rounded-full opacity-0 transition-opacity duration-700" />
 }
 
-/**
- * The ambient light behind everything. It shifts and cools as you scroll; the change is written onto this one
- * layer (not the whole page), so scrolling never makes the browser restyle every element.
- */
+/** The ambient light behind everything. It stands still, so animations above it stay cheap to draw. */
 export function ScrollVars() {
-  const { pathname } = useLocation()
-  const ref = useRef<HTMLDivElement>(null)
-  useEffect(() => {
-    const el = ref.current
-    if (!el || matchMedia('(pointer: coarse), (prefers-reduced-motion: reduce)').matches) return
-    let raf = 0
-    const set = () => {
-      raf = 0
-      const max = document.documentElement.scrollHeight - innerHeight
-      const p = max > 0 ? Math.min(1, scrollY / max) : 0
-      el.style.translate = `0 ${(-12 * p).toFixed(3)}vmax`
-      el.style.filter = `hue-rotate(${(40 * p).toFixed(1)}deg)`
-    }
-    const on = () => { if (!raf) raf = requestAnimationFrame(set) }
-    set()
-    addEventListener('scroll', on, { passive: true })
-    addEventListener('resize', on)
-    return () => { removeEventListener('scroll', on); removeEventListener('resize', on); cancelAnimationFrame(raf) }
-  }, [pathname])
-  return <div ref={ref} aria-hidden className="ambient" />
+  return <div aria-hidden className="ambient" />
 }
 
 /** Counts up to a real number when it scrolls into view. */

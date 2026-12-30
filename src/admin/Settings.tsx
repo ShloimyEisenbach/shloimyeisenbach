@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import type { NavItem, SiteSettings, SocialLink } from '@/lib/types'
+import type { SiteSettings, SocialLink } from '@/lib/types'
 import { seedBundle } from '@/lib/seed'
 import { IconTrash } from '@/components/Icons'
 import { db, must } from './api'
@@ -27,15 +27,19 @@ export function SettingsAdmin() {
   const set = <K extends keyof S>(k: K, v: S[K]) => setS((x) => ({ ...x!, [k]: v }))
   const save = async () => {
     setSaving(true)
-    try { await must(db().from('site_settings').upsert({ id: 1, data: s })); toast('Settings saved — live within two minutes') } catch (e) { toast((e as Error).message, 'error') } finally { setSaving(false) }
+    try {
+      // These parts belong to other admin pages: keep whatever they saved last
+      const row = await must(db().from('site_settings').select('data').eq('id', 1).maybeSingle())
+      const latest = ((row as { data?: object } | null)?.data ?? {}) as Partial<S>
+      const theirs = Object.fromEntries((['home', 'announcement', 'appearance', 'links_page', 'card'] as const).filter((k) => latest[k] !== undefined).map((k) => [k, latest[k]]))
+      await must(db().from('site_settings').upsert({ id: 1, data: { ...s, ...theirs } })); toast('Settings saved — live within two minutes') } catch (e) { toast((e as Error).message, 'error') } finally { setSaving(false) }
   }
   const socials = s.socials.map((x, i) => ({ ...x, id: String(i) }))
-  const nav = s.nav.map((x) => ({ ...x, id: x.path }))
   const a = s.analytics ?? {}
   return (
     <div className="grid gap-10">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div className="min-w-0"><h1 className="text-3xl font-[640] tracking-[-0.04em]">Site settings</h1><p className="muted">Your name, biography, links, navigation and colors.</p></div>
+        <div className="min-w-0"><h1 className="text-3xl font-[640] tracking-[-0.04em]">Site settings</h1><p className="muted">Your name, biography, links, accounts and analytics. The menu and announcement are under Homepage & menu.</p></div>
         <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save settings'}</button>
       </div>
       <section className="grid gap-5 md:grid-cols-2">
@@ -60,19 +64,6 @@ export function SettingsAdmin() {
             <input className="input sm:!w-40" placeholder="Label" value={l.label} onChange={(e) => set('socials', s.socials.map((x, i) => (String(i) === l.id ? { ...x, label: e.target.value } : x)))} />
             <input className="input col-start-1 row-start-2 sm:col-auto sm:row-auto" placeholder="https:// or mailto:" value={l.url} onChange={(e) => set('socials', s.socials.map((x, i) => (String(i) === l.id ? { ...x, url: e.target.value } : x)))} />
             <button className="btn-icon shrink-0 self-center" onClick={() => set('socials', s.socials.filter((_, i) => String(i) !== l.id))} aria-label="Remove link"><IconTrash /></button>
-          </div>
-        )} />
-      </section>
-      <section>
-        <h2 className="mb-1 text-lg font-[620]">Navigation</h2><p className="mb-3 text-sm muted">Drag to reorder the menu. Choose whether each item sits on the main bar or in the Explore menu (Universe and What’s new are always in Explore). Switch off items to hide them (the pages still work by link).</p>
-        <SortableList items={nav} onReorder={(n) => set('nav', n.map(({ id: _i, ...x }) => x as NavItem))} render={(n) => (
-          <div className="tile flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-xl px-3 py-2">
-            <input className="input !h-9 min-w-0 flex-1 sm:!w-44 sm:flex-none" value={n.label} onChange={(e) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, label: e.target.value } : x)))} aria-label="Menu label" />
-            <span className="order-3 basis-full text-xs muted sm:order-none sm:basis-auto sm:flex-1 sm:text-sm">{n.path}</span>
-            <select className="input !h-9 !w-auto" value={n.group ?? (['/projects', '/studio', '/tools', '/contact'].includes(n.path) ? 'main' : 'explore')} onChange={(e) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, group: e.target.value as 'main' | 'explore' } : x)))} aria-label="Where it shows">
-              <option value="main">Main bar</option><option value="explore">Explore menu</option>
-            </select>
-            <Toggle checked={n.enabled} onChange={(v) => set('nav', s.nav.map((x) => (x.path === n.path ? { ...x, enabled: v } : x)))} label="Show" />
           </div>
         )} />
       </section>
@@ -103,14 +94,6 @@ export function SettingsAdmin() {
           <Toggle checked={s.reviews_enabled !== false} onChange={(v) => set('reviews_enabled', v)} label="Star reviews on tools" />
           <Toggle checked={!!s.comments_hold} onChange={(v) => set('comments_hold', v)} label="Hold new comments and reviews until I approve them" />
           <p className="text-sm muted">Only signed-in visitors can post. Manage everything under Comments.</p>
-        </div>
-        <div className="tile grid gap-4 rounded-2xl p-5 md:col-span-2">
-          <h2 className="text-lg font-[620]">Announcement bar</h2>
-          <Toggle checked={s.announcement.enabled} onChange={(v) => set('announcement', { ...s.announcement, enabled: v })} label="Show at the top of the homepage" />
-          <div className="grid gap-4 md:grid-cols-2">
-            <Field label="Text"><input className="input" value={s.announcement.text} onChange={(e) => set('announcement', { ...s.announcement, text: e.target.value })} /></Field>
-            <Field label="Link"><input className="input" value={s.announcement.link} onChange={(e) => set('announcement', { ...s.announcement, link: e.target.value })} /></Field>
-          </div>
         </div>
         <Field label="Accent color" hint="Used for highlights. Silver keeps the original look."><div className="flex gap-2"><input type="color" className="input !w-16 shrink-0" value={s.accent} onChange={(e) => set('accent', e.target.value)} /><input className="input" value={s.accent} onChange={(e) => set('accent', e.target.value)} /></div></Field>
         <Field label="Media storage limit (MB)" hint="Uploads are refused above this. The free plan includes 1024 MB."><input type="number" min={50} max={1000} className="input" value={s.media_quota_mb ?? 800} onChange={(e) => set('media_quota_mb', Math.min(1000, Math.max(50, Number(e.target.value))))} /></Field>

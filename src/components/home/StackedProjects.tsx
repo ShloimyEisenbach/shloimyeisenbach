@@ -8,6 +8,7 @@ import { cn, formatDate } from '@/lib/utils'
 import { projectStatus, SectionHead } from '../Blocks'
 import { Cover } from '../Cover'
 import { useOnScreen } from '../fx'
+import { projectCover } from './media'
 import { Magnetic } from '../motion'
 
 function hue(seed: string) { let h = 0; for (const c of seed) h = (h * 31 + c.charCodeAt(0)) >>> 0; return h % 360 }
@@ -93,7 +94,7 @@ function Device({ p }: { p: Project }) {
   const on = useOnScreen(frame)
   const vid = isVideoFile(p.video_url) && !isDrive(p.video_url) ? p.video_url : null
   useEffect(() => { const v = video.current; if (!v) return; if (on) v.play().catch(() => {}); else v.pause() }, [on])
-  const shot = p.cover_url || p.gallery[0] || null
+  const shot = projectCover(p)
   let host = ''
   try { host = p.external_url ? new URL(p.external_url).host : '' } catch { /* */ }
   return (

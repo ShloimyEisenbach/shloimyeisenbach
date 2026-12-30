@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { supabaseConfig } from '@/lib/supabase'
+import { supabaseConfig } from '@/lib/supabaseConfig'
 import { BUILT_IN_FONTS, registerFonts, uploadedFamily } from './fonts'
 import { STARTER_CATEGORIES, STARTER_TEMPLATES } from './starters'
 import type { Category, FontDef, Lang, Layer, Template } from './types'

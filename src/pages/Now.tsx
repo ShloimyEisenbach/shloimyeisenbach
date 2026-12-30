@@ -13,7 +13,7 @@ export default function Now() {
   const updated = items.map((i) => i.updated_at || i.published_at || '').sort().pop()
   return (
     <>
-      <PageHeader title="Currently" lede="What has my attention this season. If we haven’t talked in a while, start here." />
+      <PageHeader art="notes" title="Currently" lede="What has my attention this season. If we haven’t talked in a while, start here." />
       <section className="wrap grid gap-x-12 gap-y-16 md:grid-cols-2">
         {GROUPS.map(([k, label]) => {
           const g = items.filter((i) => i.subtype === k)

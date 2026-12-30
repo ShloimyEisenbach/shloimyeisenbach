@@ -30,7 +30,7 @@ export default function ProjectDetail() {
   return (
     <article>
       <header className="wrap pb-12 pt-40">
-        <Link to="/projects" className="text-sm muted hover:text-[var(--fg)]">Projects</Link>
+        <Link to="/projects" className="inline-block py-2 text-[15px] muted hover:text-[var(--fg)]">Projects</Link>
         <RevealText as="h1" text={p.title} className="h1 mt-4 max-w-[18ch]" />
         <p className="lede mt-6 max-w-[48ch]">{p.summary}</p>
         <dl className="mt-10 grid gap-6 border-t hairline pt-6 sm:grid-cols-3">

@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils'
 import { TOOLS } from '@/tools/registry'
 import { db, must } from './api'
 import { MediaField } from './Media'
-import { HomepageAdmin } from './Structure'
 import { Field, Toggle, useToast } from './ui'
 
 const PLANET_NAME: Record<string, string> = { mercury: 'Mercury', venus: 'Venus', earth: 'Earth', mars: 'Mars', jupiter: 'Jupiter', saturn: 'Saturn', neptune: 'Neptune' }
@@ -74,9 +73,8 @@ export function AppearanceAdmin() {
           </div>
         </Card>
 
-        <Card title="Headlines" hint="Your name and the hero tagline are edited in the section list below (the Hero row). The tagline appears one sentence at a time.">
+        <Card title="Headlines" hint="The hero, menu and section headings are under Homepage & menu.">
           <Field label="About statement" hint="Lights up word by word. Leave empty to use the homepage introduction from Site settings."><textarea className="input" rows={2} value={a.about_statement} onChange={(e) => set('about_statement', e.target.value)} /></Field>
-          <Field label="Footer headline" hint="One line per row."><textarea className="input" rows={2} value={a.footer_headline} onChange={(e) => set('footer_headline', e.target.value)} /></Field>
           <div className="grid gap-4 sm:grid-cols-2">
             <Field label="Laptop showcase title"><input className="input" value={a.laptop_title} onChange={(e) => set('laptop_title', e.target.value)} /></Field>
             <Field label="Laptop showcase caption"><input className="input" value={a.laptop_caption} onChange={(e) => set('laptop_caption', e.target.value)} /></Field>
@@ -97,7 +95,6 @@ export function AppearanceAdmin() {
                 <input className="input !h-9" value={p.label} onChange={(e) => setPlanet(p.planet, { label: e.target.value })} aria-label={`${PLANET_NAME[p.planet]} label`} />
                 <select className="input !h-9" value={PAGES.some((x) => x.path === p.path) ? p.path : '__custom'} onChange={(e) => setPlanet(p.planet, { path: e.target.value === '__custom' ? p.path : e.target.value })} aria-label={`${PLANET_NAME[p.planet]} destination`}>
                   {PAGES.filter((x) => !['/links', '/card', '/universe'].includes(x.path)).map((x) => <option key={x.path} value={x.path}>{x.title} ({x.path})</option>)}
-                  <option value="/new">What’s new (/new)</option>
                   {!PAGES.some((x) => x.path === p.path) && <option value="__custom">{p.path}</option>}
                 </select>
                 <Toggle checked={p.enabled} onChange={(v) => setPlanet(p.planet, { enabled: v })} label="Show" />
@@ -112,7 +109,7 @@ export function AppearanceAdmin() {
         <section>
           <h2 className="mb-1 text-lg font-[620]">Homepage sections</h2>
           <p className="mb-4 text-sm muted">Order, visibility and headings. This list saves on its own.</p>
-          <div className="tile rounded-2xl p-4"><HomepageAdmin /></div>
+          <div className="tile rounded-2xl p-4"><h2 className="text-lg font-[620]">Homepage and menu</h2><p className="mt-1 text-sm muted">The hero, sections, menus and search words have their own page, with a preview before you publish.</p><Link to="/admin/homepage" className="btn btn-ghost mt-4">Open Homepage & menu</Link></div>
         </section>
       </div>
       <Preview appearance={a} accent={accent} />
@@ -172,7 +169,7 @@ function FeaturedProjects() {
     try { await must(db().from('projects').update(p).eq('id', id)); toast('Saved') } catch (e) { toast((e as Error).message, 'error') }
   }
   return (
-    <Card title="Projects on the homepage" hint="Featured projects become the stacking cards. Each card shows the screenshot in a device frame, or plays the demo video (MP4 or WebM, muted, only while on screen). Saved as you change them.">
+    <Card title="Projects on the homepage" hint="Featured projects show on the homepage unless you pick others under Homepage & menu. In the stacking cards scene, each one shows the screenshot in a device frame, or plays the demo video (MP4 or WebM, muted, only while on screen). Saved as you change them.">
       {!rows ? <p className="muted">Loading…</p> : !rows.length ? <p className="muted">No projects yet. <Link className="underline" to="/admin/projects/new">Add one</Link>.</p> : (
         <div className="grid gap-3">
           {rows.map((p) => (
@@ -205,7 +202,7 @@ function FeaturedTools() {
   }
   const isFeatured = (slug: string) => cfg?.get(slug)?.featured ?? ['countdown', 'invitation', 'pdf-studio', 'shabbos'].includes(slug)
   return (
-    <Card title="Featured tools" hint="Shown first in the homepage toolbox. More options under Toolbox. Saved as you change them.">
+    <Card title="Featured tools" hint="Shown first on the homepage unless you pick others under Homepage & menu. More options under Toolbox. Saved as you change them.">
       {!cfg ? <p className="muted">Loading…</p> : (
         <div className="flex flex-wrap gap-2">
           {TOOLS.map((t) => <button key={t.slug} className="chip" aria-pressed={isFeatured(t.slug)} onClick={() => toggle(t.slug, !isFeatured(t.slug))}>{t.glyph}&nbsp; {cfg.get(t.slug)?.title || t.title}</button>)}
