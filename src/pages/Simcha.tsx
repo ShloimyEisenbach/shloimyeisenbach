@@ -84,7 +84,7 @@ function Gallery() {
       {choosing ? (
         <section aria-label="Occasions" className="wrap pb-10">
           {drafts.length > 0 && (
-            <div className="mb-14">
+            <div className="mb-14" data-clarity-mask="true">
               <h2 className="mb-5 text-[clamp(1.4rem,2.2vw,1.75rem)] font-[610] tracking-[-0.03em]">Continue where you left off</h2>
               <ul className="flex gap-4 overflow-x-auto pb-4 [scrollbar-width:none]">{drafts.map(({ t }) => <li key={t.id} className="w-36 shrink-0 sm:w-44"><DesignLink t={t} fonts={fonts} live /></li>)}</ul>
             </div>
@@ -125,7 +125,7 @@ function Gallery() {
             <p className="sr-only" role="status">{list.length} designs</p>
             {list.length === 0 ? (
               <div className="py-12">
-                <p className="text-xl font-[580]">No designs match{q.trim() ? <> <bdi>“{q.trim()}”</bdi></> : ''} here yet.</p>
+                <p className="text-xl font-[580]">No designs match{q.trim() ? <> <bdi data-clarity-mask="true">“{q.trim()}”</bdi></> : ''} here yet.</p>
                 <button className="btn btn-ghost mt-5" onClick={() => { setQ(''); nav(to('all', 'all'), { replace: true }) }}>See all designs</button>
               </div>
             ) : (

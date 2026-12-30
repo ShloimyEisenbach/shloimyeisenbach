@@ -92,7 +92,7 @@ export default function Tools() {
         ))}
         {!list.length && (
           <div className="border-t hairline py-12">
-            <p className="text-xl font-[580]">{typed ? <>No tool matches <bdi>“{q.trim()}”</bdi>{cat !== 'all' && ` in ${CATEGORY_LABELS[cat]}`}.</> : 'No tools here yet.'}</p>
+            <p className="text-xl font-[580]">{typed ? <>No tool matches <bdi data-clarity-mask="true">“{q.trim()}”</bdi>{cat !== 'all' && ` in ${CATEGORY_LABELS[cat]}`}.</> : 'No tools here yet.'}</p>
             <div className="mt-5 flex flex-wrap gap-3">{cat !== 'all' && <button className="btn btn-ghost" onClick={() => setCat('all')}>Look in all categories</button>}<button className="btn btn-ghost" onClick={() => openSearch(q)}>Search the whole site</button></div>
           </div>
         )}

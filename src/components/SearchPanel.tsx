@@ -53,7 +53,7 @@ function Panel({ start, onClose }: { start: string; onClose: () => void }) {
   return (
     <motion.div className="no-print fixed inset-0 z-[210] flex flex-col sm:items-center sm:px-4 sm:pt-[11vh]" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.16 }}>
       <div aria-hidden className="absolute inset-0 bg-black/45 sm:backdrop-blur-md" onClick={onClose} />
-      <motion.div ref={dialog} role="dialog" aria-modal="true" aria-label="Search the site"
+      <motion.div ref={dialog} role="dialog" aria-modal="true" aria-label="Search the site" data-clarity-mask="true"
         className="relative flex h-[100dvh] w-full flex-col overflow-hidden bg-[var(--bg)] sm:h-auto sm:max-h-[72vh] sm:max-w-[680px] sm:rounded-[26px] sm:shadow-[0_40px_120px_-20px_rgb(0_0_0/0.6)] sm:ring-1 sm:ring-[var(--line)]"
         initial={{ y: -10, scale: 0.985 }} animate={{ y: 0, scale: 1 }} exit={{ y: -6, scale: 0.99 }} transition={{ duration: 0.22, ease: [0.16, 1, 0.3, 1] }}>
         <div className="flex shrink-0 items-center gap-3 border-b hairline px-4 pt-[env(safe-area-inset-top)] sm:px-6">
