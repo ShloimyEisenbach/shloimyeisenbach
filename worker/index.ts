@@ -7,6 +7,7 @@ import { onRequest as middleware } from '../functions/_middleware'
 import { onRequestGet as content } from '../functions/api/content'
 import { onRequestGet as config } from '../functions/api/config'
 import { onRequestPost as contact } from '../functions/api/contact'
+import { onRequestPost as rsvp } from '../functions/api/rsvp'
 import { onRequestPost as track } from '../functions/api/track'
 import { onRequestGet as sitemap } from '../functions/sitemap.xml'
 import { onRequestGet as youtube } from '../functions/api/youtube'
@@ -37,6 +38,7 @@ const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/content': { GET: content },
   '/api/config': { GET: config },
   '/api/contact': { POST: contact },
+  '/api/rsvp': { POST: rsvp },
   '/api/track': { POST: track },
   '/sitemap.xml': { GET: sitemap },
   '/api/youtube': { GET: youtube },

@@ -94,7 +94,7 @@ export function Seg<T extends string>({ value, options, onChange, label }: { val
 }
 
 /** Short link (/s/abc1234) with the creation's own preview picture; falls back to the full link if that fails. */
-async function makeShortLink(target: string, title: string, description: string, node: HTMLElement | null): Promise<string | null> {
+export async function makeShortLink(target: string, title: string, description: string, node: HTMLElement | null): Promise<string | null> {
   let image: string | undefined
   if (node) {
     try {

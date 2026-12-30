@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useDialog } from '@/lib/dialog'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import { AnimatePresence, motion } from 'motion/react'
 import { visitorClient } from '@/lib/account'
 import { supabaseConfig } from '@/lib/supabase'
@@ -85,7 +86,7 @@ export async function loadShare(id: string): Promise<Shared | null> {
 /** Share button for the editor: saves the design, makes a short link with a preview picture, and offers copy, WhatsApp and a QR code. */
 export function ShareDesign({ t, renderPreview, shareKey }: { t: Template; renderPreview: () => Promise<string | undefined>; shareKey: string }) {
   const [open, setOpen] = useState(false)
-  const [state, setState] = useState<{ busy: boolean; url?: string; error?: string }>({ busy: false })
+  const [state, setState] = useState<{ busy: boolean; url?: string; id?: string; error?: string }>({ busy: false })
   const [copied, setCopied] = useState(false)
   const uploaded = useRef(new Map<string, string>())
   const qr = useQrDataUrl(open && state.url ? state.url : '', { size: 800, ecl: 'L' })
@@ -100,7 +101,7 @@ export function ShareDesign({ t, renderPreview, shareKey }: { t: Template; rende
       const [id, image] = await Promise.all([saveShare(t, prev, uploaded.current), renderPreview()])
       try { localStorage.setItem(shareKey, id) } catch { /* */ }
       const url = (await shortLink(id, t.title, image)) ?? `${location.origin}/simcha/v/${id}`
-      setState({ busy: false, url })
+      setState({ busy: false, url, id })
     } catch (e) { setState({ busy: false, error: (e as Error).message }) }
   }
 
@@ -128,6 +129,7 @@ export function ShareDesign({ t, renderPreview, shareKey }: { t: Template; rende
                       {'share' in navigator && <button className="btn btn-ghost btn-sm" onClick={() => navigator.share({ title: t.title, url: state.url }).catch(() => {})}><IconShare width={16} />More</button>}
                       {qr && <button className="btn btn-ghost btn-sm" onClick={async () => downloadBlob(await dataUrlToBlob(qr), 'qr-code.png')}><IconQr width={16} />Download QR</button>}
                     </div>
+                    {state.id && <Link className="btn btn-primary mt-3 w-full" to={`/tools/rsvp?design=${state.id}&title=${encodeURIComponent(t.title.slice(0, 120))}`}>Let guests reply (RSVP)</Link>}
                     {qr && <img src={qr} alt="QR code for the share link" className="mx-auto mt-5 w-40 rounded-xl bg-white p-2" />}
                   </>
                 )}

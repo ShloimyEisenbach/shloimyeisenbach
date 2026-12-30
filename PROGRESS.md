@@ -72,3 +72,8 @@ Status of every requirement in the brief. ✅ built and tested · ☐ needs your
 - ✅ Homepage, menus and search words are stored in `site_settings.data.home` (`src/lib/home.ts`), so there's no database change
 - ✅ Every tool count comes from `src/tools/count.ts`. Write `{tools}` in a text to show it
 - Built-in Simcha designs show ready pictures from `public/simcha/thumb/<slug>.webp`. A new or changed built-in design needs a new picture; without one it's drawn on the spot
+
+## New free tools (December 30, 2026)
+- ✅ Guest Replies (RSVP): envelope that opens, replies in English, Hebrew and Yiddish, host's list with totals, spreadsheet and place cards
+- ✅ Bencher Maker, Shabbos Sheet, Place Cards & Table Signs, sharing eight designs drawn in `src/tools/print/art.ts`
+- ☐ Run `supabase/migrations/0029_rsvp.sql` in Supabase (RSVP only)
