@@ -90,6 +90,8 @@ export function HomepageAdmin() {
         </div>
 
         <Group title="Hero">
+          <Toggle checked={h.hero.scene === 'mind'} onChange={(v) => setHero({ scene: v ? 'mind' : 'sculpture' })} label="Sticky-note story" />
+          <p className="-mt-1 text-sm muted">The 3D mind that clears as people scroll. It shows the three destinations and About inside it, in a fixed order, while all three destinations are on. Off shows the silver S and separate sections.</p>
           <Field label="Headline"><input className="input" value={h.hero.headline} onChange={(e) => setHero({ headline: e.target.value })} /></Field>
           <Field label="Subtitle"><input className="input" value={h.hero.subtitle} onChange={(e) => setHero({ subtitle: e.target.value })} /></Field>
           <Field label="Description"><textarea className="input" rows={2} value={h.hero.description} onChange={(e) => setHero({ description: e.target.value })} /></Field>

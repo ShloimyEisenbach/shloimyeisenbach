@@ -65,6 +65,7 @@ Status of every requirement in the brief. ✅ built and tested · ☐ needs your
 ## V3: Simpler homepage and navigation
 
 - ✅ Homepage: hero, three destinations, featured tools, selected work, about, contact. The V2 scroll scenes are kept and switched off (Admin → Homepage & menu)
+- ✅ Homepage story “Clear my mind” (src/components/mind): a 3D head full of sticky notes that sorts itself with every scroll and turns into tools, invitations, film and one clear idea. Holds the hero, the three destinations and About. Switch: Admin → Homepage & menu → Sticky-note story. Reduced motion, data saver or no WebGL: the silver S and calm sections. Models: gzip in src/assets/mind/models.bin
 - ✅ V4 look: more space, larger and lighter type, a sculpted silver S (src/assets/art) and one silver object per tool (public/art, rendered in Blender)
 - ✅ Main menu of five; everything else in the footer. On phones, search and a full-screen menu sit at the top
 - ✅ Site search on every page (Ctrl/⌘ K): `src/lib/search.ts` ranks, `src/lib/searchWords.ts` holds the English, Hebrew and Yiddish words. Runs in the browser

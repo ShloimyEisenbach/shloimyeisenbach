@@ -18,7 +18,7 @@ export type SectionKey = (typeof MAIN_SECTIONS)[number] | (typeof EXTRA_SECTIONS
 export interface LayoutSection { key: SectionKey; enabled: boolean; title: string; subtitle: string }
 
 export interface HomeConfig {
-  hero: { headline: string; subtitle: string; description: string; primary: LinkButton; secondary: LinkButton }
+  hero: { /** What stands behind the opening: the sticky-note story (with the destinations and About inside it) or the silver S */ scene: 'mind' | 'sculpture'; headline: string; subtitle: string; description: string; primary: LinkButton; secondary: LinkButton }
   destinations: Destination[]
   sections: LayoutSection[]
   /** Slugs, in order. Empty = whatever is marked Featured. */
@@ -32,16 +32,17 @@ export interface HomeConfig {
 
 export const DEFAULT_HOME: HomeConfig = {
   hero: {
+    scene: 'mind',
     headline: 'Shloimy Eisenbach',
     subtitle: 'Entrepreneur. Creator. Problem Solver.',
-    description: 'I build businesses, create digital experiences, and develop free tools for everyday life.',
+    description: 'I build businesses, automate the busywork, market ideas with videos, ads and posters, and make free tools for everyday life.',
     primary: { label: 'Explore Free Tools', url: '/tools' },
     secondary: { label: 'View My Work', url: '/studio' },
   },
   destinations: [
     { key: 'tools', title: 'Free Tools', text: 'Useful tools for everyday life, business and celebrations.', button: 'Explore Tools', url: '/tools', image: null, enabled: true },
     { key: 'simcha', title: 'Simcha Studio', text: 'Create beautiful personalized invitations in English, Hebrew and Yiddish.', button: 'Create an Invitation', url: '/simcha', image: null, enabled: true },
-    { key: 'work', title: 'Creative Work', text: 'Explore my videos, designs and digital projects.', button: 'View My Work', url: '/studio', image: null, enabled: true },
+    { key: 'work', title: 'Creative Work', text: 'Videos, ads, posters, and ideas for marketing and automating a business.', button: 'View My Work', url: '/studio', image: null, enabled: true },
   ],
   sections: [
     { key: 'hero', enabled: true, title: '', subtitle: '' },
