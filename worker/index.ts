@@ -5,6 +5,7 @@
  */
 import { onRequest as middleware } from '../functions/_middleware'
 import { onRequestGet as content } from '../functions/api/content'
+import { onRequestGet as cover } from '../functions/api/cover'
 import { onRequestGet as config } from '../functions/api/config'
 import { onRequestPost as contact } from '../functions/api/contact'
 import { onRequestPost as track } from '../functions/api/track'
@@ -36,6 +37,7 @@ type Handler = (ctx: any) => Promise<Response> | Response
 const routes: Record<string, Partial<Record<string, Handler>>> = {
   '/api/content': { GET: content },
   '/api/config': { GET: config },
+  '/api/cover': { GET: cover },
   '/api/contact': { POST: contact },
   '/api/track': { POST: track },
   '/sitemap.xml': { GET: sitemap },

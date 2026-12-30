@@ -1,5 +1,25 @@
 try{var t=localStorage.getItem('se:theme');t=t?JSON.parse(t):(matchMedia('(prefers-color-scheme: light)').matches?'light':'dark');document.documentElement.dataset.theme=t}catch(e){}
 
+/* Asks for everything a main page opens with at once: its picture first, then its code and content, then its 3D scene. The list is written by vite.config.ts. */
+try {
+  (function () {
+    var page = JSON.parse(document.querySelector('meta[name=open]').content)[location.pathname.replace(/(.)\/$/, '$1')]
+    if (!page) return
+    var save = navigator.connection && navigator.connection.saveData, calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+    function ask(file, rel, as, low, media) {
+      var l = document.createElement('link'); l.rel = rel; if (as) l.as = as; if (media) l.media = media
+      if (rel === 'modulepreload' || as === 'fetch') l.crossOrigin = ''
+      l.setAttribute('fetchpriority', low ? 'low' : 'high'); l.href = '/' + file; document.head.appendChild(l)
+    }
+    var wide = '(min-width: 1024px), (min-aspect-ratio: 1.15)'
+    if (typeof page.picture === 'string') ask(page.picture, 'preload', 'image')
+    else ask(page.picture[matchMedia(wide).matches ? 1 : 0], 'preload', 'image')
+    page.code.forEach(function (f) { ask(f, 'modulepreload') })
+    if (!sessionStorage.getItem('se:bundle')) ask('api/content', 'preload', 'fetch')
+    if (!save && !calm) page.scene.forEach(function (f) { /\.bin$/.test(f) ? ask(f, 'preload', 'fetch', true) : ask(f, 'modulepreload', '', true) })
+  })()
+} catch (e) {}
+
 /*
  * In the first minute after a publish, parts of Cloudflare still serve the previous version, so a page can ask for
  * files that aren't there yet. Cloudflare then answers with the home page, which the browser keeps for a year in place of
