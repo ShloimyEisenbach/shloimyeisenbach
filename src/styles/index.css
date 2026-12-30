@@ -304,7 +304,7 @@ html.lenis, html.lenis body { height: auto; }
   .nav-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; color: var(--muted); transition: color .2s, background .2s; }
   .nav-btn:hover { color: var(--fg); background: var(--surface-2); }
 }
-.page-in { animation: page-in .5s var(--ease-out-expo); }
+.page-in { overflow-x: clip; animation: page-in .5s var(--ease-out-expo); }
 @keyframes page-in { from { opacity: 0; transform: translateY(36px) scale(.975); } }
 
 /* ───────────────────────── V4: room to breathe, silver objects ───────────────────────── */
@@ -483,7 +483,7 @@ html.lenis, html.lenis body { height: auto; }
     .arrive-word { animation: arrive-word linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
   }
 }
-@keyframes arrive { from { transform: perspective(900px) translateY(70px) rotateX(-46deg) scale(.86); } }
+@keyframes arrive { from { transform: perspective(900px) translateY(70px) rotateX(-46deg) scale(.8); } }
 @keyframes depart { to { scale: .9; rotate: x 24deg; } }
 @keyframes arrive-pop { from { transform: perspective(700px) translateY(26%) rotateY(-75deg) rotateZ(-14deg) scale(.45); } 70% { transform: perspective(700px) translateY(-5%) rotateY(8deg) rotateZ(2deg) scale(1.08); } }
 @keyframes arrive-word { from { transform: perspective(800px) translateY(60%) rotateX(-60deg); } }
