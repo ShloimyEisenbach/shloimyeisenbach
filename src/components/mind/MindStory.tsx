@@ -12,6 +12,7 @@ import { cn } from '@/lib/utils'
 import { GoTo } from '../Hero'
 import { coverOf } from '../home/media'
 import { IconArrow } from '../Icons'
+import { sharpness } from './Opening'
 import type { Hit, Mind } from './scene'
 
 const CARDS = ['sheva-brachos-2', 'bar-mitzvah-2', 'wedding-1', 'kiddush-1', 'baby-boy-1']
@@ -44,7 +45,7 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
   useEffect(() => {
     const el = root.current!, cv = canvas.current!, stage = cv.parentElement!, stops = [...el.querySelectorAll<HTMLElement>('.mind-stop')], head = document.querySelector<HTMLElement>('.site-head')
     const html = document.documentElement, dark = () => html.dataset.theme !== 'light'
-    let mind: Mind | null = null, left: (t: number, s: number) => number = () => 0, dead = false, asked = false, seen = true, going = false, raf = 0, last = 0, clock = 0, q = -1, slow = 0, shown = -1, dpr = Math.min(devicePixelRatio || 1, 1.75), mx = 0, my = 0, tx = 0, ty = 0
+    let mind: Mind | null = null, left: (t: number, s: number) => number = () => 0, dead = false, asked = false, seen = true, going = false, raf = 0, last = 0, clock = 0, q = -1, slow = 0, shown = -1, dpr = sharpness(innerWidth, innerHeight), mx = 0, my = 0, tx = 0, ty = 0
     const where = () => { const r = el.getBoundingClientRect(); return clamp(-r.top / Math.max(1, r.height - stage.clientHeight)) * 4 }
 
     // The words fade as the scene moves on, and the top menu takes the brightness of the room behind it
@@ -99,7 +100,9 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
       dead = true; clearTimeout(idle); clearTimeout(auto); cancelAnimationFrame(raf); io.disconnect(); theme.disconnect(); if (head) { delete head.dataset.theme; head.removeAttribute('data-over') }
       for (const e of FIRST) removeEventListener(e, go)
       removeEventListener('load', settle); removeEventListener('scroll', words); removeEventListener('resize', resize); el.removeEventListener('pointermove', move); el.removeEventListener('click', click); document.removeEventListener('visibilitychange', wake); cv.removeEventListener('webglcontextlost', lost)
-      mind?.dispose(); setOn(false)
+      // Cleaning up waits until the next page has settled
+      const old = mind; if (old) setTimeout(() => old.dispose(), 1500)
+      setOn(false)
     }
   }, [key])
 

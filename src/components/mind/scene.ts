@@ -125,6 +125,8 @@ export async function createMind(o: MindOptions) {
   const WIDE = [4.55, 3.55, 3.85, 3.45, 4.2], LOW = [8.2, 6.2, 5.6, 6.2, 7.2], DESK = [6.5, 5, 5.7, 5.4, 6.1]
   const frame = (i: number) => phone ? Math.max(WIDE[i] * H / W, LOW[i]) : Math.max(DESK[i], DESK[i] * 1.45 * H / W)
   const v = V(), near = (g: T.Object3D, x: number, y: number) => { g.getWorldPosition(v).project(cam); return Math.hypot((v.x + 1) / 2 * W - x, (1 - v.y) / 2 * H - y) }
+  // The graphics driver prepares the materials in the background, so the page stays responsive
+  await renderer.compileAsync(scene, cam)
   return {
     total: N,
     draw(s: number, t: number, mx: number, my: number) { at = s; pose(s, t, mx, my); renderer.render(scene, cam) },

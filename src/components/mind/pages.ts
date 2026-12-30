@@ -1,7 +1,7 @@
 import * as T from 'three'
 import modelsUrl from '@/assets/mind/models.bin?url'
 import { band, clamp, filmReel, filmTexture, invitationCard, lerp, loadModels, makeMats, model, rng, smoother, studio } from './kit'
-import { NOTE_TEXT, noteMesh } from './notes'
+import { NOTE_TEXT, noteMaterial, noteMesh } from './notes'
 
 /** The 3D opening of a page. Each kind shows what the page is about, in the materials of the homepage story. */
 export type Kind = 'tools' | 'simcha' | 'work' | 'about' | 'contact' | 'notes'
@@ -12,18 +12,36 @@ const TOOLS = ['wheel', 'timer', 'invitation', 'certificate', 'qr', 'collage', '
 const CARDS = ['wedding-1', 'baby-boy-1', 'bar-mitzvah-2', 'kiddush-1', 'sheva-brachos-2', 'wedding-2']
 const HEAD = [[1, -2.3], [1.08, -1.7], [1.5, -.95], [1.98, 0], [2.02, 1.1], [1.5, 2.05], [.45, 2.6], [-.6, 2.52], [-1.4, 2], [-1.8, 1.25], [-1.84, .75], [-1.74, .38], [-1.98, .02], [-2.36, -.38], [-2.26, -.53], [-1.92, -.6], [-2.03, -.8], [-1.9, -.94], [-1.98, -1.1], [-1.8, -1.27], [-1.88, -1.52], [-1.6, -1.84], [-.95, -1.82], [-.6, -2.05], [-.55, -2.5]]
 
-let models: ReturnType<typeof loadModels> | null = null
-export async function createPageScene(canvas: HTMLCanvasElement, kind: Kind, covers: string[], spare: string[]) {
-  const M = await (models ??= loadModels(modelsUrl).catch((e) => { models = null; throw e }))
+/**
+ * The 3D engine is started once and kept for the whole visit: moving to another page only swaps the objects, so nothing
+ * has to be compiled again while the page is animating.
+ */
+async function start() {
+  const models = await loadModels(modelsUrl), canvas = document.createElement('canvas')
   const renderer = new T.WebGLRenderer({ canvas, antialias: true, alpha: true, powerPreference: 'high-performance' })
-  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.setClearColor(0, 0)
-  const mats = makeMats(), scene = new T.Scene(), all = new T.Group(), cam = new T.PerspectiveCamera(40, 1, .05, 80), DIST = 8, r = rng(kind.length * 7 + 5)
-  scene.environment = studio(renderer); scene.add(all)
+  renderer.toneMapping = T.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.05; renderer.setClearColor(0, 0); renderer.autoClear = false
+  const mats = makeMats(), noteMat = noteMaterial(), env = studio(renderer)
+  // Softens the edges of the picture, inside the picture itself (a CSS mask would cost time on every frame)
+  const edge = { high: { value: .85 }, low: { value: .12 }, left: { value: new T.Vector2(-1, -.5) } }
+  const veil = new T.Scene(), fade = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({
+    uniforms: edge, transparent: true, depthTest: false, depthWrite: false, blending: T.CustomBlending, blendSrc: T.ZeroFactor, blendDst: T.SrcAlphaFactor, blendSrcAlpha: T.ZeroFactor, blendDstAlpha: T.SrcAlphaFactor,
+    vertexShader: 'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',
+    fragmentShader: 'varying vec2 u;uniform float high;uniform float low;uniform vec2 left;void main(){gl_FragColor=vec4(0.,0.,0.,(1.-smoothstep(high,1.,u.y))*smoothstep(0.,low,u.y)*smoothstep(left.x,left.y,u.x));}',
+  }))
+  fade.frustumCulled = false; veil.add(fade)
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); engine = null })
+  return { models, canvas, renderer, mats, noteMat, env, edge, veil }
+}
+let engine: ReturnType<typeof start> | null = null
+export async function createPageScene(kind: Kind, covers: string[], spare: string[]) {
+  const { models: M, canvas, renderer, mats, noteMat, env, edge, veil } = await (engine ??= start().catch((e) => { engine = null; throw e }))
+  const scene = new T.Scene(), all = new T.Group(), cam = new T.PerspectiveCamera(40, 1, .05, 80), DIST = 8, r = rng(kind.length * 7 + 5)
+  scene.environment = env; scene.add(all)
   const sun = new T.DirectionalLight('#ffffff', 1.6); sun.position.set(-4, 6, 8); scene.add(sun, new T.HemisphereLight('#dfe6ff', '#20222a', .5))
   const [FW, FH] = FRAME[kind], V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z)
 
   // Loose notes that circle the main object
-  const N = { tools: 26, simcha: 22, work: 24, about: 46, contact: 34, notes: 54 }[kind], { mesh, write } = noteMesh(N + 1), last = NOTE_TEXT.length - 1
+  const N = { tools: 26, simcha: 22, work: 24, about: 46, contact: 34, notes: 54 }[kind], { mesh, write } = noteMesh(N + 1, noteMat), last = NOTE_TEXT.length - 1
   const notes = Array.from({ length: N }, (_, i) => { write(i, i % last); mesh.setColorAt(i, new T.Color(COLORS[i % 5])); return { a: i / N * 6.283 * 3 + r() * .5, d: 1.9 + r() * 1.7, y: (r() - .5) * 1.5, s: .3 + r() * .22, w: r() * 6.28, v: .5 + r() * .5, ax: V(r() - .5, r() - .5, r() - .5).normalize() } })
   write(N, last); mesh.setColorAt(N, new T.Color(COLORS[0])); scene.add(mesh)
 
@@ -57,7 +75,7 @@ export async function createPageScene(canvas: HTMLCanvasElement, kind: Kind, cov
   }
 
   // The graphics driver prepares the materials in the background, so the page stays responsive
-  await renderer.compileAsync(scene, cam)
+  await Promise.all([renderer.compileAsync(scene, cam), renderer.compileAsync(veil, cam)])
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), pos = V(), sc = V()
   return {
     /** k: arrival, p: scrolled away, a: turn, t: seconds, mx and my: the pointer from -1 to 1 */
@@ -73,16 +91,20 @@ export async function createPageScene(canvas: HTMLCanvasElement, kind: Kind, cov
       // the note that stays is the subject of the contact page and is left out everywhere else
       const g = smoother(clamp(k * 1.6 - .6)); pos.set(.62 + (1 - g) * 5, -.62 - (1 - g) * 3 + p * 2, 1.1 + (1 - g) * 3 + p * 2.5); q.setFromEuler(e.set(Math.sin(t * .9) * .06 - p, Math.sin(t * .7) * .16 + (1 - g) * 5, -.09 + (1 - g) * 2)); sc.setScalar(kind === 'contact' ? 1.75 : 0)
       mesh.setMatrixAt(N, m.compose(pos, q, sc)); mesh.instanceMatrix.needsUpdate = true
-      cam.position.set(0, .15, DIST); cam.lookAt(0, 0, 0); renderer.render(scene, cam)
+      cam.position.set(0, .15, DIST); cam.lookAt(0, 0, 0); renderer.clear(); renderer.render(scene, cam); renderer.render(veil, cam)
     },
-    size(w: number, h: number, dpr: number) {
+    /** part: how much of the width, from the right, belongs to the object. The rest lies behind the words. */
+    size(w: number, h: number, dpr: number, part: number) {
       renderer.setPixelRatio(dpr); renderer.setSize(w, h, false)
-      cam.aspect = w / h; cam.fov = Math.atan(Math.max(FH, FW * h / w) / 2 / DIST) * 360 / Math.PI; cam.updateProjectionMatrix()
+      cam.aspect = w / h; cam.fov = Math.atan(Math.max(FH, FW * h / (w * part)) * (part < 1 ? 1.1 : 1) / 2 / DIST) * 360 / Math.PI
+      cam.setViewOffset(w, h, -w * (1 - part) / 2, 0, w, h)
+      edge.high.value = 1 - 74 / h; if (part < 1) edge.left.value.set(.2, .4); else edge.left.value.set(-1, -.5)
     },
+    canvas,
     dispose() {
-      const shared = new Set(Object.values(M).flat().map((x) => x.g))
-      scene.traverse((g) => { if (g instanceof T.Mesh) { if (!shared.has(g.geometry)) g.geometry.dispose(); for (const x of [g.material].flat() as T.MeshStandardMaterial[]) { x.map?.dispose(); x.dispose() } } })
-      mesh.dispose(); scene.environment?.dispose(); renderer.dispose(); renderer.forceContextLoss()
+      const keep = new Set<unknown>([...Object.values(M).flat().map((x) => x.g), ...Object.values(mats), noteMat])
+      scene.traverse((g) => { if (g instanceof T.Mesh) { if (!keep.has(g.geometry)) g.geometry.dispose(); for (const x of [g.material].flat() as T.MeshStandardMaterial[]) if (!keep.has(x)) { x.map?.dispose(); x.dispose() } } })
+      mesh.dispose(); canvas.remove()
     },
   }
 }

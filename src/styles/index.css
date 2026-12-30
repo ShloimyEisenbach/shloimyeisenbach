@@ -305,6 +305,7 @@ html.lenis, html.lenis body { height: auto; }
   .nav-btn:hover { color: var(--fg); background: var(--surface-2); }
 }
 .page-in { overflow-x: clip; animation: page-in .5s var(--ease-out-expo); }
+.page-still { overflow-x: clip; }
 @keyframes page-in { from { opacity: 0; transform: translateY(36px) scale(.975); } }
 
 /* ───────────────────────── V4: room to breathe, silver objects ───────────────────────── */
@@ -454,16 +455,20 @@ html.lenis, html.lenis body { height: auto; }
 .opening { position: relative; }
 .opening-art { position: relative; height: clamp(18rem, 57svh, 35rem); touch-action: pan-y; cursor: grab; }
 .opening-art:active { cursor: grabbing; }
-.opening-art { mask-image: linear-gradient(transparent .75rem, #000 6.2rem, #000 86%, transparent); }
-.opening-art canvas, .opening-art img { position: absolute; inset: 1.6rem 0 0; width: 100%; height: calc(100% - 1.6rem); transition: opacity .45s; }
-.opening-art canvas { opacity: 0; }
-.opening-art img { object-fit: contain; }
-.opening-art[data-on] canvas { opacity: 1; }
+.opening-3d, .opening-art img { position: absolute; inset: 1.6rem 0 0; width: 100%; height: calc(100% - 1.6rem); transition: opacity .45s; }
+.opening-3d { opacity: 0; }
+.opening-3d canvas { display: block; width: 100%; height: 100%; }
+.opening-art img { object-fit: contain; mask-image: linear-gradient(transparent, #000 4.6rem, #000 88%, transparent); }
+.opening-art[data-on] .opening-3d { opacity: 1; }
 .opening-art[data-on] img { opacity: 0; }
+@media (prefers-reduced-motion: no-preference) { .opening-art { animation: art-in 1s var(--ease-out-expo) .25s backwards; } }
+@keyframes art-in { from { transform: translateY(12%) scale(.82) rotate(-3deg); } }
 .opening-words { position: relative; padding-top: .75rem; padding-bottom: 2.5rem; }
 @media (min-width: 1024px) {
   .opening { display: flex; align-items: center; min-height: min(92svh, 54rem); overflow: clip; }
-  .opening-art { position: absolute; inset: 0 0 0 auto; width: 60%; height: auto; mask-image: linear-gradient(transparent 1rem, #000 6rem, #000 90%, transparent); }
+  /* The scene runs across the whole page, so nothing is cut off; its subject stands in the right part */
+  .opening-art { position: absolute; inset: 0; height: auto; }
+  .opening-art img { inset-inline: auto 0; width: 60%; scale: .909; }
   .opening-words { padding-block: 8rem 4rem; pointer-events: none; }
   .opening-words > * { max-width: 39%; pointer-events: auto; }
 }
@@ -471,19 +476,21 @@ html.lenis, html.lenis body { height: auto; }
 /* Notes cover the screen for a moment and fly off the new page. They never block a tap. */
 @font-face { font-family: "Mind Latin"; src: url("../assets/mind/caveat.woff2") format("woff2"); font-weight: 700; font-display: swap; }
 .notes-sweep { position: fixed; inset: 0; z-index: 250; overflow: clip; pointer-events: none; perspective: 900px; }
-.notes-sweep i { position: absolute; display: grid; place-items: center; padding: 8%; text-align: center; font: 700 clamp(1.3rem, 2.6vmax, 2.3rem)/.9 "Mind Latin", cursive; color: #1d1c22; background: linear-gradient(rgb(0 0 0 / .13), transparent 17%), var(--c); box-shadow: 0 10px 24px rgb(0 0 0 / .28); animation: note-off .62s cubic-bezier(.55, 0, .9, .45) var(--w) both; will-change: transform; }
-@keyframes note-off { from { transform: rotate(var(--r)); } 18% { transform: rotate(var(--r)) scale(1.05); } to { transform: translate3d(var(--x), var(--y), 420px) rotateX(var(--a)) rotateY(var(--a)) rotate(var(--r)); } }
+.notes-sweep i { position: absolute; display: grid; place-items: center; padding: 8%; text-align: center; font: 700 clamp(1.3rem, 2.6vmax, 2.3rem)/.9 "Mind Latin", cursive; color: #1d1c22; background: linear-gradient(rgb(0 0 0 / .13), transparent 17%), var(--c); box-shadow: 0 4px 9px rgb(0 0 0 / .25); animation: note-off .62s cubic-bezier(.55, 0, .9, .45) var(--w) both; will-change: transform; }
+@keyframes note-off { from { transform: rotate(var(--r)); } 18% { transform: rotate(var(--r)) scale(1.05); } to { transform: translate3d(var(--x), var(--y), 260px) rotateX(var(--a)) rotateY(var(--a)) rotate(var(--r)); } }
 
 /* Things stand up out of the page as they scroll in, and lean back as they leave */
 @media (prefers-reduced-motion: no-preference) {
   @supports (animation-timeline: view()) {
     .arrive { animation: arrive linear both, depart linear both; animation-timeline: view(), view(); animation-range: entry 0% entry 90%, exit 10% exit 100%; transform-origin: 50% 100%; }
     .arrive-grid > .arrive:nth-child(even) { animation-range: entry 0% entry 115%, exit 10% exit 100%; }
+    .arrive-tall { animation-name: arrive-tall, depart; transform-origin: 50% 0; }
     .arrive-pop { animation: arrive-pop linear both; animation-timeline: view(); animation-range: entry 15% cover 34%; }
     .arrive-word { animation: arrive-word linear both; animation-timeline: view(); animation-range: entry 0% cover 22%; }
   }
 }
-@keyframes arrive { from { transform: perspective(900px) translateY(70px) rotateX(-46deg) scale(.8); } }
+@keyframes arrive { from { transform: perspective(900px) translateY(60px) rotateX(40deg) scale(.86); } }
+@keyframes arrive-tall { from { transform: perspective(1400px) translateY(48px) rotateX(12deg) scale(.92); } }
 @keyframes depart { to { scale: .9; rotate: x 24deg; } }
 @keyframes arrive-pop { from { transform: perspective(700px) translateY(26%) rotateY(-75deg) rotateZ(-14deg) scale(.45); } 70% { transform: perspective(700px) translateY(-5%) rotateY(8deg) rotateZ(2deg) scale(1.08); } }
-@keyframes arrive-word { from { transform: perspective(800px) translateY(60%) rotateX(-60deg); } }
+@keyframes arrive-word { from { transform: perspective(800px) translateY(60%) rotateX(60deg); } }

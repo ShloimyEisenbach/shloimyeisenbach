@@ -28,7 +28,7 @@ export function RevealText({ text, as: Tag = 'h2', className, delay = 0 }: { tex
 export function Reveal({ children, className, delay = 0, y = 24 }: { children: ReactNode; className?: string; delay?: number; y?: number }) {
   const reduce = useReducedMotion()
   return (
-    <motion.div className={className} initial={reduce ? false : { opacity: 0, y: y * 2.4, rotateX: -26, scale: 0.94, transformPerspective: 1100 }} whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }} viewport={{ once: true, margin: '0px 0px -10% 0px' }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay }}>
+    <motion.div className={className} initial={reduce ? false : { opacity: 0, y: y * 2.4, rotateX: 20, scale: 0.94, transformPerspective: 1100 }} whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }} viewport={{ once: true, margin: '0px 0px -10% 0px' }} transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1], delay }}>
       {children}
     </motion.div>
   )
@@ -86,7 +86,7 @@ export function RiseIn({ children, className, i = 0, style }: { children: ReactN
   const reduce = useReducedMotion()
   return (
     <motion.div className={className} style={style}
-      initial={reduce ? false : { opacity: 0, y: 70, rotateX: -34, scale: 0.9, transformPerspective: 1000 }}
+      initial={reduce ? false : { opacity: 0, y: 70, rotateX: 26, scale: 0.9, transformPerspective: 1000 }}
       whileInView={{ opacity: 1, y: 0, rotateX: 0, scale: 1 }}
       viewport={{ once: true, margin: '0px 0px -8% 0px' }}
       transition={{ duration: 1, ease: [0.16, 1, 0.3, 1], delay: (i % 6) * 0.07 }}>

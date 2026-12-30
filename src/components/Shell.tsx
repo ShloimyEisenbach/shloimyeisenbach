@@ -48,6 +48,9 @@ export function NotesSweep() {
 
 /** Page transition: the new page is there at once and settles into place. Nothing waits for the old one to leave. */
 export function PageTransition({ children }: { children: ReactNode }) {
-  const loc = useLocation()
-  return <div key={loc.pathname.split('/').slice(0, 3).join('/')} className="page-in">{children}</div>
+  const loc = useLocation(), area = loc.pathname.split('/')[1]
+  // When the sticky notes cover the change, the page itself stays still under them
+  const [seen, setSeen] = useState({ area, path: loc.pathname, swept: false })
+  if (seen.path !== loc.pathname) setSeen({ area, path: loc.pathname, swept: seen.area !== area })
+  return <div key={loc.pathname.split('/').slice(0, 3).join('/')} className={seen.swept ? 'page-still' : 'page-in'}>{children}</div>
 }

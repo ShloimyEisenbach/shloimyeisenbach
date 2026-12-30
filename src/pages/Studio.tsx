@@ -42,7 +42,7 @@ export default function Studio() {
             <AnimatePresence>
               {list.map((c, i) => (
                 <motion.figure layout key={c.id} initial={{ opacity: 0 }} whileInView={{ opacity: 1 }} viewport={{ once: true, margin: '0px 0px -6% 0px' }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: (i % 3) * 0.06 }} className="group relative mb-14 break-inside-avoid md:mb-20">
-                  <Link to={`/studio/${c.slug}`} className="arrive block">
+                  <Link to={`/studio/${c.slug}`} className="arrive arrive-tall block">
                     <div className={cn('relative overflow-hidden rounded-[26px] md:rounded-[32px]', isVertical(c) ? 'aspect-[9/16]' : isVideo(c) ? 'aspect-video' : coverOf(c) ? 'min-h-48' : ASPECTS[i % ASPECTS.length])}><Cover src={coverOf(c)} seed={c.slug} alt={c.title} className="transition-transform duration-[1.2s] group-hover:scale-[1.04]" />{isVideo(c) && <span aria-hidden className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md ring-1 ring-white/30 transition-transform duration-500 group-hover:scale-110"><IconPlay width={24} height={24} /></span>}</div>
                     <figcaption className="pt-5">
                       <div dir="auto" className="text-left text-[1.375rem] font-[540] leading-[1.25] tracking-[-0.03em]">{c.title}</div>
