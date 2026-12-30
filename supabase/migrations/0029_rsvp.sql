@@ -64,7 +64,9 @@ begin
     else
       -- One at a time per event, so the limit holds when many replies arrive together
       perform 1 from rsvp_events where id = new.event_id for no key update;
-      if (select count(*) from rsvp_replies where event_id = new.event_id) >= 3000 then
+      -- A guest changing an earlier reply is not a new one
+      if not exists (select 1 from rsvp_replies where event_id = new.event_id and edit_key = new.edit_key)
+         and (select count(*) from rsvp_replies where event_id = new.event_id) >= 3000 then
         raise exception 'This event has reached its limit of replies.';
       end if;
     end if;
@@ -90,11 +92,12 @@ grant execute on function public.get_rsvp_event(uuid) to anon, authenticated, se
 -- A guest's reply. Only the site's own server calls this, after its checks. The same key changes the same reply.
 create or replace function public.submit_rsvp(p_event uuid, p_key text, p_name text, p_status text, p_men int, p_women int, p_children int, p_phone text, p_note text, p_ip_hash text)
 returns jsonb language plpgsql security definer set search_path = public as $$
-declare v_closed boolean;
+declare v_closed boolean; v_until text;
 begin
-  select closed into v_closed from rsvp_events where id = p_event;
+  select closed, details->>'until' into v_closed, v_until from rsvp_events where id = p_event;
   if not found then return jsonb_build_object('ok', false, 'error', 'gone'); end if;
-  if v_closed then return jsonb_build_object('ok', false, 'error', 'closed'); end if;
+  -- The last day to reply is over once it has ended everywhere; the guest's page goes by the guest's own clock
+  if v_closed or (v_until ~ '^\d{4}-\d{2}-\d{2}$' and to_char(now() at time zone 'Etc/GMT+12', 'YYYY-MM-DD') > v_until) then return jsonb_build_object('ok', false, 'error', 'closed'); end if;
   if (select count(*) from rsvp_replies where ip_hash = p_ip_hash and updated_at > now() - interval '1 hour') >= 40 then
     return jsonb_build_object('ok', false, 'error', 'busy');
   end if;

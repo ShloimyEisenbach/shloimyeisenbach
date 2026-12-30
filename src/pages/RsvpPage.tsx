@@ -88,6 +88,7 @@ function ReplyForm({ e }: { e: RsvpEvent }) {
 
   const send = async (ev: FormEvent) => {
     ev.preventDefault(); if (busy || !f.status) return
+    if (pastDeadline(i.until)) return setError(s.closed) // the day can end while the form is open
     setBusy(true); setError('')
     try {
       keepMine(e.id, mine) // the key is safe before sending, so a lost answer can still be changed and never counts twice
