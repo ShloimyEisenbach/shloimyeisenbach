@@ -22,7 +22,7 @@
   --accent: #c9ccd1;
   --bg: #ffffff;
   --fg: #1d1d1f;
-  --muted: #6e6e73;
+  --muted: #636368;
   --faint: #a1a1a6;
   --line: rgb(0 0 0 / 0.09);
   --surface: rgb(0 0 0 / 0.028);
@@ -46,6 +46,7 @@
 
 button:not(:disabled), [role="button"], summary, label:has(> input[type="checkbox"]), select { cursor: pointer; }
 button:disabled { cursor: not-allowed; }
+html { scroll-padding-top: 5.5rem; scroll-padding-bottom: 6.5rem; }
 html { background: var(--bg); color: var(--fg); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
 body { font-family: var(--font-sans); font-feature-settings: "ss01", "cv11"; min-height: 100dvh; overflow-x: hidden; }
 ::selection { background: var(--fg); color: var(--bg); }
@@ -60,6 +61,7 @@ html.lenis, html.lenis body { height: auto; }
   .h1 { font-size: clamp(2.6rem, 6.4vw, 5.6rem); font-weight: 620; letter-spacing: -0.045em; line-height: 0.95; }
   .h2 { font-size: clamp(1.9rem, 3.8vw, 3.25rem); font-weight: 600; letter-spacing: -0.035em; line-height: 1.02; }
   .h3 { font-size: clamp(1.25rem, 1.8vw, 1.6rem); font-weight: 590; letter-spacing: -0.02em; line-height: 1.15; }
+  p, .lede { text-wrap: pretty; }
   .lede { font-size: clamp(1.15rem, 1.6vw, 1.45rem); line-height: 1.45; color: var(--muted); letter-spacing: -0.012em; max-width: 38ch; }
   .muted { color: var(--muted); }
   .chrome-text { background: var(--chrome); background-size: 220% 100%; -webkit-background-clip: text; background-clip: text; color: transparent; }
@@ -241,7 +243,8 @@ html.lenis, html.lenis body { height: auto; }
 @media print { .ambient { display: none; } }
 
 /* ───────────────────────── V2: cinematic layer ───────────────────────── */
-:root { --accent-2: #8fa3c7; }
+:root { --accent-2: #8fa3c7; --nav-shown: 4.7rem; --bad: #c4271b; }
+[data-theme="dark"] { --bad: #ff7a6e; }
 
 /* The ambient light shifts and cools as the page scrolls */
 /* (the scroll-linked shift is written straight onto the .ambient layer by ScrollVars) */
@@ -296,3 +299,74 @@ html.lenis, html.lenis body { height: auto; }
 }
 /* Sections that are always dark (space): keep the bright chrome in light mode too */
 .on-dark { --chrome: linear-gradient(100deg, #ffffff 0%, #8b9099 20%, #f4f5f7 38%, #5f636b 56%, #e6e8eb 74%, #9ea3ab 100%); --fg: #f5f5f7; --muted: #8e8e93; }
+
+/* ───────────────────────── V3: simpler homepage, menus ───────────────────────── */
+@layer components {
+  .nav-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 2.75rem; height: 2.75rem; border-radius: 999px; color: var(--muted); transition: color .2s, background .2s; }
+  .nav-btn:hover { color: var(--fg); background: var(--surface-2); }
+  .dock-item { display: flex; width: 100%; min-height: 3.4rem; flex-direction: column; align-items: center; justify-content: center; gap: .2rem; border-radius: 20px; font-size: 11.5px; font-weight: 550; letter-spacing: -.005em; color: var(--muted); -webkit-tap-highlight-color: transparent; }
+  .dock-item span { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .dock-item.active { color: var(--fg); background: var(--surface-2); }
+  .dock-item:active { background: var(--surface-2); }
+  /* Text and content scroll under the bars, so they are more solid than other glass */
+  header .glass, .dock.glass { background: color-mix(in srgb, var(--bg) 78%, transparent); }
+}
+.page-in { animation: page-in .28s var(--ease-out-expo); }
+@keyframes page-in { from { opacity: 0; transform: translateY(8px); } }
+
+/* The three destinations: one object on wide screens, three on phones */
+.dest { position: relative; overflow: hidden; border-radius: 26px; background: var(--d-bg); color: var(--d-fg); }
+.dest-link { display: flex; height: 100%; min-height: 25rem; flex-direction: column; outline-offset: -5px; border-radius: inherit; }
+.dest-link:focus-visible { outline-color: var(--d-fg); border-radius: inherit; }
+.dest-art { position: relative; display: block; flex: 1; min-height: 13.5rem; margin-top: 1.25rem; }
+.dest-cta { display: inline-flex; align-items: center; gap: .6rem; height: 2.85rem; margin-top: 1.25rem; padding-inline: 1.3rem; border-radius: 999px; font-size: .95rem; font-weight: 570; letter-spacing: -.01em; background: var(--d-fg); color: var(--d-on); }
+.dest-tools { --d-bg: linear-gradient(170deg, #f1f2f4, #cfd3d9); --d-fg: #131416; --d-muted: #44474d; --d-on: #fff; }
+.dest-simcha { --d-bg: linear-gradient(170deg, #f4ead5, #e2cda1); --d-fg: #1a2440; --d-muted: #4b4a48; --d-on: #fbf3e0; }
+.dest-work { --d-bg: #0c0d10; --d-fg: #f5f5f7; --d-muted: #b3b6bd; --d-on: #0c0d10; }
+[data-theme="dark"] .dest-tools { --d-bg: linear-gradient(170deg, #26282d, #131417); --d-fg: #f5f5f7; --d-muted: #b3b6bd; --d-on: #131417; }
+[data-theme="dark"] .dest-simcha { --d-bg: linear-gradient(170deg, #1a294b, #0e1730); --d-fg: #f7eed9; --d-muted: #c3bfb6; --d-on: #14203d; }
+@media (min-width: 1024px) {
+  .dest { border-radius: 0; }
+  .dest-link { min-height: clamp(30rem, 66svh, 37rem); }
+  .dest-art { min-height: 17rem; }
+}
+
+.art-wheel { position: absolute; right: -14%; top: 2%; width: min(78%, 23rem); aspect-ratio: 1; filter: drop-shadow(0 24px 40px rgb(0 0 0 / .3)); }
+.art-spin { animation: art-spin 60s linear infinite; }
+.dest-link:hover .art-spin { animation-duration: 60s; }
+@keyframes art-spin { to { transform: rotate(360deg); } }
+.art-pointer { position: absolute; left: 50%; top: -9px; margin-left: -10px; border: 10px solid transparent; border-top: 18px solid var(--d-fg); border-bottom: 0; }
+.art-qr { position: absolute; left: 1.5rem; top: .5rem; width: 6.2rem; height: 6.2rem; border-radius: 14px; box-shadow: 0 18px 36px -14px rgb(0 0 0 / .45); transform: rotate(-5deg); transition: transform .6s var(--ease-out-expo); }
+.art-count { position: absolute; left: 1.5rem; bottom: 1.6rem; padding: .95rem 1.2rem 1rem; border-radius: 18px; color: #f5f5f7; background: #0b0c0e; box-shadow: 0 24px 50px -16px rgb(0 0 0 / .55); transition: transform .6s var(--ease-out-expo); }
+.dest-link:hover .art-qr { transform: rotate(0) translateY(-4px); }
+.dest-link:hover .art-count { transform: translateY(-6px); }
+
+.art-fan { position: absolute; inset: 0; }
+.art-fan img { --x: 27%; --r: 5deg; position: absolute; left: 50%; top: 5%; width: clamp(8.4rem, 44%, 13rem); height: auto; margin-left: calc(clamp(8.4rem, 44%, 13rem) / -2); border-radius: 8px; box-shadow: 0 20px 44px -16px rgb(0 0 0 / .6), 0 0 0 1px rgb(0 0 0 / .08); transform: translateX(calc(var(--i) * 46%)) translateY(calc(var(--i) * var(--i) * 4.5%)) rotate(calc(var(--i) * var(--r))) scale(calc(1 - var(--i) * var(--i) * .035)); transform-origin: 50% 120%; transition: transform .7s var(--ease-out-expo); }
+.dest-link:hover .art-fan img { transform: translateX(calc(var(--i) * 58%)) translateY(calc(var(--i) * var(--i) * 3.4% - 3%)) rotate(calc(var(--i) * 6.5deg)) scale(calc(1 - var(--i) * var(--i) * .03)); }
+
+.art-reel { position: absolute; inset: 0; display: flex; gap: .8rem; align-items: center; padding-left: 1.5rem; transition: transform .9s var(--ease-out-expo); }
+.art-frame { position: relative; flex: none; height: 82%; overflow: hidden; border-radius: 14px; background: #1b1d22; box-shadow: 0 20px 44px -18px #000; }
+.dest-link:hover .art-reel { transform: translateX(-14%); }
+@media (min-width: 640px) { .art-qr, .art-count { left: 2rem; } .art-reel { padding-left: 2rem; } }
+
+.planet { width: 1.15rem; height: 1.15rem; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #dfe6f2, #8fa3c7 38%, #2d3a55 82%); box-shadow: 0 0 14px color-mix(in srgb, var(--accent-2) 60%, transparent); }
+.destinations:not([data-live]) .art-spin { animation-play-state: paused; }
+@media (prefers-reduced-motion: reduce) { .page-in, .art-spin { animation: none; } }
+
+/* Tablets: words beside the preview */
+@media (min-width: 640px) and (max-width: 1023px) {
+  .dest-link { min-height: 19rem; flex-direction: row; }
+  .dest-link > :first-child { width: 47%; flex: none; }
+  .dest-art { margin-top: 0; }
+  .art-wheel { right: -8%; top: 8%; width: 19rem; }
+  .art-fan img { top: 12%; }
+}
+
+/* Invitation editor on phones: the design stays in view above the wording, and shrinks while the keyboard is up */
+@media (max-width: 1023px) {
+  .simcha-editor .simcha-stage { position: sticky; top: var(--nav-shown); z-index: 10; overflow: visible; box-shadow: 0 16px 30px -20px rgb(0 0 0 / .5); background: var(--bg); }
+  .simcha-editor .simcha-pane { height: 44svh; overflow: hidden; border-radius: 0 0 24px 24px; }
+  .simcha-editor:has(textarea:focus) .simcha-pane { height: 21svh; }
+  .simcha-editor textarea { scroll-margin-top: calc(var(--nav-shown) + 21svh + 5rem); }
+}

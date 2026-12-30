@@ -55,7 +55,7 @@ export default function MemoryTimeline() {
             <li key={x.id} className={cn('relative mb-10 grid grid-cols-2 gap-10 break-inside-avoid')}>
               <span aria-hidden className={cn('absolute left-1/2 top-2 h-3 w-3 -translate-x-1/2 rounded-full border-2', night ? 'border-white bg-[#0b0d14]' : 'border-[#2c2620] bg-[#fbf8f2]')} />
               <div className={cn(i % 2 ? 'order-2' : 'text-right')}>
-                <div className="text-sm tracking-[0.15em] opacity-60">{x.date ? new Date(x.date + 'T12:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase() : ''}</div>
+                <div className="text-sm tracking-[0.15em] opacity-75">{x.date ? new Date(x.date + 'T12:00').toLocaleDateString('en-US', { month: 'long', year: 'numeric' }).toUpperCase() : ''}</div>
                 <div dir="auto" className="mt-1 text-2xl" style={{ fontFamily: fontFamily('playfair') }}>{x.title}</div>
                 <p dir="auto" className="mt-1 text-lg leading-snug opacity-80">{x.text}</p>
               </div>

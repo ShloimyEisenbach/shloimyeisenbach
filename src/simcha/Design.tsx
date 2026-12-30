@@ -1,3 +1,4 @@
+import './fontFiles'
 import { forwardRef, useRef, useState, type CSSProperties, type PointerEvent as RPointerEvent } from 'react'
 import { resolveArt } from './art'
 import { fontCss } from './fonts'

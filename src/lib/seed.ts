@@ -68,7 +68,7 @@ export const seedBundle: SiteBundle = {
   ],
   projects: [
     {
-      id: 'p1', slug: 'shloimys-toolbox', title: 'Shloimy’s Toolbox', summary: 'Twenty-plus free tools for celebrations, creativity and everyday work — all running in your browser.',
+      id: 'p1', slug: 'shloimys-toolbox', title: 'Shloimy’s Toolbox', summary: '{tools} free tools for celebrations, creativity and everyday work — all running in your browser.',
       description_html: '<p>Countdowns, invitations, seating plans, PDF and image editing, Hebrew dates and more. Nothing is uploaded; your files never leave your device.</p>',
       cover_url: null, gallery: [], video_url: null, status_label: 'live', kind: 'website', technologies: ['React', 'TypeScript', 'Canvas', 'pdf-lib'],
       launch_date: '2026-12-01', external_url: '/tools', story: 'Every time family made a simcha, someone needed a countdown, an invitation or a seating chart — and every option wanted a subscription. So I built them once, for everyone.',

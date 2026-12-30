@@ -1,14 +1,8 @@
-import { animate, motion, motionValue, useInView, useReducedMotion } from 'motion/react'
+import { animate, motion, useInView, useReducedMotion } from 'motion/react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation } from 'react-router-dom'
 import { useMotionLevel } from '@/lib/appearance'
 import { cn } from '@/lib/utils'
-
-/**
- * How visible the navigation logo is (0–1). On the homepage the hero name shrinks into the logo,
- * so the hero drives this; everywhere else it stays at 1.
- */
-export const navLogo = motionValue(1)
 
 /** True while the element is on (or near) the screen: used to pause canvases, videos and 3D. */
 export function useOnScreen<T extends Element>(ref: React.RefObject<T | null>, margin = '0px') {

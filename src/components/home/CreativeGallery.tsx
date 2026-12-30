@@ -1,7 +1,6 @@
 import { AnimatePresence, motion, useScroll, useSpring, useTransform, type MotionValue } from 'motion/react'
 import { useRef, useState } from 'react'
 import { useMotionLevel } from '@/lib/appearance'
-import { isDrive } from '@/lib/drive'
 import type { ContentItem } from '@/lib/types'
 import { SectionHead } from '../Blocks'
 import { Cover } from '../Cover'
@@ -9,8 +8,7 @@ import { IconPlay } from '../Icons'
 import { Lightbox } from '../Lightbox'
 import { CREATIVE_LABELS } from './labels'
 
-const coverOf = (c: ContentItem) => c.cover_url || (['photo', 'ai-art', 'design'].includes(c.subtype || '') || isDrive(c.media_url) ? c.media_url : isDrive(c.embed_url) ? c.embed_url : null)
-const isVideo = (c: ContentItem) => c.subtype === 'video' || /youtu|vimeo|instagram\.com|drive\.google/.test(c.embed_url || '')
+import { coverOf, isVideo } from './media'
 
 /** Two rows of real work sliding in opposite directions as you scroll; click any piece for the full-screen viewer. */
 export function CreativeGallery({ items, title, subtitle }: { items: ContentItem[]; title: string; subtitle?: string }) {

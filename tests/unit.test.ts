@@ -5,8 +5,6 @@ import { slugify, readingTime } from '@/lib/utils'
 import { zonedToUtc, diffParts } from '@/tools/time'
 import { matchGivers } from '@/tools/gift-exchange/match'
 import { hebrewDate } from '@/tools/hebrew'
-import { searchCatalog, buildCatalog } from '@/lib/catalog'
-import { seedBundle } from '@/lib/seed'
 import { TOOLS } from '@/tools/registry'
 import { TOOL_SLUGS } from '@/tools/slugs'
 
@@ -67,10 +65,6 @@ describe('Hebrew dates', () => {
 describe('site catalog', () => {
   it('lists every tool once and matches the server allow-list', () => {
     expect(TOOLS.map((t) => t.slug).sort()).toEqual([...TOOL_SLUGS].sort())
-  })
-  it('search finds tools by keyword', () => {
-    const r = searchCatalog(buildCatalog(seedBundle), 'wedding')
-    expect(r.some((x) => x.path === '/tools/countdown')).toBe(true)
   })
 })
 

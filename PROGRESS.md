@@ -61,3 +61,12 @@ Status of every requirement in the brief. ✅ built and tested · ☐ needs your
 - ✅ Admin → Appearance & Motion: section order/visibility, intensity, phones setting, background effects, particle density, accent + glow colours, headlines, laptop screen, project screenshots/videos, featured projects and tools, Universe destinations, live preview (desktop/phone), restore defaults
 - ✅ Performance: Three.js and below-the-fold sections load on demand, canvases and 3D pause off screen and in background tabs, reduced-motion visitors get a still layout, low-powered devices get lighter effects, no horizontal overflow on any route at 390px
 - ☐ Run `supabase/migrations/0010_v2_motion.sql` in Supabase (new homepage sections, timeline media, most-used tools). The site works without it; those three features switch on once it’s run.
+
+## V3: Simpler homepage and navigation
+
+- ✅ Homepage: hero, three destinations, featured tools, selected work, about, contact. The V2 scroll scenes are kept and switched off (Admin → Homepage & menu)
+- ✅ Main menu of five; everything else in the footer. Phones get a bar at the bottom (Tools, Simcha, Work, Search, Menu)
+- ✅ Site search on every page (Ctrl/⌘ K): `src/lib/search.ts` ranks, `src/lib/searchWords.ts` holds the English, Hebrew and Yiddish words. Runs in the browser
+- ✅ Homepage, menus and search words are stored in `site_settings.data.home` (`src/lib/home.ts`), so there's no database change
+- ✅ Every tool count comes from `src/tools/count.ts`. Write `{tools}` in a text to show it
+- Built-in Simcha designs show ready pictures from `public/simcha/thumb/<slug>.webp`. A new or changed built-in design needs a new picture; without one it's drawn on the spot

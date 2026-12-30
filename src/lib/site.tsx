@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { seedBundle } from './seed'
+import { publishedToolCount, withToolCount } from '@/tools/count'
 import type { HomeSection, SiteBundle, SiteSettings } from './types'
 
 const CACHE_KEY = 'se:bundle'
@@ -23,12 +24,13 @@ export function withNewSections(rows: HomeSection[]): HomeSection[] {
 
 function normalize(raw: Partial<SiteBundle> | null, source: SiteBundle['source']): SiteBundle | null {
   if (!raw || !raw.settings) return null
+  const count = publishedToolCount(raw.tools)
   return {
     ...seedBundle,
     ...raw,
     settings: { ...seedBundle.settings, ...raw.settings, links_page: { ...seedBundle.settings.links_page, ...(raw.settings as Partial<SiteSettings>).links_page }, card: { ...seedBundle.settings.card, ...(raw.settings as Partial<SiteSettings>).card } },
     content: raw.content ?? [],
-    projects: raw.projects ?? [],
+    projects: (raw.projects ?? []).map((p) => ({ ...p, summary: withToolCount(p.summary, count), description_html: withToolCount(p.description_html, count), seo_description: withToolCount(p.seo_description, count) })),
     timeline: raw.timeline ?? [],
     sections: withNewSections(raw.sections ?? []),
     popular_tools: Array.isArray(raw.popular_tools) ? raw.popular_tools : [],
@@ -37,6 +39,9 @@ function normalize(raw: Partial<SiteBundle> | null, source: SiteBundle['source']
     source,
   } as SiteBundle
 }
+
+/** The starter content, with the real tool count written in. */
+const seed = normalize(seedBundle, 'seed')!
 
 /** Edge-cached bundle → direct RPC → last good copy → bundled seed. Tools keep working whatever happens. */
 export async function loadBundle(force = false): Promise<SiteBundle> {
@@ -66,25 +71,25 @@ export async function loadBundle(force = false): Promise<SiteBundle> {
     return b
   }
   try { const last = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (last) return normalize(last, 'cache')! } catch { /* */ }
-  return seedBundle
+  return seed
 }
 
 export function clearBundleCache() { try { sessionStorage.removeItem(CACHE_KEY) } catch { /* */ } }
 
-const Ctx = createContext<{ bundle: SiteBundle; ready: boolean; refresh: () => void }>({ bundle: seedBundle, ready: false, refresh: () => {} })
+const Ctx = createContext<{ bundle: SiteBundle; ready: boolean; refresh: () => void }>({ bundle: seed, ready: false, refresh: () => {} })
 
 export function SiteProvider({ children }: { children: ReactNode }) {
   const [bundle, setBundle] = useState<SiteBundle>(() => {
-    try { const last = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return normalize(last, 'cache') ?? seedBundle } catch { return seedBundle }
+    try { const last = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); return normalize(last, 'cache') ?? seed } catch { return seed }
   })
   const [ready, setReady] = useState(false)
   const refresh = () => { loadBundle(true).then(setBundle) }
   useEffect(() => { loadBundle().then((b) => { setBundle(b); setReady(true) }) }, [])
-  // Live preview from Admin → Appearance & Motion (same-origin iframe only)
-  const [preview, setPreview] = useState<Partial<SiteSettings['appearance']> | null>(null)
+  // Live preview from Admin → Appearance & Motion and Admin → Homepage & menu (same-origin iframe only)
+  const [preview, setPreview] = useState<Partial<SiteSettings> | null>(null)
   useEffect(() => {
     if (window.parent === window) return
-    const on = (e: MessageEvent) => { if (e.origin === location.origin && e.data?.type === 'se:preview-appearance') { setPreview(e.data.appearance); if (/^#[0-9a-f]{3,8}$/i.test(e.data.accent || '')) document.documentElement.style.setProperty('--accent', e.data.accent) } }
+    const on = (e: MessageEvent) => { if (e.origin !== location.origin) return; if (e.data?.type === 'se:preview-home') setPreview({ home: e.data.home, announcement: e.data.announcement }); if (e.data?.type === 'se:preview-appearance') { setPreview({ appearance: e.data.appearance }); if (/^#[0-9a-f]{3,8}$/i.test(e.data.accent || '')) document.documentElement.style.setProperty('--accent', e.data.accent) } }
     addEventListener('message', on)
     window.parent.postMessage({ type: 'se:preview-ready' }, location.origin)
     return () => removeEventListener('message', on)
@@ -92,9 +97,9 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (bundle.settings.accent) document.documentElement.style.setProperty('--accent', bundle.settings.accent)
   }, [bundle.settings.accent])
-  const accent2 = (preview?.accent_2 ?? bundle.settings.appearance?.accent_2) || ''
+  const accent2 = (preview?.appearance?.accent_2 ?? bundle.settings.appearance?.accent_2) || ''
   useEffect(() => { if (/^#[0-9a-f]{3,8}$/i.test(accent2)) document.documentElement.style.setProperty('--accent-2', accent2) }, [accent2])
-  const shown = useMemo(() => (preview ? { ...bundle, settings: { ...bundle.settings, appearance: preview } } : bundle), [bundle, preview])
+  const shown = useMemo(() => (preview ? { ...bundle, settings: { ...bundle.settings, ...preview } } : bundle), [bundle, preview])
   const v = useMemo(() => ({ bundle: shown, ready, refresh }), [shown, ready])
   return <Ctx.Provider value={v}>{children}</Ctx.Provider>
 }

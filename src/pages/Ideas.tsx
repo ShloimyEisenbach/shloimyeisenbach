@@ -51,7 +51,7 @@ export function Article() {
     <article>
       <motion.div className="fixed inset-x-0 top-0 z-[60] h-[2px] origin-left bg-[var(--accent)]" style={{ scaleX }} aria-hidden />
       <header className="wrap max-w-[920px] pb-12 pt-40">
-        <Link to="/ideas" className="text-sm muted hover:text-[var(--fg)]">Ideas & thoughts</Link>
+        <Link to="/ideas" className="inline-block py-2 text-[15px] muted hover:text-[var(--fg)]">Ideas & thoughts</Link>
         <h1 className="h1 mt-5 !text-[clamp(2.4rem,5.4vw,4.6rem)]">{a.title}</h1>
         {a.excerpt && <p className="lede mt-6 !max-w-[46ch]">{a.excerpt}</p>}
         <div className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t hairline pt-5 text-sm muted">

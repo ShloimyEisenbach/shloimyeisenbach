@@ -1,5 +1,6 @@
 import { getBundle, withSecurity, type Env } from './_lib'
 import { imageUrl } from '../src/lib/drive'
+import { publishedToolCount, withToolCount } from '../src/tools/count'
 import { TOOL_TITLES as TITLES } from '../src/tools/slugs'
 
 /**
@@ -24,7 +25,7 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
     const b = await getBundle(env, { waitUntil })
     if (section === 'projects') {
       const p = b?.projects?.find((x: any) => x.slug === slug)
-      if (p) meta = { title: p.seo_title || p.title, description: p.seo_description || p.summary, image: p.cover_url }
+      if (p) meta = { title: p.seo_title || p.title, description: withToolCount(p.seo_description || p.summary, publishedToolCount(b.tools)), image: p.cover_url }
     } else {
       const type = { ideas: 'article', studio: 'creative', lab: 'lab' }[section as 'ideas']
       const c = type && b?.content?.find((x: any) => x.type === type && x.slug === slug)

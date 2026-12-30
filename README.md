@@ -2,7 +2,7 @@
 
 Personal website, creative portfolio, free online toolbox and private CMS for Shloimy Eisenbach.
 
-- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS 4, Motion, GSAP, Lenis, Three.js (only on `/universe`)
+- **Frontend:** React 18, TypeScript, Vite, Tailwind CSS 4, Motion, Lenis, Three.js (only on `/universe`)
 - **Hosting:** Cloudflare Pages (free) with Pages Functions for `/api/*`, the sitemap and link previews
 - **Data:** Supabase free plan: Postgres with Row Level Security, admin login, and 1 GB of media storage
 - **Tools:** run entirely in the visitor’s browser. Files, photos and guest lists never reach a server.
@@ -215,7 +215,7 @@ Open `/admin` and sign in.
 - **Dashboard:** content counts, unread messages, storage and database use against the free limits, the most-used tools (anonymous counts), and recent activity.
 - **Articles / Creative work / Lab / Currently:** create, edit, preview, publish, schedule or unpublish. Set the URL, cover, tags, SEO text and visibility (public, unlisted or private), and add a “Behind the creation” story. Drag to reorder.
 - **Projects:** the same, plus gallery, video, technologies, launch date and status.
-- **Timeline, Homepage** (drag sections, show or hide, rename), **Site settings** (bio, links, navigation, announcement bar, accent color, storage limit), **Toolbox** (turn tools on or off, feature them, rename them, add instructions, set daily limits, manage templates) and **Inbox**.
+- **Homepage & menu** (hero, announcement, the three destinations, section order, featured tools and work, menus, search words; a private draft with a live preview until you press Publish), **Timeline**, **Site settings** (bio, links, accounts, analytics, accent color, storage limit), **Toolbox** (turn tools on or off, feature them, rename them, add instructions, set daily limits, manage templates) and **Inbox**.
 
 Changes appear on the live site within about two minutes, because published content is cached at the edge to save requests.
 
