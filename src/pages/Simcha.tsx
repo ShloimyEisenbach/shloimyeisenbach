@@ -61,22 +61,22 @@ function Gallery() {
 
   return (
     <>
-      <header className="wrap pb-8 pt-28 md:pt-36">
+      <header className={cn('wrap', choosing ? 'pb-16 pt-36 md:pb-24 md:pt-48' : 'pb-8 pt-28 md:pt-40')}>
         <Steps at={choosing ? 0 : 1} />
-        <h1 className="mt-4 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+        <h1 className="mt-5 flex flex-wrap items-baseline gap-x-8 gap-y-3">
           <span className="h1">{picked ? picked.name : 'Simcha Studio'}</span>
-          <span dir="rtl" lang="he" className="text-[clamp(1.6rem,3.6vw,3rem)] font-[500] leading-tight muted" style={{ fontFamily: HE }}>{picked ? picked.name_he : 'סטודיו לשמחות'}</span>
+          <span dir="rtl" lang="he" className="text-[clamp(1.9rem,4vw,3.6rem)] font-[400] leading-tight muted" style={{ fontFamily: HE }}>{picked ? picked.name_he : 'סטודיו לשמחות'}</span>
         </h1>
-        {choosing && <p className="lede mt-4 !max-w-[46ch]">Beautiful invitations in English, Hebrew and Yiddish. Choose a design, put in your own words, then download it or share a link.</p>}
-        {!user && <p className="mt-3 max-w-[56ch] text-[16.5px] leading-[1.5]">Look around freely. You need a free account only when you start editing a design.</p>}
-        <div className="mt-7 flex flex-col gap-3 md:flex-row md:items-center">
+        {choosing && <p className="lede mt-7 !max-w-[34ch] md:mt-9">Beautiful invitations in English, Hebrew and Yiddish, ready for your own words.</p>}
+        {!user && choosing && <p className="mt-4 max-w-[40ch] text-[1.0625rem] leading-[1.55] muted">Look around freely. You need a free account only to edit a design.</p>}
+        <div className="mt-10 flex flex-col gap-4 md:flex-row md:items-center">
           <label className="relative block w-full md:max-w-[24rem]">
             <span className="sr-only">Search designs</span>
             <IconSearch className="pointer-events-none absolute left-5 top-1/2 z-10 -translate-y-1/2 muted" />
-            <input value={q} onChange={(e) => setQ(e.target.value)} type="search" dir="auto" enterKeyHint="search" autoComplete="off" placeholder="Search designs" className="input !h-[3.25rem] !rounded-full !pl-[3.2rem] !text-[17px]" />
+            <input value={q} onChange={(e) => setQ(e.target.value)} type="search" dir="auto" enterKeyHint="search" autoComplete="off" placeholder="Search designs" className="input !h-16 !rounded-full !pl-[3.4rem] !text-[17px]" />
           </label>
           <div className="flex self-start rounded-full bg-[var(--surface-2)] p-1" role="group" aria-label="Language of the design">
-            {(['all', 'en', 'he', 'yi'] as const).map((l) => <button key={l} aria-pressed={lang === l} onClick={() => setParams(l === 'all' ? (cat ? { c: cat } : {}) : { ...(cat ? { c: cat } : {}), l }, { replace: true })} className={cn('min-h-11 rounded-full px-4 text-[15px] transition-colors max-[359px]:px-3', lang === l ? 'bg-[var(--bg)] font-[600] shadow-sm' : 'muted hover:text-[var(--fg)]')}>{l === 'all' ? 'All' : LANG_LABELS[l]}</button>)}
+            {(['all', 'en', 'he', 'yi'] as const).map((l) => <button key={l} aria-pressed={lang === l} onClick={() => setParams(l === 'all' ? (cat ? { c: cat } : {}) : { ...(cat ? { c: cat } : {}), l }, { replace: true })} className={cn('min-h-12 rounded-full px-5 text-[1rem] transition-colors max-[359px]:px-3', lang === l ? 'bg-[var(--bg)] font-[600] shadow-sm' : 'muted hover:text-[var(--fg)]')}>{l === 'all' ? 'All' : LANG_LABELS[l]}</button>)}
           </div>
         </div>
       </header>
@@ -84,40 +84,35 @@ function Gallery() {
       {choosing ? (
         <section aria-label="Occasions" className="wrap pb-10">
           {drafts.length > 0 && (
-            <div className="mb-14" data-clarity-mask="true">
-              <h2 className="mb-5 text-[clamp(1.4rem,2.2vw,1.75rem)] font-[610] tracking-[-0.03em]">Continue where you left off</h2>
+            <div className="mb-20" data-clarity-mask="true">
+              <h2 className="h3 mb-6">Continue where you left off</h2>
               <ul className="flex gap-4 overflow-x-auto pb-4 [scrollbar-width:none]">{drafts.map(({ t }) => <li key={t.id} className="w-36 shrink-0 sm:w-44"><DesignLink t={t} fonts={fonts} live /></li>)}</ul>
             </div>
           )}
           <h2 className="sr-only">What are you celebrating?</h2>
-          <ul className="grid grid-cols-2 gap-3 sm:gap-5 lg:grid-cols-4">
+          <ul className="grid grid-cols-2 gap-x-5 gap-y-12 sm:gap-x-8 md:gap-y-20 lg:grid-cols-4 lg:gap-x-12">
             {shownCats.map((c) => {
-              const designs = byCat.get(c.id)!, [a, b] = [designs[0], designs[1]]
+              const a = byCat.get(c.id)![0]
               return (
-                <li key={c.id} className="[contain-intrinsic-size:auto_18rem] [content-visibility:auto]">
-                  <Link to={to(c.id, 'all')} className="group block h-full overflow-hidden rounded-[22px] bg-[var(--surface-2)]">
-                    <span aria-hidden className="relative block aspect-[1/1] overflow-hidden">
-                      {b && <span className="absolute left-1/2 max-md:hidden top-[13%] block w-[62%] origin-bottom translate-x-[-30%] rotate-[8deg] overflow-hidden rounded-md shadow-lg transition-transform duration-500 group-hover:translate-x-[-18%] group-hover:rotate-[12deg]"><TemplateThumb t={b} fonts={fonts} /></span>}
-                      <span className="absolute left-1/2 top-[11%] block w-[66%] -translate-x-[58%] overflow-hidden rounded-md shadow-[0_18px_40px_-14px_rgb(0_0_0/0.55)] transition-transform duration-500 group-hover:-translate-y-2"><TemplateThumb t={a} fonts={fonts} /></span>
-                    </span>
-                    <span className="relative block bg-[var(--surface-2)] p-4 sm:p-5">
-                      <span className="block text-[17px] font-[600] leading-tight tracking-[-0.02em] sm:text-[19px]">{c.name}</span>
-                      <span dir="rtl" lang="he" className="mt-1 block text-left text-[17px] leading-tight muted" style={{ fontFamily: HE }}>{c.name_he}</span>
-                    </span>
+                <li key={c.id} className="-mx-5 -my-4 px-5 py-4 [contain-intrinsic-size:auto_22rem] [content-visibility:auto]">
+                  <Link to={to(c.id, 'all')} className="group block px-1 pb-2 pt-3">
+                    <span aria-hidden className="block overflow-hidden rounded-[10px] shadow-[0_26px_50px_-22px_rgb(0_0_0/0.5),0_2px_6px_rgb(0_0_0/0.08)] transition-transform duration-700 ease-[cubic-bezier(.16,1,.3,1)] group-hover:-translate-y-2 group-hover:rotate-[-1.2deg]"><TemplateThumb t={a} fonts={fonts} /></span>
+                    <span className="mt-6 block text-center text-[1.1875rem] font-[560] leading-tight tracking-[-0.03em] sm:text-[1.375rem]">{c.name}</span>
+                    <span dir="rtl" lang="he" className="mt-1.5 block text-center text-[1.125rem] leading-tight muted" style={{ fontFamily: HE }}>{c.name_he}</span>
                   </Link>
                 </li>
               )
             })}
           </ul>
-          <p className="mt-10"><Link to={to('all', 'all')} className="btn btn-ghost">See all {templates.length} designs</Link></p>
+          <p className="mt-16 md:mt-24"><Link to={to('all', 'all')} className="btn btn-ghost btn-lg max-sm:w-full">See all {templates.length} designs</Link></p>
         </section>
       ) : (
         <>
           <div className="sticky z-20 mb-8 border-y hairline bg-[color-mix(in_srgb,var(--bg)_92%,transparent)] py-2 backdrop-blur-xl" style={{ top: 'var(--nav-shown)' }}>
             <div className="wrap">
               <div className="-mx-1 flex gap-2 overflow-x-auto px-1 [scrollbar-width:none]" role="group" aria-label="Occasion">
-                <button className="chip !h-11 shrink-0 !px-4 !text-[15px]" aria-pressed={!picked} onClick={() => nav(to('all', lang), { replace: true })}>All</button>
-                {shownCats.map((c) => <button key={c.id} className="chip !h-11 shrink-0 !px-4 !text-[15px]" aria-pressed={cat === c.id} onClick={() => nav(to(c.id, lang), { replace: true })}>{c.name}</button>)}
+                <button className="chip chip-lg shrink-0" aria-pressed={!picked} onClick={() => nav(to('all', lang), { replace: true })}>All</button>
+                {shownCats.map((c) => <button key={c.id} className="chip chip-lg shrink-0" aria-pressed={cat === c.id} onClick={() => nav(to(c.id, lang), { replace: true })}>{c.name}</button>)}
               </div>
             </div>
           </div>
@@ -129,14 +124,14 @@ function Gallery() {
                 <button className="btn btn-ghost mt-5" onClick={() => { setQ(''); nav(to('all', 'all'), { replace: true }) }}>See all designs</button>
               </div>
             ) : (
-              <ul className="grid grid-cols-2 gap-x-4 gap-y-8 md:gap-x-7 md:gap-y-12 lg:grid-cols-3">
+              <ul className="grid grid-cols-2 gap-x-5 gap-y-12 md:gap-x-10 md:gap-y-20 lg:grid-cols-3">
                 {list.map((t) => <li key={t.id}><DesignLink t={t} fonts={fonts} note={picked ? undefined : catOf(t.category)?.name} /></li>)}
               </ul>
             )}
           </section>
         </>
       )}
-      <div className="wrap"><p className="max-w-[60ch] text-[15px] leading-relaxed muted">Your design stays on your device unless you share it with a link. Downloads are free, high resolution and have no watermark.</p></div>
+      <div className="wrap"><p className="mt-10 max-w-[56ch] text-[1.0625rem] leading-relaxed muted">Your design stays on your device unless you share it with a link. Downloads are free, high resolution and have no watermark.</p></div>
     </>
   )
 }

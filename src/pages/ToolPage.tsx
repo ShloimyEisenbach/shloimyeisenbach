@@ -8,6 +8,7 @@ import { enabledTools } from '@/lib/catalog'
 import { useMeta } from '@/lib/meta'
 import { useSite } from '@/lib/site'
 import { recentTools, tab } from '@/lib/storage'
+import { ToolArt } from '@/components/ToolArt'
 import { cn } from '@/lib/utils'
 import NotFound from './NotFound'
 
@@ -51,14 +52,15 @@ export default function ToolPage() {
   if (!tool) return <NotFound />
   const C = tool.component
   return (
-    <div className="pb-10 pt-28 md:pt-32">
-      <div className="wrap mb-8 flex flex-wrap items-end justify-between gap-4">
+    <div className="pb-10 pt-28 md:pt-40">
+      <div className="wrap mb-12 flex flex-wrap items-end justify-between gap-4">
         <div>
-          <Link to="/tools" className="inline-block py-2 text-[15px] muted hover:text-[var(--fg)]">← Free Tools</Link>
-          <div className="mt-1 flex items-center gap-2"><h1 className="text-[clamp(1.9rem,4vw,3.2rem)] font-[620] leading-none tracking-[-0.045em]">{tool.title}</h1><StarButton t={tool} on={favs.includes(tool.slug)} toggle={toggle} /></div>
-          <p className="mt-3 max-w-2xl muted">{tool.description}</p>
+          <Link to="/tools" className="inline-block py-2 text-[1.0625rem] muted hover:text-[var(--fg)]">← Free Tools</Link>
+          <ToolArt slug={tool.slug} glyph={tool.glyph} small className="-ml-1 mt-5 w-24 md:w-28" />
+          <div className="mt-5 flex items-center gap-3"><h1 className="h2">{tool.title}</h1><StarButton t={tool} on={favs.includes(tool.slug)} toggle={toggle} /></div>
+          <p className="mt-4 max-w-[46ch] text-[1.125rem] leading-[1.5] muted">{tool.description}</p>
         </div>
-        <span className="text-sm muted">Free, no account needed</span>
+        <span className="text-[1rem] muted">Free, no account needed</span>
       </div>
       {bundle.settings.accounts_enabled && !blocked && <div className="wrap mb-4"><SaveBar slug={tool.slug} title={tool.title} /></div>}
       {tool.instructions && <div className="wrap mb-6"><p className="tile rounded-2xl px-5 py-3 text-[15px] muted">{tool.instructions}</p></div>}
@@ -68,7 +70,7 @@ export default function ToolPage() {
           <div className="tile rounded-[24px] p-10 text-center"><h2 className="h3">Daily limit reached</h2><p className="mt-2 muted">This tool can be opened {tool.dailyLimit} times a day on each device. It resets tomorrow.</p></div>
         ) : (
           <ToolBoundary>
-            <Suspense fallback={<div className="grid h-[60vh] place-items-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--line)] border-t-[var(--fg)]" aria-label="Loading tool" /></div>}>
+            <Suspense fallback={<div className="grid h-[60vh] place-items-center"><div className="h-8 w-8 animate-spin rounded-full border-2 border-[var(--line)] border-t-[var(--fg)]" role="status" aria-label="Loading tool" /></div>}>
               <C />
             </Suspense>
           </ToolBoundary>

@@ -8,17 +8,17 @@ import { ParallaxMedia, RevealText, Tilt } from './motion'
 
 export function PageHeader({ title, lede, children }: { title: string; lede?: string; children?: ReactNode }) {
   return (
-    <header className="wrap pb-10 pt-32 md:pb-14 md:pt-40">
+    <header className="wrap pb-14 pt-36 md:pb-20 md:pt-52">
       <h1 className="h1 max-w-[16ch]">{title}</h1>
-      {lede && <p className="lede mt-6">{lede}</p>}
-      {children && <div className="mt-10">{children}</div>}
+      {lede && <p className="lede mt-7 md:mt-9">{lede}</p>}
+      {children && <div className="mt-11">{children}</div>}
     </header>
   )
 }
 
 export function SectionHead({ title, subtitle, link, linkLabel }: { title: string; subtitle?: string; link?: string; linkLabel?: string }) {
   return (
-    <div className="mb-10 flex flex-wrap items-end justify-between gap-6">
+    <div className="mb-11 flex flex-wrap items-end justify-between gap-6 md:mb-16">
       <div>
         <RevealText text={title} className="h2" />
         {subtitle && <p className="mt-3 max-w-xl muted text-[1.05rem]">{subtitle}</p>}

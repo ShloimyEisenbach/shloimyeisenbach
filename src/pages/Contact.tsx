@@ -60,12 +60,12 @@ export default function Contact() {
     }
   }
 
-  const field = (name: string) => ({ name, 'aria-invalid': !!errors[name] || undefined, 'aria-describedby': errors[name] ? `${name}-error` : undefined, onInput: () => clear(name), className: 'input !h-14 !text-[17px]' })
+  const field = (name: string) => ({ name, 'aria-invalid': !!errors[name] || undefined, 'aria-describedby': errors[name] ? `${name}-error` : undefined, onInput: () => clear(name), className: 'input !h-16 !rounded-[18px] !px-5 !text-[1.125rem]' })
   const problem = (name: string) => errors[name] && <span id={`${name}-error`} className="text-[15px] text-[var(--bad)]">{errors[name]}</span>
   return (
     <>
       <PageHeader title="Let’s talk" lede={s.collaboration_note} />
-      <section className={cn('wrap grid gap-14', email && 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-20')}>
+      <section className={cn('wrap grid gap-24', email && 'lg:grid-cols-[minmax(0,7fr)_minmax(0,5fr)] lg:gap-28')}>
         {state.kind === 'sent' ? (
           <div className="self-start" role="status">
             <h2 className="h2">Message sent.</h2>
@@ -73,19 +73,19 @@ export default function Contact() {
             <button className="btn btn-ghost mt-8" onClick={() => { started.current = Date.now(); setState({ kind: 'idle' }) }}>Send another</button>
           </div>
         ) : (
-          <form ref={form} onSubmit={submit} className="grid gap-6" noValidate data-clarity-mask="true">
-            <label className="field !text-[15px]">Name<input {...field('name')} required maxLength={120} autoComplete="name" />{problem('name')}</label>
-            <label className="field !text-[15px]">Email<input {...field('email')} type="email" inputMode="email" required maxLength={200} autoComplete="email" />{problem('email')}</label>
-            <label className="field !text-[15px]">Message<textarea {...field('message')} required rows={6} dir="auto" value={message} onChange={(e) => setMessage(e.target.value)} className="input min-h-44 !py-3.5 !text-[17px]" />{problem('message')}{messageLength(message) > MESSAGE_LIMIT - 500 && <span>{(MESSAGE_LIMIT - messageLength(message)).toLocaleString('en-US')} characters left</span>}</label>
+          <form ref={form} onSubmit={submit} className="grid gap-9" noValidate data-clarity-mask="true">
+            <label className="field !gap-3 !text-[1.0625rem]">Name<input {...field('name')} required maxLength={120} autoComplete="name" />{problem('name')}</label>
+            <label className="field !gap-3 !text-[1.0625rem]">Email<input {...field('email')} type="email" inputMode="email" required maxLength={200} autoComplete="email" />{problem('email')}</label>
+            <label className="field !gap-3 !text-[1.0625rem]">Message<textarea {...field('message')} required rows={6} dir="auto" value={message} onChange={(e) => setMessage(e.target.value)} className="input min-h-56 !rounded-[18px] !px-5 !py-4 !text-[1.125rem]" />{problem('message')}{messageLength(message) > MESSAGE_LIMIT - 500 && <span>{(MESSAGE_LIMIT - messageLength(message)).toLocaleString('en-US')} characters left</span>}</label>
             <label aria-hidden className="absolute left-[-9999px]">Leave empty<input name="website" tabIndex={-1} autoComplete="off" /></label>
             <BotCheck ref={check} action="contact" onState={(req, t) => { setNeedCheck(req); setToken(t) }} />
             {state.kind === 'error' && <p role="alert" className="text-[15px] text-[var(--bad)]">{state.message}</p>}
-            <div><button className="btn btn-primary !h-14 !px-8 max-sm:w-full" disabled={state.kind === 'sending'}>{state.kind === 'sending' ? 'Sending…' : 'Send Message'}</button></div>
+            <div><button className="btn btn-primary btn-lg max-sm:w-full" disabled={state.kind === 'sending'}>{state.kind === 'sending' ? 'Sending…' : 'Send Message'}</button></div>
           </form>
         )}
         {email && (
-          <aside className="self-start border-t hairline pt-8 lg:border-l lg:border-t-0 lg:pl-12 lg:pt-1">
-            <h2 className="mb-3 text-[clamp(1.4rem,2vw,1.7rem)] font-[600] tracking-[-0.03em]">Prefer email?</h2>
+          <aside className="self-start lg:pt-1">
+            <h2 className="h2 mb-6">Prefer email?</h2>
             <CopyEmail email={email} large />
           </aside>
         )}

@@ -25,26 +25,26 @@ export default function About() {
           </div>
         </Reveal>}
         <div className="max-w-3xl">
-          <div className="prose-se" dangerouslySetInnerHTML={{ __html: sanitizeHtml(s.bio_html) }} />
-          {s.location && <p className="mt-8 muted">Based in {s.location}.</p>}
-          <div className="mt-16 grid gap-12">
+          <div className="prose-se !font-sans !text-[1.25rem] !leading-[1.6] !tracking-[-0.015em] md:!text-[1.45rem]" dangerouslySetInnerHTML={{ __html: sanitizeHtml(s.bio_html) }} />
+          {s.location && <p className="mt-10 text-[1.0625rem] muted">Based in {s.location}.</p>}
+          <div className="mt-24 grid gap-24 md:mt-32 md:gap-32">
             {lists.filter(([, l]) => l.length).map(([title, list]) => (
               <Reveal key={title}>
-                <h2 className="h3">{title}</h2>
+                <h2 className="h2">{title}</h2>
                 {title === 'Along the way'
-                  ? <ul className="mt-5 grid gap-3">{list.map((x) => <li key={x} className="flex gap-3 text-[16px] leading-snug"><span aria-hidden className="mt-[0.55em] h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--fg)]" />{x}</li>)}</ul>
-                  : <ul className="mt-5 flex flex-wrap gap-2">{list.map((x) => <li key={x} className="chip !h-auto min-h-9 !py-1.5 !text-[15px] !text-[var(--fg)]">{x}</li>)}</ul>}
+                  ? <ul className="mt-9 grid gap-9">{list.map((x) => <li key={x} className="max-w-[30ch] text-[clamp(1.375rem,2.2vw,1.75rem)] font-[500] leading-[1.3] tracking-[-0.03em]">{x}</li>)}</ul>
+                  : <ul className="mt-7 sm:columns-2 sm:gap-12">{list.map((x) => <li key={x} className="break-inside-avoid border-b hairline py-5 text-[1.25rem] tracking-[-0.02em]">{x}</li>)}</ul>}
               </Reveal>
             ))}
             {numbers.length > 0 && (
               <Reveal>
-                <h2 className="h3">On this site today</h2>
-                <ul className="mt-5 grid grid-cols-2 gap-x-8 gap-y-6 sm:grid-cols-4">{numbers.map(([n, label, to]) => <li key={to}><Link to={to} className="group block"><span className="block text-[clamp(2.2rem,4vw,3.2rem)] font-[620] leading-none tracking-[-0.05em] tabular-nums">{n}</span><span className="mt-2 block text-[15px] muted group-hover:text-[var(--fg)]">{label}</span></Link></li>)}</ul>
+                <h2 className="h2">On this site today</h2>
+                <ul className="mt-9 grid grid-cols-2 gap-x-8 gap-y-12 sm:grid-cols-4">{numbers.map(([n, label, to]) => <li key={to}><Link to={to} className="group block"><span className="block text-[clamp(4rem,7vw,6rem)] font-[480] leading-none tracking-[-0.065em] tabular-nums">{n}</span><span className="mt-3 block text-[1.0625rem] muted group-hover:text-[var(--fg)]">{label}</span></Link></li>)}</ul>
               </Reveal>
             )}
             <Reveal>
-              <h2 className="h3">Keep reading</h2>
-              <ul className="mt-4">{[['The whole timeline', '/timeline'], ['What I’m doing right now', '/now'], ['Explore my universe', '/universe']].map(([l, to]) => <li key={to}><Link to={to} className="group flex min-h-14 items-center justify-between border-b hairline text-lg">{l}<IconArrow className="muted transition-transform group-hover:translate-x-1" /></Link></li>)}</ul>
+              <h2 className="h2">Keep reading</h2>
+              <ul className="mt-6">{[['The whole timeline', '/timeline'], ['What I’m doing right now', '/now'], ['Explore my universe', '/universe']].map(([l, to]) => <li key={to}><Link to={to} className="group flex min-h-[4.75rem] items-center justify-between border-b hairline text-[1.25rem] tracking-[-0.02em]">{l}<IconArrow className="muted transition-transform group-hover:translate-x-1" /></Link></li>)}</ul>
             </Reveal>
           </div>
         </div>

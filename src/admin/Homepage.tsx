@@ -136,8 +136,8 @@ export function HomepageAdmin() {
           <Picker label="Projects (first two show)" value={h.featured_projects} options={options.projects} onChange={(featured_projects) => set({ featured_projects })} />
         </Group>
 
-        <Group title="Main menu" hint="The first three also sit in the bar at the bottom of phones, with the short name.">
-          <MenuEditor items={h.nav} onChange={(nav) => set({ nav })} short />
+        <Group title="Main menu" hint="Phones show these large, behind the menu button.">
+          <MenuEditor items={h.nav} onChange={(nav) => set({ nav })} />
         </Group>
         <Group title="More pages" hint="Shown in the footer and in the phone menu.">
           <MenuEditor items={h.footer} onChange={(footer) => set({ footer })} />
@@ -210,7 +210,7 @@ function Picker({ label, value, options, onChange }: { label: string; value: str
   )
 }
 
-function MenuEditor({ items, onChange, short }: { items: MenuItem[]; onChange: (v: MenuItem[]) => void; short?: boolean }) {
+function MenuEditor({ items, onChange }: { items: MenuItem[]; onChange: (v: MenuItem[]) => void }) {
   const rows = items.map((x, i) => ({ ...x, id: x.path || String(i) }))
   const change = (id: string, patch: Partial<MenuItem>) => onChange(rows.map(({ id: k, ...x }) => (k === id ? { ...x, ...patch } : x)))
   const left = PLACES.filter((p) => !items.some((i) => i.path === p.path))
@@ -219,7 +219,6 @@ function MenuEditor({ items, onChange, short }: { items: MenuItem[]; onChange: (
       <SortableList items={rows} onReorder={(n) => onChange(n.map(({ id: _id, ...x }) => x))} render={(n) => (
         <div className="flex flex-wrap items-center gap-2 rounded-xl bg-[var(--surface-2)] px-3 py-2">
           <input className="input !w-auto min-w-0 flex-[2] !bg-[var(--bg)]" aria-label={`Name of ${n.path}`} value={n.label} onChange={(e) => change(n.id, { label: e.target.value })} />
-          {short && <input className="input !w-24 !bg-[var(--bg)]" aria-label={`Short name of ${n.path}`} placeholder="Short" value={n.short ?? ''} onChange={(e) => change(n.id, { short: e.target.value })} />}
           <span className="w-20 truncate text-sm muted">{n.path}</span>
           <Toggle checked={n.enabled} onChange={(enabled) => change(n.id, { enabled })} label="Show" />
           <button type="button" className="btn-icon" aria-label={`Remove ${n.label}`} onClick={() => onChange(items.filter((x) => x.path !== n.path))}><IconTrash /></button>

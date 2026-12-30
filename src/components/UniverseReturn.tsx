@@ -26,7 +26,7 @@ export function UniverseReturn() {
   return (
     <AnimatePresence>
       {back && (
-        <div className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(5.6rem+env(safe-area-inset-bottom))] z-40 lg:bottom-5 flex justify-center">
+        <div className="no-print pointer-events-none fixed inset-x-0 bottom-[calc(1.5rem+env(safe-area-inset-bottom))] z-40 lg:bottom-5 flex justify-center">
         <motion.button onClick={go} initial={{ opacity: 0, y: 30, scale: 0.9 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 30 }} transition={{ type: 'spring', stiffness: 260, damping: 24, delay: 0.6 }}
           className="glass pointer-events-auto flex h-12 items-center gap-2.5 rounded-full pl-3 pr-5 text-[14px] font-medium">
           <span aria-hidden className="relative grid h-7 w-7 place-items-center rounded-full bg-[var(--fg)] text-[var(--bg)]">

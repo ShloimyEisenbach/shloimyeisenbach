@@ -7,7 +7,7 @@ import type { SiteSettings } from './types'
  * and the search words. Stored in site settings under `home`, so it needs no database change.
  */
 export interface LinkButton { label: string; url: string }
-export interface MenuItem { label: string; path: string; enabled: boolean; /** Shorter name for the phone bar */ short?: string }
+export interface MenuItem { label: string; path: string; enabled: boolean }
 export type DestinationKey = 'tools' | 'simcha' | 'work'
 export interface Destination { key: DestinationKey; title: string; text: string; button: string; url: string; /** Replaces the live preview when set */ image: string | null; enabled: boolean }
 
@@ -56,10 +56,10 @@ export const DEFAULT_HOME: HomeConfig = {
   featured_projects: [],
   featured_work: [],
   nav: [
-    { label: 'Free Tools', short: 'Tools', path: '/tools', enabled: true },
-    { label: 'Simcha Studio', short: 'Simcha', path: '/simcha', enabled: true },
-    { label: 'Creative Work', short: 'Work', path: '/studio', enabled: true },
-    { label: 'About Me', short: 'About', path: '/about', enabled: true },
+    { label: 'Free Tools', path: '/tools', enabled: true },
+    { label: 'Simcha Studio', path: '/simcha', enabled: true },
+    { label: 'Creative Work', path: '/studio', enabled: true },
+    { label: 'About Me', path: '/about', enabled: true },
     { label: 'Contact', path: '/contact', enabled: true },
   ],
   footer: [

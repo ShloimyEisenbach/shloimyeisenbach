@@ -10,7 +10,7 @@ import { useMeta } from '@/lib/meta'
 import { useContentOf, useSite } from '@/lib/site'
 import { IconExpand } from '@/components/Icons'
 import { sanitizeHtml, toEmbedUrl } from '@/lib/sanitize'
-import { formatDate } from '@/lib/utils'
+import { cn, formatDate } from '@/lib/utils'
 import { ShareBar } from '@/components/ShareBar'
 import NotFound from './NotFound'
 import { isDrive } from '@/lib/drive'
@@ -31,23 +31,22 @@ export default function Studio() {
   return (
     <>
       <PageHeader title="Creative Work" lede="Videos, designs and digital projects, made for clients, for simchas and for the joy of it.">
-        <div className="flex flex-wrap gap-2" role="group" aria-label="Filter by medium">
-          <button className="chip" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All work</button>
-          {types.map(([k, v]) => <button key={k} className="chip" aria-pressed={filter === k} onClick={() => setFilter(k)}>{v}</button>)}
+        <div className="swipe-row" role="group" aria-label="Filter by medium">
+          <button className="chip chip-lg shrink-0" aria-pressed={filter === 'all'} onClick={() => setFilter('all')}>All work</button>
+          {types.map(([k, v]) => <button key={k} className="chip chip-lg shrink-0" aria-pressed={filter === k} onClick={() => setFilter(k)}>{v}</button>)}
         </div>
       </PageHeader>
       <section className="wrap">
         {!list.length ? <Empty title="The studio is quiet" body="Nothing in this medium yet." /> : (
-          <motion.div layout className="columns-1 gap-4 sm:columns-2 lg:columns-3">
+          <motion.div layout className="columns-1 gap-8 sm:columns-2 xl:gap-12">
             <AnimatePresence>
               {list.map((c, i) => (
-                <motion.figure layout key={c.id} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -6% 0px' }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: (i % 3) * 0.06 }} className="group relative mb-4 break-inside-avoid overflow-hidden rounded-[22px]">
+                <motion.figure layout key={c.id} initial={{ opacity: 0, y: 24 }} whileInView={{ opacity: 1, y: 0 }} viewport={{ once: true, margin: '0px 0px -6% 0px' }} exit={{ opacity: 0, scale: 0.96 }} transition={{ duration: 0.5, ease: [0.16, 1, 0.3, 1], delay: (i % 3) * 0.06 }} className="group relative mb-14 break-inside-avoid md:mb-20">
                   <Link to={`/studio/${c.slug}`} className="block">
-                    <div className={isVertical(c) ? 'aspect-[9/16]' : isVideo(c) ? 'aspect-video' : coverOf(c) ? 'min-h-48' : ASPECTS[i % ASPECTS.length]}><Cover src={coverOf(c)} seed={c.slug} alt={c.title} className="transition-transform duration-[1.2s] group-hover:scale-[1.04]" /></div>
-                    {isVideo(c) && <span aria-hidden className="absolute left-1/2 top-1/2 grid h-14 w-14 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md ring-1 ring-white/30 transition-transform duration-500 group-hover:scale-110"><IconPlay width={22} height={22} /></span>}
-                    <figcaption className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-black/75 to-transparent p-5 pt-14 text-white">
-                      <div className="text-[13px] text-white/70">{CREATIVE_TYPES[c.subtype || 'other']}</div>
-                      <div className="font-[590]">{c.title}</div>
+                    <div className={cn('relative overflow-hidden rounded-[26px] md:rounded-[32px]', isVertical(c) ? 'aspect-[9/16]' : isVideo(c) ? 'aspect-video' : coverOf(c) ? 'min-h-48' : ASPECTS[i % ASPECTS.length])}><Cover src={coverOf(c)} seed={c.slug} alt={c.title} className="transition-transform duration-[1.2s] group-hover:scale-[1.04]" />{isVideo(c) && <span aria-hidden className="absolute left-1/2 top-1/2 grid h-16 w-16 -translate-x-1/2 -translate-y-1/2 place-items-center rounded-full bg-black/45 text-white backdrop-blur-md ring-1 ring-white/30 transition-transform duration-500 group-hover:scale-110"><IconPlay width={24} height={24} /></span>}</div>
+                    <figcaption className="pt-5">
+                      <div dir="auto" className="text-left text-[1.375rem] font-[540] leading-[1.25] tracking-[-0.03em]">{c.title}</div>
+                      <div className="mt-1.5 text-[1rem] muted">{CREATIVE_TYPES[c.subtype || 'other']}</div>
                     </figcaption>
                   </Link>
                   <button onClick={() => setLb(list.indexOf(c))} className="absolute right-3 top-3 grid h-11 w-11 place-items-center rounded-full bg-black/50 text-white backdrop-blur transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:focus:opacity-100" aria-label={`View ${c.title} full screen`}><IconExpand /></button>
