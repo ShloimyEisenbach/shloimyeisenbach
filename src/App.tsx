@@ -3,6 +3,7 @@ import { logEvent } from '@/lib/analytics'
 import { BrowserRouter, Route, Routes, useLocation } from 'react-router-dom'
 import { Footer } from '@/components/Footer'
 import { Nav } from '@/components/Nav'
+import { preloadStills } from '@/components/mind/Opening'
 import { NotesSweep, PageTransition, ScrollToTop, SmoothScroll } from '@/components/Shell'
 import { CursorLight, ScrollVars } from '@/components/fx'
 import { SiteSearch } from '@/components/SiteSearch'
@@ -17,7 +18,7 @@ import NotFound from '@/pages/NotFound'
 function usePrefetch() {
   useEffect(() => {
     if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
-    const t = setTimeout(() => { for (const f of [() => import('@/pages/Tools'), () => import('@/pages/Studio'), () => import('@/pages/About'), () => import('@/pages/Contact')]) f().catch(() => {}) }, 3500)
+    const t = setTimeout(() => { for (const f of [() => import('@/pages/Tools'), () => import('@/pages/Studio'), () => import('@/pages/About'), () => import('@/pages/Contact'), () => import('@/pages/Simcha'), () => import('@/pages/Projects'), () => import('@/pages/ToolPage')]) f().catch(() => {}); preloadStills() }, 2500)
     return () => clearTimeout(t)
   }, [])
 }
@@ -78,8 +79,9 @@ function PublicSite() {
       {!bare && <Nav />}
       {!bare && <SiteSearch />}
       <main id="main" tabIndex={-1} className="min-h-[70vh] outline-none">
-        <PageTransition>
-          <Suspense fallback={<div className="min-h-screen" />}>
+        {/* Suspense stays outside: the old page then remains until the new one is complete, and never a blank one in between */}
+        <Suspense fallback={<div className="min-h-screen" />}>
+          <PageTransition>
             <Routes location={loc}>
               <Route path="/" element={<Home />} />
               <Route path="/about" element={<About />} />
@@ -108,8 +110,8 @@ function PublicSite() {
               <Route path="/card" element={<Card />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </Suspense>
-        </PageTransition>
+          </PageTransition>
+        </Suspense>
       </main>
       {!immersive && <Footer />}
       {!immersive && <UniverseReturn />}

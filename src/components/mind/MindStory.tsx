@@ -63,7 +63,7 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
       raf = requestAnimationFrame(frame)
       const gap = last ? now - last : 16; last = now
       // Fewer pixels on a device that can't keep up
-      slow = gap > 34 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 30 && dpr > 0.9) { dpr *= 0.8; slow = 0; size() }
+      slow = gap > 22 ? slow + 1 : Math.max(0, slow - 0.5); if (slow > 14 && dpr > 0.75) { dpr *= 0.8; slow = 0; size() }
       const dt = Math.min(0.05, gap / 1000), p = where(); clock += dt
       q = q < 0 ? p : q + (p - q) * (1 - Math.exp(-dt * 9)); mx += (tx - mx) * 0.06; my += (ty - my) * 0.06
       mind.draw(story(q), clock, mx, my)

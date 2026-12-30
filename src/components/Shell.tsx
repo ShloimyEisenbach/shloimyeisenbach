@@ -35,12 +35,12 @@ export function NotesSweep() {
   if (area !== from) { setFrom(area); if (!still) setRun((n) => n + 1) }
   useEffect(() => { if (!run) return; const t = setTimeout(() => setRun(0), 1300); return () => clearTimeout(t) }, [run])
   if (!run) return null
-  const cols = innerWidth < innerHeight ? 4 : 8, w = 100 / cols, side = innerWidth / cols, rows = Math.ceil(innerHeight / side) + 1
+  const cols = innerWidth < innerHeight ? 3 : 5, w = 100 / cols, side = innerWidth / cols, rows = Math.ceil(innerHeight / side) + 1
   return (
     <div key={run} aria-hidden className="notes-sweep">
       {Array.from({ length: cols * rows }, (_, i) => {
-        const x = i % cols - (cols - 1) / 2, y = Math.floor(i / cols) - (rows - 1) / 2, r = ((i * 7919) % 97) / 97, d = Math.hypot(x / cols, y / rows)
-        return <i key={i} style={{ left: `${(i % cols) * w - w * .22}%`, top: Math.floor(i / cols) * side - side * .35, width: `${w * 1.44}%`, height: side * 1.44, ['--c' as string]: NOTE_COLORS[(i * 3 + Math.floor(i / cols)) % 5], ['--r' as string]: `${(r - .5) * 26}deg`, ['--a' as string]: `${(r - .5) * 220}deg`, ['--x' as string]: `${x * side * 2.4 + (r - .5) * side}px`, ['--y' as string]: `${y * side * 2.2 + (r - .5) * side * 2}px`, ['--w' as string]: `${(d * .26 + r * .1).toFixed(3)}s` }}>{NOTES[(i * 3) % NOTES.length]}</i>
+        const x = i % cols - (cols - 1) / 2, y = Math.floor(i / cols) - (rows - 1) / 2, r = ((i * 7919) % 97) / 97, a = Math.atan2(y * side || .1, x * side || (r - .5)), far = Math.hypot(innerWidth, innerHeight) / 2 + side * 1.1, turn = (r - .5) * 26
+        return <i key={i} style={{ left: `${(i % cols) * w - w * .22}%`, top: Math.floor(i / cols) * side - side * .35, width: `${w * 1.44}%`, height: side * 1.44, ['--c' as string]: NOTE_COLORS[(i * 3 + Math.floor(i / cols)) % 5], ['--r' as string]: `${turn}deg`, ['--a' as string]: `${turn + (r - .5) * 150}deg`, ['--x' as string]: `${Math.round(Math.cos(a) * far)}px`, ['--y' as string]: `${Math.round(Math.sin(a) * far)}px`, ['--w' as string]: `${(.06 + (1 - Math.min(1, Math.hypot(x * side, y * side) / far)) * .16).toFixed(3)}s` }}>{NOTES[(i * 3) % NOTES.length]}</i>
       })}
     </div>
   )

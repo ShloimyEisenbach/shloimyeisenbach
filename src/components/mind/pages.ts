@@ -6,7 +6,7 @@ import { NOTE_TEXT, noteMaterial, noteMesh } from './notes'
 /** The 3D opening of a page. Each kind shows what the page is about, in the materials of the homepage story. */
 export type Kind = 'tools' | 'simcha' | 'work' | 'about' | 'contact' | 'notes'
 /** How much of the scene has to fit in the picture, across and down. The still picture is made at the same shape. */
-export const FRAME: Record<Kind, [number, number]> = { tools: [4.7, 4.5], simcha: [3.9, 3.9], work: [4.1, 4.4], about: [4.5, 5.6], contact: [3.9, 4], notes: [4.4, 4.2] }
+export const FRAME: Record<Kind, [number, number]> = { tools: [4.7, 4.5], simcha: [3.9, 3.9], work: [4.1, 4.4], about: [4.5, 5.6], contact: [3.9, 4], notes: [5, 4.4] }
 const COLORS = ['#ffd23f', '#ff86ad', '#6fc3ff', '#a4e57c', '#ffa552']
 const TOOLS = ['wheel', 'timer', 'invitation', 'certificate', 'qr', 'collage', 'greeting-card', 'countdown', 'invoice']
 const CARDS = ['wedding-1', 'baby-boy-1', 'bar-mitzvah-2', 'kiddush-1', 'sheva-brachos-2', 'wedding-2']
@@ -98,7 +98,7 @@ export async function createPageScene(kind: Kind, covers: string[], spare: strin
       renderer.setPixelRatio(dpr); renderer.setSize(w, h, false)
       cam.aspect = w / h; cam.fov = Math.atan(Math.max(FH, FW * h / (w * part)) * (part < 1 ? 1.1 : 1) / 2 / DIST) * 360 / Math.PI
       cam.setViewOffset(w, h, -w * (1 - part) / 2, 0, w, h)
-      edge.high.value = 1 - 74 / h; if (part < 1) edge.left.value.set(.2, .4); else edge.left.value.set(-1, -.5)
+      edge.high.value = 1 - 74 / h; if (part < 1) edge.left.value.set(.34, .44); else edge.left.value.set(-1, -.5)
     },
     canvas,
     dispose() {

@@ -119,19 +119,19 @@ function Word({ children, p, at, still }: { children: string; p: MotionValue<num
   return <motion.span style={still ? undefined : { opacity }}>{children} </motion.span>
 }
 
-/** The one invitation to get in touch. It closes the homepage in the dark, with the sculpture up close. */
+/** The one invitation to get in touch. It closes the homepage, with the whole sculpture beside it. */
 export function ClosingContact({ s }: { s: LayoutSection }) {
   const st = useSite().bundle.settings
   const email = contactEmail(st)
   // The large picture is fetched only when it is about to be seen
   const ref = useRef<HTMLElement>(null), near = useInView(ref, { once: true, margin: '900px' })
   return (
-    <section ref={ref} aria-label="Contact" data-theme="dark" className="closing">
-      <div aria-hidden className={cn('closing-art', near && 'cover-s')} />
+    <section ref={ref} aria-label="Contact" className="closing">
+      <div aria-hidden data-near={near || undefined} className="closing-art arrive-pop" />
       <div className="wrap relative">
-        <h2 className="max-w-[9ch] text-[clamp(3.5rem,10.5vw,10rem)] font-[520] leading-[0.95] tracking-[-0.06em]">{s.title}</h2>
-        <p className="mt-7 max-w-[30ch] text-[1.1875rem] leading-[1.5] text-[#b9bcc3] md:mt-9 md:text-[1.35rem]">{s.subtitle || st.collaboration_note}</p>
-        <div className="mt-10 flex flex-col items-start gap-x-9 gap-y-5 sm:flex-row sm:items-center"><Magnetic className="max-sm:w-full"><Link to="/contact" className="btn btn-primary btn-lg max-sm:w-full">Contact me</Link></Magnetic>{email && <a href={`mailto:${email}`} className="more [overflow-wrap:anywhere]">{email}</a>}</div>
+        <h2 className="arrive-word max-w-[9ch] text-[clamp(2.6rem,6.4vw,6.2rem)] font-[520] leading-[0.98] tracking-[-0.06em]">{s.title}</h2>
+        <p className="mt-4 max-w-[34ch] text-[1.0625rem] leading-[1.5] muted md:mt-6 md:text-[1.2rem]">{s.subtitle || st.collaboration_note}</p>
+        <div className="mt-7 flex flex-col items-start gap-x-9 gap-y-4 sm:flex-row sm:items-center"><Magnetic><Link to="/contact" className="btn btn-primary btn-lg">Contact me</Link></Magnetic>{email && <a href={`mailto:${email}`} className="more [overflow-wrap:anywhere]">{email}</a>}</div>
       </div>
     </section>
   )

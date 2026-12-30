@@ -112,7 +112,7 @@ html.lenis, html.lenis body { height: auto; }
 }
 
 /* Subtle grain to give black real depth */
-.grain::after { content: ""; position: fixed; inset: -50%; pointer-events: none; z-index: 60; opacity: .035; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
+.grain::after { content: ""; position: fixed; inset: 0; pointer-events: none; z-index: 60; opacity: .035; background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>"); }
 [data-theme="light"] .grain::after { opacity: .025; }
 
 /* Phones zoom into form fields smaller than 16px; keep every field at 16px on small screens */
@@ -164,9 +164,8 @@ html.lenis, html.lenis body { height: auto; }
     radial-gradient(38vmax 38vmax at 15% 20%, var(--amb-1), transparent 70%),
     radial-gradient(34vmax 34vmax at 85% 30%, var(--amb-2), transparent 70%),
     radial-gradient(40vmax 40vmax at 60% 95%, var(--amb-3), transparent 70%);
-  animation: lg-drift 40s ease-in-out infinite alternate;
+  /* Stands still: a moving light behind the page makes the browser redraw every glass surface on every frame */
 }
-@keyframes lg-drift { to { transform: translate3d(3vmax, -2vmax, 0) rotate(8deg); } }
 
 @layer components {
 /* The material */
@@ -238,20 +237,16 @@ html.lenis, html.lenis body { height: auto; }
   .glass::after, .tile::after, .btn-ghost::after, .btn-icon::after, .chip::after, .lg::after { display: none; }
   .glass { background: var(--bg); }
 } }
-@media (prefers-reduced-motion: reduce) { .ambient { animation: none; } }
 @media print { .ambient { display: none; } }
 
 /* ───────────────────────── V2: cinematic layer ───────────────────────── */
 :root { --accent-2: #8fa3c7; --nav-shown: 4.7rem; --bad: #c4271b; }
 [data-theme="dark"] { --bad: #ff7a6e; }
 
-/* The ambient light shifts and cools as the page scrolls */
-/* (the scroll-linked shift is written straight onto the .ambient layer by ScrollVars) */
-.ambient { will-change: transform, translate, filter; }
 
 /* Light that follows the cursor */
-.cursor-light { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent); mix-blend-mode: screen; will-change: transform; }
-[data-theme="light"] .cursor-light { mix-blend-mode: multiply; background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent); }
+.cursor-light { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 22%, transparent), transparent); will-change: transform; }
+[data-theme="light"] .cursor-light { background: radial-gradient(closest-side, color-mix(in srgb, var(--accent-2) 16%, transparent), transparent); }
 
 /* Animated underline for text links */
 .link-u { background: linear-gradient(currentColor, currentColor) 0 100% / 0% 1px no-repeat; transition: background-size .5s var(--ease-out-expo), color .2s; padding-bottom: 1px; }
@@ -285,7 +280,6 @@ html.lenis, html.lenis body { height: auto; }
 
 /* Phones and tablets: keep the look, drop the effects that make scrolling heavy */
 @media (hover: none) and (pointer: coarse) {
-  .ambient { animation: none; }
   .liquid-metal { animation: none; background-position: 35% 50%; }
   .chrome-sweep.loop::after { animation: none; opacity: 0; }
   :root, [data-theme] { --lg-blur: blur(10px) saturate(160%); }
@@ -294,7 +288,6 @@ html.lenis, html.lenis body { height: auto; }
 
 @media (prefers-reduced-motion: reduce) {
   .chrome-sweep::after, .liquid-metal, .scroll-cue::after { animation: none !important; }
-  .ambient { translate: none; filter: none; }
 }
 /* Sections that are always dark (space): keep the bright chrome in light mode too */
 .on-dark { --chrome: linear-gradient(100deg, #ffffff 0%, #8b9099 20%, #f4f5f7 38%, #5f636b 56%, #e6e8eb 74%, #9ea3ab 100%); --fg: #f5f5f7; --muted: #8e8e93; }
@@ -324,7 +317,7 @@ html.lenis, html.lenis body { height: auto; }
 
 /* The top bar: nothing at first, frosted once the page moves under it */
 .site-head { transition: background .35s; }
-.site-head[data-scrolled] { background: color-mix(in srgb, var(--bg) 80%, transparent); -webkit-backdrop-filter: blur(22px) saturate(160%); backdrop-filter: blur(22px) saturate(160%); }
+.site-head[data-scrolled] { background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(12px) saturate(140%); backdrop-filter: blur(12px) saturate(140%); }
 @media (max-width: 1023px) { .site-head .nav-btn { color: var(--fg); } }
 
 /* The sculpture (src/assets/art). Only the one for the current theme is downloaded. */
@@ -333,7 +326,7 @@ html.lenis, html.lenis body { height: auto; }
 .cover-s { background: url("../assets/art/s-dark-640.webp") center / cover no-repeat; }
 @media (min-width: 1024px) {
   .hero-s { background-image: url("../assets/art/s-light-1100.webp"); }
-  [data-theme="dark"] .hero-s, .closing-art.cover-s { background-image: url("../assets/art/s-dark-1100.webp"); }
+  [data-theme="dark"] .hero-s { background-image: url("../assets/art/s-dark-1100.webp"); }
 }
 .hero-grid { display: flex; flex-direction: column; padding-top: 5.4rem; padding-bottom: 5.5rem; }
 .hero-art { position: relative; height: clamp(13.5rem, calc(62svh - 10.5rem), 29rem); }
@@ -395,11 +388,16 @@ html.lenis, html.lenis body { height: auto; }
 .tool-plate img { filter: drop-shadow(0 16px 16px rgb(0 0 0 / .2)); }
 [data-theme="dark"] .tool-plate { background: radial-gradient(70% 60% at 50% 42%, #3a3d44, transparent 78%), linear-gradient(175deg, #1d1e22, #101113); }
 
-.about-band { background: var(--bg); }
-.closing { position: relative; margin-bottom: -7rem; overflow: hidden; background: #050506; color: #f5f5f7; padding-block: clamp(8rem, 15vw, 15rem); }
-@media (min-width: 768px) { .closing { margin-bottom: -10rem; } }
-.closing-art { position: absolute; right: -34%; top: -14%; width: min(125%, 74rem); height: 128%; opacity: .5; background-size: contain; -webkit-mask: linear-gradient(75deg, transparent 18%, #000 78%); mask: linear-gradient(75deg, transparent 18%, #000 78%); }
-@media (min-width: 1024px) { .closing-art { right: -10%; opacity: .85; } }
+/* The closing: the whole sculpture on the page's own background, so no edge or block shows around it */
+.closing { position: relative; padding-block: clamp(4rem, 9vw, 9rem) clamp(1rem, 4vw, 4rem); }
+.closing-art { height: min(96vw, 32rem); margin-bottom: 2rem; background: center / contain no-repeat; }
+.closing-art[data-near] { background-image: url("../assets/art/s-light-1100.webp"); }
+[data-theme="dark"] .closing-art[data-near] { background-image: url("../assets/art/s-dark-1100.webp"); }
+main:has(.closing) + footer { border-color: transparent; margin-top: 0; }
+@media (min-width: 1024px) {
+  .closing { display: flex; align-items: center; min-height: min(92svh, 56rem); }
+  .closing-art { position: absolute; inset: 1rem max(0px, (100% - 1480px) / 2) 1rem auto; width: 58%; height: auto; margin: 0; }
+}
 
 .planet { width: 1.15rem; height: 1.15rem; border-radius: 50%; background: radial-gradient(circle at 32% 28%, #dfe6f2, #8fa3c7 38%, #2d3a55 82%); box-shadow: 0 0 14px color-mix(in srgb, var(--accent-2) 60%, transparent); }
 @media (prefers-reduced-motion: reduce) { .page-in { animation: none; } }
@@ -452,6 +450,9 @@ html.lenis, html.lenis body { height: auto; }
 }
 
 /* ───────────────────────── V6: 3D page openings, sticky-note transition, entrances ───────────────────────── */
+/* Blur behind a surface is only for things that float over the page (menus, dialogs, the top bar). Inside the page there is
+   nothing behind them to blur, and each one would be redrawn on every animated frame. */
+main :is(.glass, .tile, .btn-ghost, .btn-icon, .chip, .lg, .input) { -webkit-backdrop-filter: none; backdrop-filter: none; }
 .opening { position: relative; }
 .opening-art { position: relative; height: clamp(18rem, 57svh, 35rem); touch-action: pan-y; cursor: grab; }
 .opening-art:active { cursor: grabbing; }
@@ -461,23 +462,24 @@ html.lenis, html.lenis body { height: auto; }
 .opening-art img { object-fit: contain; mask-image: linear-gradient(transparent, #000 4.6rem, #000 88%, transparent); }
 .opening-art[data-on] .opening-3d { opacity: 1; }
 .opening-art[data-on] img { opacity: 0; }
-@media (prefers-reduced-motion: no-preference) { .opening-art { animation: art-in 1s var(--ease-out-expo) .25s backwards; } }
+@media (prefers-reduced-motion: no-preference) { .opening-art { animation: art-in .9s var(--ease-out-expo) backwards; } }
 @keyframes art-in { from { transform: translateY(12%) scale(.82) rotate(-3deg); } }
 .opening-words { position: relative; padding-top: .75rem; padding-bottom: 2.5rem; }
 @media (min-width: 1024px) {
   .opening { display: flex; align-items: center; min-height: min(92svh, 54rem); overflow: clip; }
   /* The scene runs across the whole page, so nothing is cut off; its subject stands in the right part */
   .opening-art { position: absolute; inset: 0; height: auto; }
-  .opening-art img { inset-inline: auto 0; width: 60%; scale: .909; }
+  .opening-art img { inset-inline: auto 0; width: 60%; scale: .909; mask-image: linear-gradient(transparent, #000 4.6rem, #000 88%, transparent), linear-gradient(90deg, transparent, #000 9%, #000 91%, transparent); mask-composite: intersect; }
   .opening-words { padding-block: 8rem 4rem; pointer-events: none; }
   .opening-words > * { max-width: 39%; pointer-events: auto; }
 }
 
 /* Notes cover the screen for a moment and fly off the new page. They never block a tap. */
 @font-face { font-family: "Mind Latin"; src: url("../assets/mind/caveat.woff2") format("woff2"); font-weight: 700; font-display: swap; }
-.notes-sweep { position: fixed; inset: 0; z-index: 250; overflow: clip; pointer-events: none; perspective: 900px; }
-.notes-sweep i { position: absolute; display: grid; place-items: center; padding: 8%; text-align: center; font: 700 clamp(1.3rem, 2.6vmax, 2.3rem)/.9 "Mind Latin", cursive; color: #1d1c22; background: linear-gradient(rgb(0 0 0 / .13), transparent 17%), var(--c); box-shadow: 0 4px 9px rgb(0 0 0 / .25); animation: note-off .62s cubic-bezier(.55, 0, .9, .45) var(--w) both; will-change: transform; }
-@keyframes note-off { from { transform: rotate(var(--r)); } 18% { transform: rotate(var(--r)) scale(1.05); } to { transform: translate3d(var(--x), var(--y), 260px) rotateX(var(--a)) rotateY(var(--a)) rotate(var(--r)); } }
+.notes-sweep { position: fixed; inset: 0; z-index: 250; overflow: clip; pointer-events: none; }
+.notes-sweep i { position: absolute; display: grid; place-items: center; padding: 8%; text-align: center; font: 700 clamp(1.6rem, 3.4vmax, 3.4rem)/.9 "Mind Latin", cursive; color: #1d1c22; background: linear-gradient(rgb(0 0 0 / .13), transparent 17%, transparent 92%, rgb(0 0 0 / .1)), var(--c); animation: note-off .8s cubic-bezier(.5, .05, .55, .75) var(--w) both; will-change: transform; }
+/* Plain moves only, at an even speed until each note has left the screen */
+@keyframes note-off { from { transform: rotate(var(--r)); } to { transform: translate(var(--x), var(--y)) rotate(var(--a)); } }
 
 /* Things stand up out of the page as they scroll in, and lean back as they leave */
 @media (prefers-reduced-motion: no-preference) {

@@ -7,12 +7,14 @@ import { coverOf } from '../home/media'
 import type { Kind } from './pages'
 
 const STILL = import.meta.glob<string>('../../assets/mind/page-*.webp', { eager: true, query: '?url', import: 'default' })
+/** Fetches the still pictures ahead, so a page never opens with an empty space. */
+export const preloadStills = () => { for (const u of Object.values(STILL)) new Image().src = u }
 const SPARE = ['/home/site.webp', '/art/wheel.webp', '/home/toolbox.webp', '/art/countdown.webp', '/art/timer.webp', '/art/collage.webp']
 const FIRST = ['pointerdown', 'pointermove', 'touchstart', 'wheel', 'scroll', 'keydown'] as const
 /** True once one 3D opening has run: the engine is ready, and the next ones start soon after the page change. */
 let warm = false
 /** The scene takes over from the still picture only when the page change has finished, so the two never compete. */
-const AFTER_CHANGE = 1100
+const AFTER_CHANGE = 1400
 /** Sharp on small screens, and never more pixels than an ordinary computer can draw smoothly. */
 export const sharpness = (w: number, h: number) => Math.min(devicePixelRatio || 1, 1.75, Math.max(.9, Math.sqrt(2.3e6 / Math.max(1, w * h))))
 
@@ -26,15 +28,15 @@ export function Opening({ kind, children, className }: { kind: Kind; children: R
   useEffect(() => {
     if (still || !canShow3D()) return
     const el = art.current!, box = slot.current!
-    let scene: Awaited<ReturnType<typeof import('./pages')['createPageScene']>> | null = null, dead = false, asked = false, seen = true, raf = 0, last = 0, clock = 0, turn = 0, push = 0, p = 0, dpr = sharpness(el.clientWidth, el.clientHeight), slow = 0, mx = 0, my = 0, tx = 0, ty = 0, hold: number | null = null
+    let scene: Awaited<ReturnType<typeof import('./pages')['createPageScene']>> | null = null, dead = false, asked = false, seen = true, raf = 0, last = 0, clock = 0, turn = 0, push = 0, p = 0, live = 0, dpr = sharpness(el.clientWidth, el.clientHeight), slow = 0, mx = 0, my = 0, tx = 0, ty = 0, hold: number | null = null
     const size = () => scene?.size(box.clientWidth, box.clientHeight, dpr, innerWidth >= 1024 ? .6 : 1)
     const frame = (now: number) => {
       raf = 0; if (!scene || !seen || document.hidden) { last = 0; return }
       raf = requestAnimationFrame(frame)
       const gap = last ? now - last : 16; last = now
-      slow = gap > 34 ? slow + 1 : Math.max(0, slow - .5); if (slow > 30 && dpr > .9) { dpr *= .8; slow = 0; size() }
+      slow = gap > 22 ? slow + 1 : Math.max(0, slow - .5); if (slow > 14 && dpr > .75) { dpr *= .8; slow = 0; size() }
       const dt = Math.min(.05, gap / 1000), away = Math.min(1, Math.max(0, scrollY / (el.clientHeight * .95)))
-      clock += dt; p += (away - p) * (1 - Math.exp(-dt * 10)); push *= Math.exp(-dt * 2.4); turn += (hold === null ? .22 * dt : 0) + push * dt
+      live = Math.min(1, live + dt / 1.6); clock += dt * live; p += (away - p) * (1 - Math.exp(-dt * 10)); push *= Math.exp(-dt * 2.4); turn += (hold === null ? .22 * dt * live : 0) + push * dt
       mx += (tx - mx) * .06; my += (ty - my) * .06
       scene.draw(1, p, turn + p * 2.2, clock, mx, my)
     }
