@@ -3,7 +3,8 @@ import { useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, 
 import { PDFDocument } from 'pdf-lib'
 import { cn } from '@/lib/utils'
 import { downloadBlob } from '@/lib/download'
-import { THEMES, artUrl, type ThemeId } from './art'
+import { artUrl, themesFor, type ThemeId } from './art'
+import type { Piece } from './own'
 
 /** Printed pages are laid out at 96 pixels to the inch, the same as the browser's own inch. */
 export const INCH = 96
@@ -34,7 +35,7 @@ export function PageView({ w, h, children, pageRef, className, label }: { w: num
 }
 
 /** The design's artwork, filling its box. */
-export const Art = ({ id, w, h, k, style }: { id: ThemeId; w: number; h: number; k?: number; style?: CSSProperties }) => <img data-art="" src={artUrl(id, w, h, k)} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: w, height: h, maxWidth: 'none', ...style }} />
+export const Art = ({ id, w, h, k, piece, style }: { id: ThemeId; w: number; h: number; k?: number; piece?: Piece; style?: CSSProperties }) => <img data-art="" src={artUrl(id, w, h, k, piece)} alt="" draggable={false} style={{ position: 'absolute', inset: 0, width: w, height: h, maxWidth: 'none', objectFit: 'cover', ...style }} />
 
 /** Phones and iPads stop at about 16.7 million pixels in one picture. */
 const ratioFor = (w: number, h: number, dpi: number) => Math.min(dpi / INCH, Math.sqrt(16_000_000 / (w * h)))
@@ -45,11 +46,22 @@ const BASE = '*{box-sizing:border-box;margin:0;padding:0;border:0 solid}p{text-w
  * Draws a page at print quality. (html-to-image's own toCanvas rounds every type size down, which moves line breaks and
  * can print one line over another, so only its font embedding is used here.)
  */
+const files = new Map<string, Promise<string>>()
+const inlined = (url: string) => {
+  let p = files.get(url)
+  if (!p) {
+    p = fetch(url).then((r) => { if (!r.ok) throw new Error('the design’s picture couldn’t be loaded'); return r.blob() }).then((b) => new Promise<string>((ok, no) => { const f = new FileReader(); f.onload = () => ok(String(f.result)); f.onerror = no; f.readAsDataURL(b) }))
+    p.catch(() => files.delete(url)); files.set(url, p)
+  }
+  return p
+}
 async function render(node: HTMLElement, dpi: number, layer?: 'art' | 'ink') {
   const { getFontEmbedCSS } = await import('html-to-image')
   await document.fonts?.ready
   const w = node.offsetWidth, h = node.offsetHeight, k = ratioFor(w, h, dpi), cs = getComputedStyle(node), copy = node.cloneNode(true) as HTMLElement
   copy.removeAttribute('class')
+  // A page drawn on its own can't open other files, so pictures travel inside it
+  await Promise.all([...copy.querySelectorAll('img')].map(async (i) => { const s = i.getAttribute('src') ?? ''; if (s && !s.startsWith('data:')) i.setAttribute('src', await inlined(s)) }))
   if (layer) copy.querySelectorAll(layer === 'art' ? '[data-ink]' : '[data-art]').forEach((x) => x.remove())
   Object.assign(copy.style, { position: 'relative', width: `${w}px`, height: `${h}px`, overflow: 'hidden', background: layer === 'ink' ? 'transparent' : '#fff', fontFamily: cs.fontFamily, fontSize: cs.fontSize, lineHeight: cs.lineHeight, color: cs.color, letterSpacing: cs.letterSpacing, fontFeatureSettings: cs.fontFeatureSettings })
   const fonts = await getFontEmbedCSS(node).catch(() => '')
@@ -98,12 +110,12 @@ export async function savePicture(node: HTMLElement | null, name: string) {
 }
 const fileName = (s: string) => s.replace(/[\\/:*?"<>|]+/g, '').trim().slice(0, 80) || 'download'
 
-export function ThemePicker({ value, onChange }: { value: ThemeId; onChange: (id: ThemeId) => void }) {
+export function ThemePicker({ value, piece, onChange }: { value: ThemeId; piece: Piece; onChange: (id: ThemeId) => void }) {
   return (
     <div role="radiogroup" aria-label="Design" className="grid grid-cols-4 gap-x-2.5 gap-y-3">
-      {THEMES.map((t) => (
+      {themesFor(piece).map((t) => (
         <button key={t.id} type="button" role="radio" aria-checked={value === t.id} onClick={() => onChange(t.id)} className="group grid gap-1.5 text-center text-[12.5px] leading-tight">
-          <span className={cn('block aspect-[4/5] overflow-hidden rounded-[12px] ring-offset-2 ring-offset-[var(--bg)] transition-shadow', value === t.id ? 'ring-2 ring-[var(--fg)]' : 'ring-1 ring-[var(--line)] group-hover:ring-[var(--muted)]')}><img src={artUrl(t.id, 160, 200)} alt="" className="h-full w-full object-cover" /></span>
+          <span className={cn('block aspect-[4/5] overflow-hidden rounded-[12px] ring-offset-2 ring-offset-[var(--bg)] transition-shadow', value === t.id ? 'ring-2 ring-[var(--fg)]' : 'ring-1 ring-[var(--line)] group-hover:ring-[var(--muted)]')}><img src={artUrl(t.id, 160, 200, 1, piece)} alt="" className="h-full w-full object-cover" /></span>
           <span className={value === t.id ? 'font-[600]' : 'muted'}>{t.name}</span>
         </button>
       ))}

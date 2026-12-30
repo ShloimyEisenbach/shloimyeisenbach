@@ -4,7 +4,7 @@ import { IconArrow, IconClose, IconPlus } from '@/components/Icons'
 import { Group, L, ResetButton, Seg, ShareLink, ToolLayout, useBusy, useToolState } from '../kit'
 import { CITIES } from '../cities'
 import { Art, FitBox, PAPER, PageView, PrintTip, ThemePicker, homePaper, px, savePdf, savePicture, type Paper } from '../print/sheet'
-import { themeOf, type Theme, type ThemeId } from '../print/art'
+import { themeFor, type Theme, type ThemeId } from '../print/art'
 import { BASES, addDays, clock, rowMinutes, shabbosOf, upcomingShabbos, weekOf, type Base, type Lang, type Place, type Row, type Section, type Two } from './week'
 
 interface Cfg {
@@ -74,7 +74,7 @@ function Sheet({ c, th, iso, w, h }: { c: Cfg; th: Theme; iso: string; w: number
   return (
     <div style={{ position: 'absolute', inset: 0, background: th.paper, color: th.text }}>
       <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: band, overflow: 'hidden' }}>
-        <Art id={c.theme} w={w} h={band} />
+        <Art id={th.id} w={w} h={band} piece="shabbos-sheet" />
         <div style={{ position: 'absolute', inset: 0, paddingBottom: 46, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: th.ink }}>
           <div style={{ display: 'flex', alignItems: 'baseline', gap: 18, color: th.gold, fontSize: 24, lineHeight: 1.2 }}>
             {other('en') && c.en && <span dir="auto" style={{ fontFamily: th.en }}>{c.en}</span>}{both && c.en && c.he && <span style={{ width: 5, height: 5, borderRadius: 9, background: th.gold, alignSelf: 'center' }} />}{other('he') && c.he && <span dir="rtl" style={{ fontFamily: th.he }}>{c.he}</span>}
@@ -120,7 +120,7 @@ function Sheet({ c, th, iso, w, h }: { c: Cfg; th: Theme; iso: string; w: number
 
 export default function ShulSheet() {
   const { state: c, set, patch, reset } = useToolState<Cfg>('shul-sheet', DEFAULTS, { fromHash: true })
-  const th = themeOf(c.theme), P = PAPER[c.paper], W = px(P.w), H = px(P.h)
+  const th = themeFor(c.theme, 'shabbos-sheet'), P = PAPER[c.paper], W = px(P.w), H = px(P.h)
   const [now, setNow] = useState(() => new Date())
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t) }, [])
   const iso = c.week ? shabbosOf(c.week) : upcomingShabbos(now, c.place.tz), wk = useMemo(() => weekOf(iso, c.place), [iso, c.place])
@@ -145,7 +145,7 @@ export default function ShulSheet() {
         <ResetButton onReset={reset} />
       </>}
       controls={<>
-        <Group title="Design"><ThemePicker value={c.theme} onChange={(v) => set('theme', v)} /></Group>
+        <Group title="Design"><ThemePicker piece="shabbos-sheet" value={th.id} onChange={(v) => set('theme', v)} /></Group>
         <Group title="Your shul">
           <L label="Name in English"><input className="input" value={c.en} onChange={(e) => set('en', e.target.value)} /></L>
           <L label="Name in Hebrew"><input className="input he text-right" dir="rtl" value={c.he} onChange={(e) => set('he', e.target.value)} /></L>

@@ -5,7 +5,7 @@ import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 import { DesignPicture } from '@/rsvp/DesignPicture'
 import { CARD_H, CARD_W, InviteCard, STRINGS, calendarFile, loadEvent, mapLink, pastDeadline, type RsvpEvent, type Status } from '@/rsvp/invite'
 import { PageView } from '@/tools/print/sheet'
-import { artUrl, themeOf } from '@/tools/print/art'
+import { artUrl, ownOf, themeOf } from '@/tools/print/art'
 import { downloadBlob } from '@/lib/download'
 import { useMeta } from '@/lib/meta'
 import { prefersReducedMotion } from '@/lib/utils'
@@ -33,7 +33,7 @@ export default function RsvpPage() {
   const i = ok.details, th = themeOf(i.theme), s = STRINGS[i.lang], rtl = i.lang !== 'en'
   return (
     <div className="rsvp" dir={rtl ? 'rtl' : 'ltr'} lang={i.lang} data-clarity-mask="true" style={{ '--r-base': th.base, '--r-ink': th.ink, '--r-gold': th.gold, '--r-paper': th.paper, '--r-text': th.text, '--r-tint': th.tint, '--r-font': rtl ? th.he : th.en } as CSSProperties}>
-      <div className="rsvp-bg" aria-hidden style={{ backgroundImage: `url("${artUrl(i.theme, 900, 1200)}")` }} />
+      <div className="rsvp-bg" aria-hidden style={{ backgroundImage: `url("${artUrl(i.theme, 900, 1200, 1, 'invitation')}")` }} />
       <div className="rsvp-wrap">
         <motion.div className="rsvp-card" initial={false} animate={open ? { opacity: 1, y: 0, rotateX: 0 } : { opacity: 0, y: 60, rotateX: 14 }} transition={{ duration: .9, ease: [.2, .8, .2, 1], delay: open ? .15 : 0 }}>
           {i.design ? <DesignPicture id={i.design} fallback={<PageView w={CARD_W} h={CARD_H}><InviteCard i={i} /></PageView>} /> : <PageView w={CARD_W} h={CARD_H}><InviteCard i={i} /></PageView>}
@@ -48,16 +48,16 @@ export default function RsvpPage() {
 
 /** A sealed envelope. One tap breaks the seal, the flap lifts, and the card comes out. */
 function Envelope({ letter, title, say, theme, onOpen }: { letter: string; title: string; say: string; theme: Parameters<typeof artUrl>[0]; onOpen: () => void }) {
-  const [go, setGo] = useState(false)
+  const [go, setGo] = useState(false), paper = ownOf(theme)?.files.envelope
   useEffect(() => { if (!go) return; const t = setTimeout(onOpen, 1250); return () => clearTimeout(t) }, [go])
   useEffect(() => { const o = document.documentElement.style.overflow; document.documentElement.style.overflow = 'hidden'; return () => { document.documentElement.style.overflow = o } }, [])
   return (
-    <motion.div className="rsvp-env" data-go={go} exit={{ opacity: 0 }} transition={{ duration: .7 }}>
+    <motion.div className="rsvp-env" data-go={go} data-paper={!!paper} style={paper ? ({ '--env-paper': `url("${paper}")` } as CSSProperties) : undefined} exit={{ opacity: 0 }} transition={{ duration: .7 }}>
       <motion.button type="button" className="rsvp-env-btn" onClick={() => setGo(true)} aria-label={`${title}. ${say}`} initial={{ y: 60, opacity: 0, rotateX: 18 }} animate={{ y: 0, opacity: 1, rotateX: 0 }} exit={{ y: 160, opacity: 0 }} transition={{ duration: .9, ease: [.2, .8, .2, 1] }}>
         <span className="env-back" />
-        <span className="env-card" style={{ backgroundImage: `url("${artUrl(theme, CARD_W, CARD_H)}")` }} />
+        <span className="env-card" style={{ backgroundImage: `url("${artUrl(theme, CARD_W, CARD_H, 1, 'invitation')}")` }} />
         <span className="env-front"><span className="env-l" /><span className="env-r" /><span className="env-b" /></span>
-        <span className="env-flap"><span className="env-flap-out" /><span className="env-flap-in" style={{ backgroundImage: `url("${artUrl(theme, 700, 500)}")` }} /></span>
+        <span className="env-flap"><span className="env-flap-out" /><span className="env-flap-in" style={{ backgroundImage: `url("${artUrl(theme, 700, 500, 1, 'invitation')}")` }} /></span>
         <span className="env-seal"><span dir="auto">{letter}</span></span>
       </motion.button>
       <p className="env-say">{say}</p>

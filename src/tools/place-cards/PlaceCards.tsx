@@ -2,7 +2,7 @@ import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { Group, L, ResetButton, Seg, ToolLayout, useBusy, useToolState } from '../kit'
 import { Art, PAPER, PageView, PrintTip, ThemePicker, homePaper, px, saveManyPdf, type Paper } from '../print/sheet'
-import { themeOf, type Theme, type ThemeId } from '../print/art'
+import { themeFor, type Theme, type ThemeId } from '../print/art'
 import { HEB, parseGuests, parseTables, tablesOf, twoLines, type Guest } from './names'
 
 type Kind = 'tent' | 'flat' | 'table'
@@ -32,7 +32,7 @@ function Face({ g, c, th, w, h }: { g?: Guest; c: Cfg; th: Theme; w: number; h: 
   const he = g ? HEB.test(g.name) : false, label = g && c.showTable && g.table ? (he ? tableWord({ ...c, word: 'he' }, g.table) : tableWord(c, g.table)) : ''
   return (
     <div style={{ position: 'absolute', inset: 0, color: th.ink }}>
-      <Art id={c.theme} w={w} h={h} />
+      <Art id={th.id} w={w} h={h} piece="place-card" />
       {g && <div data-ink="" style={{ ...center, padding: '0 30px' }}>
         {c.event && <div dir="auto" style={{ position: 'absolute', top: 17, left: 40, right: 40, fontFamily: HEB.test(c.event) ? th.he : th.en, fontSize: 11.5, color: th.gold }}>{c.event}</div>}
         <Name text={g.name} w={w - 74} max={37} th={th} />
@@ -46,7 +46,7 @@ function Sign({ t, who, c, th, w, h }: { t?: string; who: Guest[]; c: Cfg; th: T
   const num = t && t.length <= 3, list = c.who ? who : []
   return (
     <div style={{ position: 'absolute', inset: 0, color: th.ink }}>
-      <Art id={c.theme} w={w} h={h} />
+      <Art id={th.id} w={w} h={h} piece="table-sign" />
       {t && <div data-ink="" style={{ ...center, padding: '0 40px' }}>
         {c.word !== 'none' && <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', fontSize: 27, lineHeight: 1.1, color: th.gold }}>{c.word !== 'he' && <span style={{ fontFamily: th.en }}>Table</span>}{c.word !== 'en' && <span dir="rtl" style={{ fontFamily: th.he, fontSize: 30 }}>שולחן</span>}</div>}
         <div dir="auto" style={{ fontFamily: HEB.test(t) ? th.he : th.en, fontSize: num ? (list.length ? 170 : 250) : Math.min(84, (w - 90) / (Math.max(...twoLines(t).map((x) => x.length)) * .5)), lineHeight: num ? 1.02 : 1.15, margin: num ? '0' : '16px 0', fontVariantNumeric: 'lining-nums', whiteSpace: 'nowrap' }}>{(num ? [t] : twoLines(t)).map((x, i) => <div key={i}>{x}</div>)}</div>
@@ -59,7 +59,8 @@ function Sign({ t, who, c, th, w, h }: { t?: string; who: Guest[]; c: Cfg; th: T
 
 export default function PlaceCards() {
   const { state: c, set, reset } = useToolState<Cfg>('place-cards', DEFAULTS)
-  const th = themeOf(c.theme), K = KINDS[c.kind], P = PAPER[c.paper], W = px(K.wide ? P.h : P.w), H = px(K.wide ? P.w : P.h)
+  const piece = c.kind === 'table' ? 'table-sign' : 'place-card'
+  const th = themeFor(c.theme, piece), K = KINDS[c.kind], P = PAPER[c.paper], W = px(K.wide ? P.h : P.w), H = px(K.wide ? P.w : P.h)
   const guests = useMemo(() => { const g = parseGuests(c.names).slice(0, 1000); return c.sort ? g.sort((a, b) => a.table.localeCompare(b.table, 'he', { numeric: true }) || a.name.localeCompare(b.name, 'he')) : g }, [c.names, c.sort])
   const tables = useMemo(() => (c.tables.trim() ? parseTables(c.tables) : tablesOf(guests)), [c.tables, guests])
   const per = K.cols * K.rows, total = c.kind === 'table' ? tables.length : guests.length, pages = Math.max(1, Math.ceil(total / per))
@@ -108,7 +109,7 @@ export default function PlaceCards() {
       </>}
       controls={<>
         <Seg label="What to print" value={c.kind} onChange={(v) => { set('kind', v); setAt(0) }} options={[['tent', 'Standing cards'], ['flat', 'Flat cards'], ['table', 'Table signs']]} />
-        <Group title="Design"><ThemePicker value={c.theme} onChange={(v) => set('theme', v)} /></Group>
+        <Group title="Design"><ThemePicker piece={piece} value={th.id} onChange={(v) => set('theme', v)} /></Group>
         <Group title="Guests">
           <L label="One on each line, then a comma and the table"><textarea className="input min-h-56" data-clarity-mask="true" dir="auto" rows={9} value={c.names} spellCheck={false} onChange={(e) => set('names', e.target.value)} /></L>
           <p className="text-[14px] leading-relaxed muted">You can paste two columns straight from a spreadsheet. For two languages on one card write <span className="whitespace-nowrap">Moshe / משה</span>.</p>

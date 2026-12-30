@@ -1,8 +1,12 @@
+import { OWN, ownPicture, type OwnTheme, type Piece } from './own'
+
 /**
  * Eight designs shared by the printable tools (benchers, Shabbos sheets, place cards) and the RSVP pages.
  * Every design is drawn as SVG for the exact size it is used at, so it is sharp in print at any size.
  */
-export type ThemeId = 'midnight' | 'marble' | 'olive' | 'onyx' | 'terracotta' | 'blossom' | 'jerusalem' | 'emerald'
+type DrawnId = 'midnight' | 'marble' | 'olive' | 'onyx' | 'terracotta' | 'blossom' | 'jerusalem' | 'emerald'
+/** One of the drawn designs, or a design made as pictures (see own.ts). */
+export type ThemeId = DrawnId | (string & {})
 
 export interface Theme {
   id: ThemeId; name: string
@@ -28,7 +32,12 @@ export const THEMES: Theme[] = [
   { id: 'jerusalem', name: 'Jerusalem', ink: '#fff3da', gold: '#f3c876', paper: '#fffcf6', text: '#2b2a4c', tint: '#8a5a24', base: '#2a2b5c', he: FRANK, en: CINZEL },
   { id: 'emerald', name: 'Emerald', ink: '#f7efd9', gold: '#d8b568', paper: '#fffdf6', text: '#123a30', tint: '#8c6a22', base: '#0d3a2e', he: BELLE, en: PLAY },
 ]
-export const themeOf = (id: string): Theme => THEMES.find((t) => t.id === id) ?? THEMES[0]
+export const ownOf = (id: string): OwnTheme | undefined => OWN.find((t) => t.id === id)
+export const themeOf = (id: string): Theme => ownOf(id) ?? THEMES.find((t) => t.id === id) ?? THEMES[0]
+/** The designs one tool can offer: the ones made as pictures come first. */
+export const themesFor = (piece: Piece): Theme[] => [...OWN.filter((t) => ownPicture(t, piece)), ...THEMES]
+/** A saved choice can name a design this piece has no picture for. */
+export const themeFor = (id: string, piece: Piece): Theme => { const own = ownOf(id); return own && !ownPicture(own, piece) ? THEMES[0] : themeOf(id) }
 
 const n = (x: number) => +x.toFixed(1)
 function rng(seed: number) {
@@ -68,7 +77,7 @@ function flower(x: number, y: number, R: number, seed: number, c: string[]) {
 }
 
 type Draw = (w: number, h: number, s: number) => { defs: string; body: string }
-const DRAW: Record<ThemeId, Draw> = {
+const DRAW: Record<DrawnId, Draw> = {
   // Fine gold arcs opening from two corners, and a scatter of small stars
   midnight(w, h, s) {
     const r = rng(11); let arcs = '', stars = ''
@@ -157,13 +166,15 @@ const DRAW: Record<ThemeId, Draw> = {
 const cache = new Map<string, string>()
 /** The design's artwork at this size, as an address an <img> or a CSS background can show. */
 /** `k` makes the motifs smaller, for pieces that carry a lot of words. */
-export function artUrl(id: ThemeId, w: number, h: number, k = 1): string {
+export function artUrl(id: ThemeId, w: number, h: number, k = 1, piece?: Piece): string {
+  const own = ownOf(id)
+  if (own) return ownPicture(own, piece) ?? Object.values(own.files)[0]
   const key = `${id}:${w}:${h}:${k}`
   let url = cache.get(key)
   if (!url) {
     // Motifs follow the short side, so a small card and a full page both look composed
     const size = k * Math.min(Math.min(w, h) * 1.25, Math.sqrt(w * h), ['olive', 'blossom', 'terracotta', 'onyx'].includes(id) && w > h * 1.3 ? w * .44 : id === 'olive' || id === 'blossom' ? Math.min(w, h) * 1.06 : Infinity) // branches stay clear of the words on wide pieces
-    const { defs, body } = DRAW[id](w, h, size)
+    const { defs, body } = (DRAW[id as DrawnId] ?? DRAW.midnight)(w, h, size)
     url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>`.replace(/\s*\n\s*/g, ''))}`
     if (cache.size > 60) cache.clear()
     cache.set(key, url)

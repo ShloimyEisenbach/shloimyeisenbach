@@ -2,7 +2,7 @@ import '@/simcha/fontFiles'
 import { supabaseConfig } from '@/lib/supabase'
 import { hebrewDate } from '@/tools/hebrew'
 import { Art } from '@/tools/print/sheet'
-import { themeOf, type ThemeId } from '@/tools/print/art'
+import { themeFor, type ThemeId } from '@/tools/print/art'
 
 export type RsvpLang = 'en' | 'he' | 'yi'
 export type Status = 'yes' | 'maybe' | 'no'
@@ -39,7 +39,7 @@ const str = (v: unknown, d: string, max = 160) => (typeof v === 'string' ? v.sli
 export function readInvite(d: unknown): Invite & { link?: string } {
   const x = (d && typeof d === 'object' ? d : {}) as Record<string, unknown>, day = (v: unknown) => (/^\d{4}-\d{2}-\d{2}$/.test(String(v)) ? String(v) : '')
   return {
-    theme: themeOf(String(x.theme)).id, lang: x.lang === 'he' || x.lang === 'yi' ? x.lang : 'en', occasion: str(x.occasion, 'other', 20),
+    theme: themeFor(String(x.theme), 'invitation').id, lang: x.lang === 'he' || x.lang === 'yi' ? x.lang : 'en', occasion: str(x.occasion, 'other', 20),
     lineHe: str(x.lineHe, ''), he: str(x.he, ''), lineEn: str(x.lineEn, ''), en: str(x.en, ''),
     date: day(x.date), afterSunset: !!x.afterSunset, time: /^\d{2}:\d{2}$/.test(String(x.time)) ? String(x.time) : '', place: str(x.place, ''), address: str(x.address, '', 240),
     split: x.split !== false, phone: !!x.phone, until: day(x.until), design: isUuid(String(x.design)) ? String(x.design) : '',
@@ -67,10 +67,10 @@ const size = (s: string, w: number, max: number, k = .5) => Math.min(max, w / (M
 
 /** The invitation itself, always drawn at 480 × 672 and scaled to fit. */
 export function InviteCard({ i }: { i: Invite }) {
-  const th = themeOf(i.theme), w = whenOf(i), inner = CARD_W - 96, caps = th.id === 'jerusalem', heK = th.id === 'marble' || th.id === 'emerald' ? 1.14 : 1
+  const th = themeFor(i.theme, 'invitation'), w = whenOf(i), inner = CARD_W - 96, caps = th.id === 'jerusalem', heK = th.id === 'marble' || th.id === 'emerald' ? 1.14 : 1
   return (
     <div style={{ position: 'relative', width: CARD_W, height: CARD_H, overflow: 'hidden', color: th.ink, textAlign: 'center' }}>
-      <Art id={i.theme} w={CARD_W} h={CARD_H} k={['olive', 'blossom', 'terracotta', 'onyx'].includes(i.theme) ? .72 : 1} />
+      <Art id={th.id} w={CARD_W} h={CARD_H} piece="invitation" k={['olive', 'blossom', 'terracotta', 'onyx'].includes(i.theme) ? .72 : 1} />
       <div style={{ position: 'absolute', inset: 0, padding: '0 48px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
         {i.lineHe && i.he && <div dir="rtl" style={{ fontFamily: th.he, fontSize: 19 * heK, lineHeight: 1.3, color: th.gold }}>{i.lineHe}</div>}
         {i.he && <div dir="rtl" style={{ fontFamily: th.he, fontSize: size(i.he, inner, 72) * heK, lineHeight: 1.12, whiteSpace: 'pre-line', marginTop: 8 }}>{i.he}</div>}
