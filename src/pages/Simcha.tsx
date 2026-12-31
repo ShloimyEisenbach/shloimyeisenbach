@@ -7,7 +7,7 @@ import { buildIndex, searchIndex } from '@/lib/search'
 import { OCCASIONS } from '@/lib/searchWords'
 import { Opening } from '@/components/mind/Opening'
 import { cn } from '@/lib/utils'
-import { useSimcha } from '@/simcha/data'
+import { oneEach, useSimcha } from '@/simcha/data'
 import { Steps, TemplateThumb } from '@/simcha/Thumb'
 import { LANG_LABELS, type FontDef, type Lang, type Template } from '@/simcha/types'
 
@@ -52,13 +52,13 @@ function Gallery() {
   const picked = cat && cat !== 'all' ? catOf(cat) : undefined
   // Step 1 is the plain address. Picking an occasion, a language or typing moves on to the designs.
   const choosing = !cat && lang === 'all' && !q.trim()
-  useMeta(picked ? `${picked.name} invitations · Simcha Studio` : 'Simcha Studio · Free Jewish invitations', 'Design beautiful Jewish invitations and announcements for free: weddings, bris, bar mitzvah, kiddush, vach nacht and more, in Hebrew, Yiddish or English. Free account, no watermark.')
+  useMeta(picked ? `${picked.name}${picked.id === 'sympathy' ? '' : ' invitations'} · Simcha Studio` : 'Simcha Studio · Free Jewish invitations', 'Design beautiful Jewish invitations and announcements for free: weddings, bris, bar mitzvah, kiddush, vach nacht and more, in Hebrew, Yiddish or English. Free account, no watermark.')
   const to = (c: string | null, l: string) => { const p = new URLSearchParams(); if (c) p.set('c', c); if (l !== 'all') p.set('l', l); return `/simcha${p.size ? `?${p}` : ''}` }
 
   // Same search as the rest of the site, so "bris" and "ברית" and a typo all work
   const index = useMemo(() => buildIndex(templates.map((t) => { const c = categories.find((x) => x.id === t.category); return { id: t.id, kind: 'Invitation' as const, title: t.title, text: '', path: '', words: [c?.name, c?.name_he, OCCASIONS[t.category], LANG_LABELS[t.lang]].filter(Boolean).join(',') } })), [templates, categories])
   const found = q.trim() ? searchIndex(index, q, 60).map((d) => templates.find((t) => t.id === d.id)!) : templates
-  const list = found.filter((t) => (!picked || t.category === picked.id) && (lang === 'all' || t.lang === lang))
+  const list = oneEach(found.filter((t) => (!picked || t.category === picked.id) && (lang === 'all' || t.lang === lang)))
 
   const words = (
     <>
@@ -108,7 +108,7 @@ function Gallery() {
               )
             })}
           </ul>
-          <p className="mt-16 md:mt-24"><Link to={to('all', 'all')} className="btn btn-ghost btn-lg max-sm:w-full">See all {templates.length} designs</Link></p>
+          <p className="mt-16 md:mt-24"><Link to={to('all', 'all')} className="btn btn-ghost btn-lg max-sm:w-full">See all {oneEach(templates).length} designs</Link></p>
         </section>
       ) : (
         <>
@@ -129,7 +129,7 @@ function Gallery() {
               </div>
             ) : (
               <ul className="grid grid-cols-2 gap-x-5 gap-y-12 md:gap-x-10 md:gap-y-20 lg:grid-cols-3">
-                {list.map((t) => <li key={t.id} className="arrive"><DesignLink t={t} fonts={fonts} note={picked ? undefined : catOf(t.category)?.name} /></li>)}
+                {list.map((t) => <li key={t.id} className="arrive"><DesignLink t={t} fonts={fonts} note={picked ? undefined : catOf(t.category)?.name} langs={lang === 'all' && t.design ? templates.filter((x) => x.design === t.design).map((x) => x.lang) : undefined} /></li>)}
               </ul>
             )}
           </section>
@@ -140,11 +140,11 @@ function Gallery() {
   )
 }
 
-function DesignLink({ t, fonts, note, live }: { t: Template; fonts: FontDef[]; note?: string; live?: boolean }) {
+function DesignLink({ t, fonts, note, live, langs }: { t: Template; fonts: FontDef[]; note?: string; live?: boolean; langs?: Lang[] }) {
   return (
     <Link to={`/simcha/${t.slug}`} className="group block">
       <span className="block overflow-hidden rounded-[12px] shadow-[0_18px_44px_-20px_rgb(0_0_0/0.5)] ring-1 ring-[var(--line)] transition-transform duration-500 group-hover:-translate-y-1.5"><TemplateThumb t={t} fonts={fonts} live={live} /></span>
-      <span className="mt-3 flex items-baseline justify-between gap-3"><span dir="auto" className="text-[15.5px] font-[570] leading-snug sm:text-[17px]">{t.title}</span><span className="shrink-0 text-[14px] muted">{LANG_LABELS[t.lang]}</span></span>
+      <span className="mt-3 flex items-baseline justify-between gap-3"><span dir="auto" className="text-[15.5px] font-[570] leading-snug sm:text-[17px]">{t.title}</span><span className="shrink-0 text-[14px] muted">{langs && langs.length > 1 ? `${langs.length} languages` : LANG_LABELS[t.lang]}</span></span>
       {note && <span className="block text-[14.5px] muted">{note}</span>}
     </Link>
   )

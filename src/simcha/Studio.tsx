@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useVisitor } from '@/lib/account'
+import { cn } from '@/lib/utils'
 import { useMeta } from '@/lib/meta'
 import NotFound from '@/pages/NotFound'
 import { useEdgeTone, withBrand } from './brand'
@@ -11,7 +12,7 @@ import { Editor } from './Editor'
 import { exportDesign, type Format } from './export'
 import { loadShare, ShareDesign, type Shared } from './share'
 import { Steps, TemplateThumb } from './Thumb'
-import type { FontDef, Template } from './types'
+import { LANG_LABELS, type FontDef, type Template } from './types'
 
 /** Editing and shared designs. Loaded only when someone opens one, so browsing the gallery stays light. */
 export function SimchaEditor({ slug }: { slug: string }) {
@@ -39,7 +40,7 @@ export function SimchaEditor({ slug }: { slug: string }) {
 
   if (!t) return ready ? <NotFound /> : <div className="min-h-screen" />
   if (!authReady || (user && copying)) return <div className="grid min-h-screen place-items-center"><span className="h-6 w-6 animate-spin rounded-full border-2 border-current border-t-transparent opacity-50" /></div>
-  if (!user) return <SignInToEdit t={t} fonts={fonts} />
+  if (!user) return <SignInToEdit t={t} fonts={fonts} all={templates} />
   const cat = categories.find((c) => c.id === t.category)
   return (
     <div className="mx-auto w-full max-w-[1600px] px-3 pb-10 pt-24 sm:px-5" data-clarity-mask="true">
@@ -48,13 +49,25 @@ export function SimchaEditor({ slug }: { slug: string }) {
         header={<>
           <Link to={`/simcha${cat ? `?c=${cat.id}` : ''}`} className="btn btn-ghost btn-sm" aria-label="Back to the designs">← <span className="hidden sm:inline">Designs</span></Link>
           <span dir="auto" className="min-w-0 truncate text-[14px] font-[600]">{t.title}</span>
+          <Languages t={t} all={templates} />
         </>} />
     </div>
   )
 }
 
+/** The same design in the other languages. Each language keeps its own draft, so switching never loses what was typed. */
+function Languages({ t, all }: { t: Template; all: Template[] }) {
+  const same = t.design ? all.filter((x) => x.design === t.design) : []
+  if (same.length < 2) return null
+  return (
+    <nav aria-label="Language of the design" className="flex shrink-0 rounded-full bg-[var(--surface-2)] p-1">
+      {same.map((x) => <Link key={x.id} to={`/simcha/${x.slug}`} replace aria-current={x.id === t.id ? 'page' : undefined} lang={x.lang} className={cn('grid min-h-9 place-items-center rounded-full px-3 text-[14px]', x.id === t.id ? 'bg-[var(--fg)] font-[560] text-[var(--bg)]' : 'muted')}>{LANG_LABELS[x.lang]}</Link>)}
+    </nav>
+  )
+}
+
 /** Visitors who aren't signed in see the design and a free sign-in to start editing. */
-function SignInToEdit({ t, fonts }: { t: Template; fonts: FontDef[] }) {
+function SignInToEdit({ t, fonts, all }: { t: Template; fonts: FontDef[]; all: Template[] }) {
   const back = location.pathname + location.search
   return (
     <div className="wrap grid items-center gap-10 pb-20 pt-24 md:grid-cols-[minmax(0,420px)_1fr] md:pt-36">
@@ -62,6 +75,7 @@ function SignInToEdit({ t, fonts }: { t: Template; fonts: FontDef[] }) {
       <div>
         <Steps at={2} back={`/simcha?c=${t.category}`} />
         <h1 className="h2 mt-3"><bdi>{t.title}</bdi></h1>
+        <div className="mt-4 flex"><Languages t={t} all={all} /></div>
         <p className="lede mt-4 max-w-xl">To put in your own words, sign in with a free account. Then change the wording, fonts and colors, download it with no watermark, or share a link.</p>
         <p className="mt-3 max-w-xl muted">Your changes are kept on this device as you work, so you can close the page and come back.</p>
         <div className="mt-8 flex flex-wrap gap-3">

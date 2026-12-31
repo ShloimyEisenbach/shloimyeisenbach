@@ -53,6 +53,8 @@ export interface Template {
   id: string
   slug: string
   title: string
+  /** The same design in other languages has the same name here. */
+  design?: string
   category: string
   lang: Lang
   /** Design size in pixels (1500 × 2100 is 5 × 7 inches at 300 dpi). */

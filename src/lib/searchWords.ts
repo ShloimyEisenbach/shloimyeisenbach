@@ -66,5 +66,7 @@ export const OCCASIONS: Record<string, string> = {
   'bas-nacht': 'bas nacht, baby girl party, בת נאכט',
   bavarfen: 'bavarfen, aufruf, ufruf, באווארפן, אויפרוף',
   birthday: 'birthday, birthday party, turning, יום הולדת, געבורטסטאג',
+  simcha: 'simcha, any simcha, party, event, שמחה, איינלאדענונג, הזמנה',
+  sympathy: 'shiva, shiva notice, condolence, sympathy, nichum aveilim, sorry for your loss, שבעה, ניחום אבלים, תנחומים, טרייסט',
   anniversary: 'anniversary, years married, יום נישואין, יובל',
 }
