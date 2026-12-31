@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { PageHeader } from '@/components/Blocks'
 import { IconGoogle, IconTrash } from '@/components/Icons'
-import { authStep, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signUpWithEmail, resendConfirmation, signOut, updateProfile, needsLoginCode, verifyLoginCode, useVisitor, type SavedItem } from '@/lib/account'
+import { accountReady, authStep, missingDetails, rememberMe, saved, sendPasswordLink, signInWithEmail, signInWithGoogle, signUpWithEmail, resendConfirmation, signOut, updateProfile, needsLoginCode, verifyLoginCode, useVisitor, type SavedItem } from '@/lib/account'
 import { GoogleButton } from '@/components/GoogleButton'
 import { BotCheck, type BotCheckHandle } from '@/components/BotCheck'
 import type { User } from '@supabase/supabase-js'
@@ -93,28 +93,32 @@ function CreateAccount() {
 
 /** Shown after an invite link (name, phone, password), a password-reset link, or when details are missing. */
 function FinishSignUp({ user, step, onDone }: { user: User; step: 'invite' | 'recovery' | 'details'; onDone: () => void }) {
-  const meta = user.user_metadata as { full_name?: string; name?: string; phone?: string; has_password?: boolean }
+  const meta = user.user_metadata as { full_name?: string; name?: string; phone?: string }
   const [name, setName] = useState(meta.full_name || meta.name || '')
   const [phone, setPhone] = useState(meta.phone || '')
   const [password, setPassword] = useState('')
+  const [again, setAgain] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const [code, setCode] = useState('')
   const [needCode, setNeedCode] = useState(false)
   useEffect(() => { if (step !== 'details') needsLoginCode().then(setNeedCode).catch(() => {}) }, [step])
-  // Email accounts (invited people) also need a password to sign in again; Google accounts don't
-  const needPassword = step !== 'details' || (user.app_metadata?.provider === 'email' && !meta.has_password)
-  const needDetails = step !== 'recovery'
+  // Fixed when the form opens, so a field doesn't vanish while it is being saved
+  const [missing] = useState(() => missingDetails(user))
+  const needPassword = step !== 'details' || missing.password
+  const needName = step === 'invite' || (step === 'details' && missing.name)
+  const needPhone = step === 'invite' || (step === 'details' && missing.phone)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr('')
-    if (needDetails && name.trim().length < 2) return setErr('Enter your name.')
-    if (needDetails && !PHONE.test(phone.trim())) return setErr('Enter a valid phone number.')
+    if (needName && name.trim().length < 2) return setErr('Enter your name.')
+    if (needPhone && !PHONE.test(phone.trim())) return setErr('Enter a valid phone number.')
     if (needPassword && password.length < 8) return setErr('Choose a password of at least 8 characters.')
+    if (needPassword && password !== again) return setErr('The two passwords don’t match. Type the same password in both boxes.')
     if (needCode && !/^\d{6}$/.test(code.trim())) return setErr('Enter the 6-digit code from your authenticator app.')
     setBusy(true)
     try {
       if (needCode) { await verifyLoginCode(code.trim()); setNeedCode(false); setCode('') }
-      await updateProfile({ ...(needDetails ? { name: name.trim(), phone: phone.trim() } : {}), ...(needPassword ? { password } : {}) })
+      await updateProfile({ ...(needName ? { name: name.trim() } : {}), ...(needPhone ? { phone: phone.trim() } : {}), ...(needPassword ? { password } : {}) })
       authStep.clear(); onDone()
     } catch (e2) {
       const m = (e2 as Error).message
@@ -122,18 +126,19 @@ function FinishSignUp({ user, step, onDone }: { user: User; step: 'invite' | 're
       else setErr(m)
     } finally { setBusy(false) }
   }
-  const title = step === 'invite' ? 'Finish creating your account' : step === 'recovery' ? 'Choose a new password' : 'Add your details'
+  const title = step === 'invite' ? 'Finish creating your account' : step === 'recovery' ? 'Choose a new password' : 'One last step'
   return (
     <>
-      <PageHeader title={title} lede={step === 'recovery' ? 'Enter a new password for your account.' : `You’re signed in as ${user.email}. Add your details to finish.`} />
+      <PageHeader title={title} lede={step === 'recovery' ? 'Enter a new password for your account.' : step === 'details' && missing.password ? `You’re signed in as ${user.email}. Next time you can sign in with this email and your password, or with Google.` : `You’re signed in as ${user.email}. Add your details to finish.`} />
       <section className="wrap max-w-xl pb-24">
         <form onSubmit={submit} className="tile grid gap-4 rounded-[24px] p-6 sm:p-8">
-          {needDetails && <label className="field">Full name<input className="input" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>}
-          {needDetails && <label className="field">Phone number<input className="input" type="tel" autoComplete="tel" required placeholder="(732) 555-0123" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} /></label>}
+          {needName && <label className="field">Full name<input className="input" autoComplete="name" required value={name} onChange={(e) => setName(e.target.value)} maxLength={80} /></label>}
+          {needPhone && <label className="field">Phone number<input className="input" type="tel" autoComplete="tel" required placeholder="(732) 555-0123" value={phone} onChange={(e) => setPhone(e.target.value)} maxLength={20} /></label>}
           {needPassword && <PasswordField label={step === 'recovery' ? 'New password' : 'Choose a password'} autoComplete="new-password" minLength={8} value={password} onChange={(e) => setPassword(e.target.value)} hint="At least 8 characters. You’ll use it with your email to sign in." />}
+          {needPassword && <PasswordField label="Confirm password" autoComplete="new-password" minLength={8} value={again} onChange={(e) => setAgain(e.target.value)} />}
           {needCode && <label className="field">Login code<input className="input" inputMode="numeric" autoComplete="one-time-code" placeholder="123456" maxLength={6} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ''))} /><span className="text-xs muted">The 6-digit code from your authenticator app.</span></label>}
           {err && <p role="alert" className="text-sm text-red-500">{err}</p>}
-          <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : step === 'recovery' ? 'Save password' : 'Create my account'}</button>
+          <button className="btn btn-primary" disabled={busy}>{busy ? 'Saving…' : step === 'recovery' ? 'Save password' : step === 'invite' ? 'Create my account' : 'Finish'}</button>
           <p className="text-xs muted">Only you and the site owner can see your name and phone number. <Link to="/privacy" className="underline">Privacy</Link></p>
         </form>
       </section>
@@ -155,9 +160,7 @@ export default function Account() {
   // Came here to comment or review: go back once signed in with details complete
   useEffect(() => {
     if (!user || !next || !/^\/(?!\/)/.test(next)) return
-    const m = user.user_metadata as { full_name?: string; name?: string; phone?: string; has_password?: boolean }
-    const done = (m.full_name || m.name) && m.phone && !(user.app_metadata?.provider === 'email' && !m.has_password)
-    if (done && !authStep.get()) nav(next, { replace: true })
+    if (accountReady(user) && !authStep.get()) nav(next, { replace: true })
   }, [user, next])
   const [stepDone, setStepDone] = useState(false)
   const step = ready && !stepDone ? authStep.get() : null
@@ -193,8 +196,7 @@ export default function Account() {
 
   const meta = user.user_metadata as { full_name?: string; name?: string; avatar_url?: string; phone?: string }
   if (step === 'invite' || step === 'recovery') return <FinishSignUp user={user} step={step} onDone={() => setStepDone(true)} />
-  const noPassword = user.app_metadata?.provider === 'email' && !(meta as { has_password?: boolean }).has_password
-  if (!(meta.full_name || meta.name) || !meta.phone || noPassword) return <FinishSignUp user={user} step="details" onDone={() => location.reload()} />
+  if (!accountReady(user)) return <FinishSignUp user={user} step="details" onDone={() => location.reload()} />
   const groups = new Map<string, Omit<SavedItem, 'data'>[]>()
   items?.forEach((it) => groups.set(it.tool, [...(groups.get(it.tool) ?? []), it]))
   const title = (slug: string) => (TOOL_TITLES as Record<string, string>)[slug] ?? slug

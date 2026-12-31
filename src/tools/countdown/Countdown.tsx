@@ -72,7 +72,7 @@ function Directions({ c, solid = true }: { c: Cfg; solid?: boolean }) {
   if (!links.length) return null
   return (
     <div className={cn('flex flex-wrap justify-center gap-2 font-sans', solid ? 'mt-5' : 'mt-2.5')}>
-      {links.map(([app, href]) => <a key={app} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Directions in ${app}`} className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-transform active:scale-[.97]" style={{ borderColor: c.fg + '55', color: c.fg, background: solid ? c.bg : c.bg + 'b3' }}><IconPin width={16} />{app}</a>)}
+      {links.map(([app, href]) => <a key={app} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Directions in ${app}`} className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-transform active:scale-[.97]" style={{ borderColor: `color-mix(in srgb, ${c.fg} 33%, transparent)`, color: c.fg, background: solid ? c.bg : `color-mix(in srgb, ${c.bg} 70%, transparent)` }}><IconPin width={16} />{app}</a>)}
     </div>
   )
 }
@@ -82,7 +82,7 @@ export function CountdownCard({ c, now, big, qrUrl, live }: { c: Cfg; now: numbe
   const target = useMemo(() => zonedToUtc(c.date, c.time, c.tz), [c.date, c.time, c.tz])
   const p = diffParts(target - now)
   const photo = findBackground(c.photo)
-  if (photo) return <PhotoCard c={c} photo={photo} parts={p} big={big} qrUrl={qrUrl}>{live && <Directions c={c} solid={false} />}</PhotoCard>
+  if (photo) return <PhotoCard c={c} photo={photo} parts={p} big={big} qrUrl={qrUrl} directions={live ? (under) => <Directions c={under ? { ...c, fg: 'var(--fg)', bg: 'transparent' } : c} solid={false} /> : undefined} />
   const theme = COUNTDOWN_THEMES[c.theme] || COUNTDOWN_THEMES.ivory
   const units = [p.days, p.hours, p.minutes, ...(c.showSeconds ? [p.seconds] : [])]
   const when = dateText(c, c.labels)
@@ -162,6 +162,13 @@ export default function Countdown() {
   const [viewer, setViewer] = useState(fromLink)
   const now = useNow()
   const fs = useFullscreen<HTMLDivElement>()
+  // The pictures are wide, so full screen turns a phone sideways where the browser allows it
+  useEffect(() => {
+    if (!fs.on || !findBackground(c.photo)) return
+    const o = screen.orientation as ScreenOrientation & { lock?: (k: string) => Promise<void> }
+    o?.lock?.('landscape').catch(() => {})
+    return () => { try { o?.unlock?.() } catch { /* not locked */ } }
+  }, [fs.on])
   const card = useRef<HTMLDivElement>(null)
   const { busy, run } = useBusy()
   const templates = useToolTemplates<Cfg>('countdown')

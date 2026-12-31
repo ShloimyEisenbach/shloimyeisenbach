@@ -66,6 +66,13 @@ export async function signInWithGoogle() {
   if (error) throw error
 }
 
+/** What an account still needs before it is finished. Google accounts need a password too, so they also work without Google. */
+export function missingDetails(user: Pick<User, 'user_metadata'>) {
+  const m = user.user_metadata as { full_name?: string; name?: string; phone?: string; has_password?: boolean }
+  return { name: !(m.full_name || m.name), phone: !m.phone, password: !m.has_password }
+}
+export const accountReady = (user: Pick<User, 'user_metadata'>) => !Object.values(missingDetails(user)).some(Boolean)
+
 export async function signOut() {
   const c = await visitorClient()
   await c?.auth.signOut({ scope: 'local' })
