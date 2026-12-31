@@ -13,13 +13,19 @@ const SECTIONS: [string, string[]][] = [
     'Your name, email address or any account details. Visits are anonymous.',
     'Your IP address. It is used only for the location lookup and is never saved.',
     'Cookies or tracking across other websites. A random id lives in your browser tab only until you close it.',
-    'Anything you type or add in the tools. They run entirely in your browser, and nothing you make is ever sent to the site.',
+    'Anything you type or add in the tools. They run entirely in your browser, and nothing you make is ever sent to the site unless you share it, save it or make an RSVP page.',
   ]],
   ['What you make in the tools', [
     'Your countdowns, lists and photos stay only in the browser tab you made them in, and are erased when you close it. Someone using the same device afterwards can’t see them.',
     'Tools you mark as favorites are remembered on this device, only as a list of tool names. Unmark them and they are gone. The site search also runs in your browser, and what you type there is never sent anywhere.',
     'An invitation you edit in Simcha Studio is kept on the device you made it on until you start over, so you don’t lose your work.',
     'When you share a countdown, invitation or card, the site makes a short link (like /s/abc1234) and saves what you shared and a preview picture of it, so the link looks right in WhatsApp and messages. Anyone with the link can open it. Uploaded photos are never included.',
+  ]],
+  ['Guest replies (RSVP)', [
+    'When you reply to an RSVP page, your name, how many are coming, and the phone number and note you choose to add are stored for the hosts. Only they can see them.',
+    'Your reply is also remembered on your own device, so you can change it later. “Reply for someone else” clears it.',
+    'A scrambled code made from your connection is kept with the reply to stop spam. It can’t be turned back into your address by the hosts.',
+    'When the hosts delete the page or their account, every reply is deleted with it.',
   ]],
   ['If you sign in', [
     'Signing in is optional. If you sign in, your name, email address and phone number (and your Google profile picture, if you use Google) are stored, together with anything you choose to save.',
@@ -44,7 +50,7 @@ export default function Privacy() {
   if (outside.length) outside.push('Neither runs on account pages, and neither runs at all if you turn on Do Not Track or Global Privacy Control. They keep data under their own rules (Clarity keeps recordings for up to 30 days).')
   const sections: [string, string[]][] = SECTIONS.map(([h, items]) => [h, h !== 'What is never collected' || !outside.length ? items : items.map((t) =>
     t.startsWith('Cookies') ? 'Cookies or tracking from this site’s own visit counting. A random id lives in your browser tab only until you close it. (The outside services below use their own cookies.)'
-    : t.startsWith('Anything you type') ? 'Anything you type or add in the tools. They run entirely in your browser, nothing you make is ever sent to the site, and it is hidden from session recordings.' : t)])
+    : t.startsWith('Anything you type') ? 'Anything you type or add in the tools. They run entirely in your browser, nothing you make is ever sent to the site unless you share it, save it or make an RSVP page, and it is hidden from session recordings.' : t)])
   if (outside.length) sections.splice(2, 0, ['Outside services', outside])
   return (
     <>

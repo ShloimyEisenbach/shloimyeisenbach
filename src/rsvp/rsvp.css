@@ -1,0 +1,78 @@
+/* The page a guest opens. It takes its colors and type from the design the host chose. */
+.rsvp { position: relative; min-height: 100svh; overflow: hidden; color: var(--r-ink); background: var(--r-base); isolation: isolate; }
+.rsvp-bg { position: absolute; inset: -8%; z-index: -1; background-size: cover; background-position: center; filter: blur(34px) saturate(1.15); }
+.rsvp-wrap { display: grid; gap: 30px; justify-items: center; align-content: center; padding: 104px 18px 40px; perspective: 1600px; }
+.rsvp-card { width: min(100%, 420px); border-radius: 8px; filter: drop-shadow(0 24px 26px rgb(0 0 0 / .3)); }
+.rsvp-side { position: relative; z-index: 1; width: min(100%, 440px); }
+.rsvp-made { text-align: center; padding: 0 18px 34px; font-size: 15px; }
+.rsvp-made a { display: inline-flex; min-height: 44px; align-items: center; text-decoration: underline; text-underline-offset: 4px; opacity: .8; }
+@media (min-width: 900px) {
+  .rsvp-wrap { grid-template-columns: minmax(0, 460px) minmax(0, 440px); gap: clamp(40px, 7vw, 110px); justify-content: center; align-items: center; min-height: calc(100svh - 80px); }
+  .rsvp-card { width: min(100%, calc((100svh - 190px) * .714)); min-width: 340px; }
+}
+
+.r-panel { background: var(--r-paper); color: var(--r-text); border-radius: 30px; padding: 30px 24px 24px; box-shadow: 0 40px 80px -40px rgb(0 0 0 / .55), inset 0 1px 0 rgb(255 255 255 / .8); outline: none; }
+.r-panel h1 { font-family: var(--r-font); font-size: clamp(1.9rem, 6vw, 2.5rem); line-height: 1.1; text-align: center; font-weight: 500; }
+.r-until { margin-top: 8px; text-align: center; font-size: 16px; opacity: .8; }
+.r-pick { display: grid; gap: 10px; margin-top: 24px; }
+.r-pick button { min-height: 60px; border-radius: 20px; font-size: 19px; font-weight: 560; border: 1.5px solid color-mix(in srgb, var(--r-tint) 34%, transparent); background: transparent; transition: background .3s, color .3s, transform .3s, border-color .3s; }
+.r-pick button:active { transform: scale(.98); }
+.r-pick button[aria-checked='true'] { background: var(--r-text); color: var(--r-paper); border-color: var(--r-text); }
+.r-more { display: grid; grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .5s cubic-bezier(.2, .8, .2, 1), opacity .4s; }
+.r-more[data-open='true'] { grid-template-rows: 1fr; opacity: 1; }
+.r-more > div { overflow: hidden; display: grid; gap: 16px; padding: 0 3px; }
+.r-more > div > :first-child { margin-top: 24px; }
+.r-more > div > :last-child { margin-bottom: 3px; }
+.r-panel legend { font-size: 17px; font-weight: 560; margin-bottom: 4px; }
+.r-panel label { display: grid; gap: 7px; font-size: 16px; font-weight: 520; }
+.r-panel input, .r-panel textarea { width: 100%; min-height: 52px; padding: 12px 16px; border-radius: 16px; font-size: 17px; font-weight: 400; color: inherit; background: color-mix(in srgb, var(--r-tint) 9%, transparent); border: 1.5px solid transparent; }
+.r-panel input:focus, .r-panel textarea:focus { outline: none; border-color: var(--r-tint); }
+.r-step { display: flex; align-items: center; justify-content: space-between; min-height: 62px; font-size: 17px; }
+.r-step > div { display: flex; align-items: center; gap: 6px; }
+.r-step button { width: 48px; height: 48px; border-radius: 50%; font-size: 26px; line-height: 1; background: color-mix(in srgb, var(--r-tint) 14%, transparent); transition: transform .2s; }
+.r-step button:active { transform: scale(.9); }
+.r-step button:disabled { opacity: .35; }
+.r-step output { min-width: 46px; text-align: center; font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.r-send { min-height: 60px; border-radius: 20px; font-size: 19px; font-weight: 600; background: var(--r-text); color: var(--r-paper); transition: opacity .3s, transform .2s; }
+.r-send:disabled { opacity: .4; }
+.r-send:not(:disabled):active { transform: scale(.98); }
+.r-only { text-align: center; font-size: 14.5px; opacity: .72; }
+.r-error { padding: 12px 14px; border-radius: 14px; background: #b3261e; color: #fff; font-size: 16px; }
+.r-panel .r-trap { position: absolute; left: -9999px; width: 1px; min-height: 0; height: 1px; padding: 0; }
+.r-done { text-align: center; display: grid; gap: 16px; justify-items: center; padding: 40px 24px; }
+.r-done p { font-size: 18px; }
+.r-mark { width: 92px; height: 92px; border-radius: 50%; background: radial-gradient(circle at 32% 26%, color-mix(in srgb, var(--r-gold) 60%, #fff), var(--r-gold) 45%, color-mix(in srgb, var(--r-gold) 65%, #000)); box-shadow: 0 16px 30px -12px var(--r-gold); animation: r-pop .7s cubic-bezier(.2, 1.5, .4, 1); }
+.r-mark path { fill: none; stroke: #fff; stroke-width: 3.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 80; animation: r-draw .8s .25s ease-out both; }
+@keyframes r-pop { from { transform: scale(.2); opacity: 0 } }
+@keyframes r-draw { from { stroke-dashoffset: 80 } to { stroke-dashoffset: 0 } }
+.r-row, .r-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; }
+.r-soft { display: inline-flex; align-items: center; min-height: 48px; padding: 0 20px; border-radius: 99px; font-size: 16px; font-weight: 560; background: color-mix(in srgb, var(--r-tint) 14%, transparent); }
+.r-links button { min-height: 44px; padding: 0 8px; font-size: 16px; text-decoration: underline; text-underline-offset: 4px; opacity: .85; }
+.rsvp :is(button, a):focus-visible { outline: 3px solid var(--r-gold); outline-offset: 3px; }
+
+/* The envelope */
+.rsvp-env { position: fixed; inset: 0; z-index: 120; display: grid; place-content: center; justify-items: center; gap: 44px; perspective: 1400px; background: radial-gradient(circle at 50% 42%, color-mix(in srgb, var(--r-base) 84%, #fff), var(--r-base) 62%); }
+.rsvp-env-btn { --w: min(84vw, 480px); position: relative; width: var(--w); height: calc(var(--w) * .68); transform-style: preserve-3d; filter: drop-shadow(0 40px 40px rgb(0 0 0 / .35)); --p1: color-mix(in srgb, var(--r-paper) 90%, var(--r-gold)); --p2: color-mix(in srgb, var(--r-paper) 78%, var(--r-gold)); --p3: color-mix(in srgb, var(--r-paper) 66%, var(--r-tint)); }
+.rsvp-env-btn > span { position: absolute; display: block; }
+.env-back { inset: 0; border-radius: 10px; background: var(--p3); }
+.env-card { z-index: 1; left: 5%; right: 5%; top: 5%; bottom: 6%; border-radius: 6px; background-size: cover; background-position: 50% 0; transition: transform .75s .45s cubic-bezier(.3, .7, .2, 1); }
+.env-front { z-index: 2; inset: 0; overflow: hidden; border-radius: 10px; }
+.env-front > span { position: absolute; inset: 0; display: block; }
+.env-l { background: linear-gradient(90deg, var(--p2), var(--p1)); clip-path: polygon(0 0, 52% 54%, 0 100%); }
+.env-r { background: linear-gradient(270deg, var(--p2), var(--p1)); clip-path: polygon(100% 0, 48% 54%, 100% 100%); }
+.env-b { background: linear-gradient(0deg, var(--p1), color-mix(in srgb, var(--p1) 70%, #fff)); clip-path: polygon(0 100%, 46.5% 50%, 50% 47.5%, 53.5% 50%, 100% 100%); filter: drop-shadow(0 -2px 3px rgb(0 0 0 / .2)); }
+.env-flap { left: 0; right: 0; top: 0; height: 62%; transform-origin: 50% 0; transform-style: preserve-3d; transition: transform .7s cubic-bezier(.5, .1, .3, 1), z-index 0s .35s; z-index: 3; filter: drop-shadow(0 5px 5px rgb(0 0 0 / .22)); }
+.env-flap > span { position: absolute; inset: 0; clip-path: polygon(0 0, 100% 0, 53.5% 95%, 50% 100%, 46.5% 95%); }
+.env-flap-out { background: linear-gradient(180deg, var(--p2), color-mix(in srgb, var(--p1) 80%, #fff)); }
+.env-flap-in { background-size: cover; opacity: 0; transition: opacity 0s .33s; }
+.env-seal { z-index: 4; left: 50%; top: 62%; width: 19%; aspect-ratio: 1; transform: translate(-50%, -55%); border-radius: 47% 53% 50% 50% / 52% 48% 54% 46%; background: radial-gradient(circle at 32% 25%, color-mix(in srgb, var(--r-gold) 55%, #fff), var(--r-gold) 42%, color-mix(in srgb, var(--r-gold) 58%, #000)); box-shadow: 0 8px 14px -4px rgb(0 0 0 / .5), inset 0 0 0 5px color-mix(in srgb, var(--r-gold) 78%, #000), inset 0 2px 9px rgb(255 255 255 / .5); transition: transform .4s, opacity .35s; }
+.env-seal > span { display: grid; place-items: center; height: 100%; font-family: var(--r-font); font-size: calc(var(--w) * .085); color: color-mix(in srgb, var(--r-gold) 32%, #000); text-shadow: 0 1px 0 rgb(255 255 255 / .45); }
+.env-say { font-family: var(--r-font); font-size: 22px; color: var(--r-ink); animation: env-say 2.4s ease-in-out infinite; transition: opacity .3s; }
+@keyframes env-say { 50% { opacity: .45 } }
+.rsvp-env-btn:hover .env-seal { transform: translate(-50%, -55%) scale(1.06); }
+.rsvp-env[data-go='true'] .env-seal { transform: translate(-50%, -20%) scale(.5) rotate(20deg); opacity: 0; }
+.rsvp-env[data-go='true'] .env-flap { transform: rotateX(176deg); z-index: 0; }
+.rsvp-env[data-go='true'] .env-flap-in { opacity: 1; }
+.rsvp-env[data-go='true'] .env-card { transform: translateY(-52%); }
+.rsvp-env[data-go='true'] .env-say { opacity: 0; animation: none; }
+@media (prefers-reduced-motion: reduce) { .rsvp * { animation: none !important; transition: none !important; } }

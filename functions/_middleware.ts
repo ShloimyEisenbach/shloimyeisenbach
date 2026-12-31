@@ -1,7 +1,7 @@
 import { getBundle, withSecurity, type Env } from './_lib'
 import { imageUrl } from '../src/lib/drive'
 import { publishedToolCount, withToolCount } from '../src/tools/count'
-import { TOOL_TITLES as TITLES } from '../src/tools/slugs'
+import { TOOL_ABOUT, TOOL_TITLES as TITLES } from '../src/tools/slugs'
 
 /**
  * Runs only for detail routes (see public/_routes.json). Injects the real title, description,
@@ -20,7 +20,7 @@ export const onRequest: PagesFunction<Env> = async (ctx) => {
   const [, section, slug] = url.pathname.split('/')
   let meta: { title: string; description: string; image?: string | null; type?: string } | null = null
   if (section === 'tools' && slug && TOOL_TITLES[slug]) {
-    meta = { title: `${TOOL_TITLES[slug]} — free online tool`, description: 'Free, no sign-up, and your files stay on your device. Created by Shloimy.' }
+    meta = { title: `${TOOL_TITLES[slug]} — free online tool`, description: TOOL_ABOUT[slug] ?? 'Free, no sign-up, and your files stay on your device. Created by Shloimy.' }
   } else if (slug) {
     const b = await getBundle(env, { waitUntil })
     if (section === 'projects') {

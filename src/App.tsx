@@ -42,6 +42,7 @@ const Universe = lazy(() => import('@/pages/Universe'))
 const Privacy = lazy(() => import('@/pages/Privacy'))
 const Account = lazy(() => import('@/pages/Account'))
 const WhatsNew = lazy(() => import('@/pages/New'))
+const RsvpPage = lazy(() => import('@/pages/RsvpPage'))
 const Links = lazy(() => import('@/pages/Links'))
 const Card = lazy(() => import('@/pages/Card'))
 const Simcha = lazy(() => import('@/pages/Simcha'))
@@ -59,7 +60,7 @@ function PublicSite() {
     const id = requestAnimationFrame(() => document.getElementById('main')?.focus({ preventScroll: true }))
     return () => cancelAnimationFrame(id)
   }, [loc.pathname])
-  const bare = ['/links', '/card'].includes(loc.pathname)
+  const bare = ['/links', '/card'].includes(loc.pathname) || loc.pathname.startsWith('/rsvp/')
   const immersive = bare || loc.pathname === '/universe' || loc.pathname === '/light' || loc.pathname.startsWith('/simcha/')
   return (
     <div className="grain">
@@ -106,6 +107,7 @@ function PublicSite() {
               <Route path="/privacy" element={<Privacy />} />
               <Route path="/account" element={<Account />} />
               <Route path="/new" element={<WhatsNew />} />
+              <Route path="/rsvp/:id" element={<RsvpPage />} />
               <Route path="/links" element={<Links />} />
               <Route path="/card" element={<Card />} />
               <Route path="*" element={<NotFound />} />

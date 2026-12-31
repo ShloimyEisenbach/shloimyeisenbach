@@ -60,9 +60,9 @@ export default function ToolPage() {
           <div className="mt-5 flex items-center gap-3"><h1 className="h2">{tool.title}</h1><StarButton t={tool} on={favs.includes(tool.slug)} toggle={toggle} /></div>
           <p className="mt-4 max-w-[46ch] text-[1.125rem] leading-[1.5] muted">{tool.description}</p>
         </div>
-        <span className="text-[1rem] muted">Free, no account needed</span>
+        <span className="text-[1rem] muted">{tool.slug === 'rsvp' ? 'Free, and guests need no account' : 'Free, no account needed'}</span>
       </div>
-      {bundle.settings.accounts_enabled && !blocked && <div className="wrap mb-4"><SaveBar slug={tool.slug} title={tool.title} /></div>}
+      {bundle.settings.accounts_enabled && !blocked && tool.slug !== 'rsvp' && <div className="wrap mb-4"><SaveBar slug={tool.slug} title={tool.title} /></div>}
       {tool.instructions && <div className="wrap mb-6"><p className="tile rounded-2xl px-5 py-3 text-[15px] muted">{tool.instructions}</p></div>}
       {/* data-clarity-mask: what visitors type or make in a tool never shows in Clarity recordings */}
       <div className={cn('wrap')} data-clarity-mask="true">
