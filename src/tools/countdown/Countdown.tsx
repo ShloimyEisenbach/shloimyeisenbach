@@ -3,8 +3,11 @@ import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'motion/react'
 import '../fonts'
 import { FONTS, fontFamily, HEBREW_FONT } from '../fonts'
-import { CopySettings, ExportButtons, FullscreenButton, Group, L, ResetButton, ShareLink, TemplatePicker, ToolLayout, useBusy, useFullscreen, useToolState } from '../kit'
+import { CopySettings, ExportButtons, FullscreenButton, Group, L, ResetButton, Seg, ShareLink, TemplatePicker, ToolLayout, useBusy, useFullscreen, useToolState } from '../kit'
 import { diffParts, localTz, TIMEZONES, zonedToUtc } from '../time'
+import { BACKGROUNDS, BACKGROUND_GROUPS, backgroundFor, findBackground, type Background, type BackgroundGroup } from './backgrounds'
+import { dateText, doneText, isRtl, LABELS, type CountLang } from './labels'
+import { PhotoCard } from './PhotoCard'
 import { useToolTemplates } from '../templates'
 import { exportNodePng } from '@/lib/download'
 import { cn } from '@/lib/utils'
@@ -40,14 +43,20 @@ interface Cfg {
   date: string; time: string; tz: string
   address: string; waze: string; maps: string
   theme: ThemeKey; bg: string; fg: string; accent: string; font: string
-  labels: 'en' | 'he'; showSeconds: boolean; showQr: boolean
+  labels: CountLang; showSeconds: boolean; showQr: boolean
+  /** Photo background id, or '' for the plain color styles. `picked`: its maker chose the look, so the event type no longer changes it. */
+  photo: string; picked: boolean
 }
 
 const inMonths = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10) }
-const DEFAULTS: Cfg = { event: 'wedding', title: 'Our Wedding', names: 'Sarah & David', hebrew: 'בשעה טובה ומוצלחת', message: 'We can’t wait to celebrate with you', date: inMonths(3), time: '18:30', tz: localTz(), address: '', waze: '', maps: '', theme: 'ivory', ...pick('ivory'), font: 'playfair', labels: 'en', showSeconds: true, showQr: false }
+/** Everything a photo background sets. A title font someone chose themselves stays. */
+const photoLook = (b: Background, font: string) => ({ photo: b.id, bg: b.fallback, fg: b.textColor, accent: b.accentColor, font: ['playfair', 'inter'].includes(font) ? (b.titleFont === 'serif' ? 'playfair' : 'inter') : font })
+
+const DEFAULTS: Cfg = { event: 'wedding', title: 'Our Wedding', names: 'Sarah & David', hebrew: 'בשעה טובה ומוצלחת', message: 'We can’t wait to celebrate with you', date: inMonths(3), time: '18:30', tz: localTz(), address: '', waze: '', maps: '', theme: 'ivory', ...photoLook(backgroundFor('wedding'), 'playfair'), labels: 'en', showSeconds: true, showQr: false, picked: false }
 function pick(t: ThemeKey) { const x = COUNTDOWN_THEMES[t]; return { bg: x.bg, fg: x.fg, accent: x.accent } }
 
-const LABELS = { en: ['Days', 'Hours', 'Minutes', 'Seconds'], he: ['ימים', 'שעות', 'דקות', 'שניות'] }
+/** Countdowns made before the photo backgrounds keep the look they had. */
+const upgrade = (s: Partial<Cfg>): Partial<Cfg> => ('photo' in s ? s : { photo: '', picked: true, ...pick(s.theme && s.theme in COUNTDOWN_THEMES ? s.theme : 'ivory'), ...s })
 
 function useNow(active = true) {
   const [now, setNow] = useState(Date.now())
@@ -56,13 +65,13 @@ function useNow(active = true) {
 }
 
 /** Waze and Google Maps buttons in the card's own colors. */
-function Directions({ c }: { c: Cfg }) {
+function Directions({ c, solid = true }: { c: Cfg; solid?: boolean }) {
   const to = directions(c)
   const links = [['Waze', to.waze], ['Google Maps', to.google]].filter((x): x is [string, string] => !!x[1])
   if (!links.length) return null
   return (
-    <div className="mt-5 flex flex-wrap justify-center gap-2 font-sans">
-      {links.map(([app, href]) => <a key={app} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Directions in ${app}`} className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-transform active:scale-[.97]" style={{ borderColor: c.fg + '55', color: c.fg, background: c.bg }}><IconPin width={16} />{app}</a>)}
+    <div className={cn('flex flex-wrap justify-center gap-2 font-sans', solid ? 'mt-5' : 'mt-2.5')}>
+      {links.map(([app, href]) => <a key={app} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Directions in ${app}`} className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-transform active:scale-[.97]" style={{ borderColor: c.fg + '55', color: c.fg, background: solid ? c.bg : c.bg + 'b3' }}><IconPin width={16} />{app}</a>)}
     </div>
   )
 }
@@ -71,9 +80,11 @@ function Directions({ c }: { c: Cfg }) {
 export function CountdownCard({ c, now, big, qrUrl, live }: { c: Cfg; now: number; big?: boolean; qrUrl?: string; live?: boolean }) {
   const target = useMemo(() => zonedToUtc(c.date, c.time, c.tz), [c.date, c.time, c.tz])
   const p = diffParts(target - now)
+  const photo = findBackground(c.photo)
+  if (photo) return <PhotoCard c={c} photo={photo} parts={p} big={big} qrUrl={qrUrl}>{live && <Directions c={c} solid={false} />}</PhotoCard>
   const theme = COUNTDOWN_THEMES[c.theme] || COUNTDOWN_THEMES.ivory
   const units = [p.days, p.hours, p.minutes, ...(c.showSeconds ? [p.seconds] : [])]
-  const when = new Date(target).toLocaleString(c.labels === 'he' ? 'he-IL' : 'en-US', { timeZone: c.tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+  const when = dateText(c, c.labels)
   const ff = fontFamily(c.font)
   return (
     <div className={cn('relative flex flex-col items-center justify-center overflow-clip text-center [container-type:inline-size]', big ? 'h-full w-full px-6' : 'aspect-[4/5] w-full rounded-[28px] px-9 py-12 sm:aspect-[16/11]')} style={{ background: c.bg, color: c.fg, fontFamily: ff }}>
@@ -86,13 +97,13 @@ export function CountdownCard({ c, now, big, qrUrl, live }: { c: Cfg; now: numbe
         <div className={cn('mt-2 leading-[1.05]', c.font === 'script' ? 'text-[clamp(2.6rem,7cqw,5.5rem)]' : 'text-[clamp(2rem,5.5cqw,4.2rem)]', big && '!text-[clamp(3rem,9cqw,8rem)]')} dir="auto">{c.names}</div>
         <AnimatePresence mode="wait">
           {p.done ? (
-            <motion.div key="done" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-8 text-[clamp(2rem,6cqw,4rem)]" style={{ color: c.accent }}>{c.labels === 'he' ? 'מזל טוב!' : 'The day is here!'}</motion.div>
+            <motion.div key="done" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-8 text-[clamp(2rem,6cqw,4rem)]" style={{ color: c.accent }}>{doneText(c.labels)}</motion.div>
           ) : (
-            <motion.div key="count" className={cn('mt-8 flex justify-center', big ? 'gap-[4cqw]' : 'gap-[clamp(.8rem,3cqw,2.2rem)]')} dir={c.labels === 'he' ? 'rtl' : 'ltr'}>
+            <motion.div key="count" className={cn('mt-8 flex justify-center', big ? 'gap-[4cqw]' : 'gap-[clamp(.8rem,3cqw,2.2rem)]')} dir={isRtl(c.labels) ? 'rtl' : 'ltr'}>
               {units.map((n, i) => (
                 <div key={i} className="min-w-[2.6ch]">
                   <div className={cn('tabular-nums leading-none', big ? 'text-[clamp(3rem,11cqw,10rem)]' : 'text-[clamp(2.2rem,6.5cqw,4.6rem)]')} style={{ fontFamily: c.font === 'script' ? fontFamily('cormorant') : ff, fontVariantNumeric: 'tabular-nums' }}>{String(n).padStart(i === 0 ? 1 : 2, '0')}</div>
-                  <div className="mt-2 text-[clamp(.65rem,1.3cqw,.9rem)] tracking-[0.15em] opacity-70" style={c.labels === 'he' ? { fontFamily: HEBREW_FONT, letterSpacing: 0 } : undefined}>{c.labels === 'he' ? LABELS.he[i] : LABELS.en[i].toUpperCase()}</div>
+                  <div className="mt-2 text-[clamp(.65rem,1.3cqw,.9rem)] tracking-[0.15em] opacity-70" style={isRtl(c.labels) ? { fontFamily: HEBREW_FONT, letterSpacing: 0 } : undefined}>{isRtl(c.labels) ? LABELS[c.labels][i] : LABELS.en[i].toUpperCase()}</div>
                 </div>
               ))}
             </motion.div>
@@ -109,8 +120,29 @@ export function CountdownCard({ c, now, big, qrUrl, live }: { c: Cfg; now: numbe
 }
 
 /** "Sunday, March 8, 2027 at 6:30 PM" in the event's own time zone, for link previews. */
-export const whenText = (c: Cfg) => {
-  try { return new Date(zonedToUtc(c.date, c.time, c.tz)).toLocaleString('en-US', { timeZone: c.tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) } catch { return c.date }
+export const whenText = (c: Cfg) => dateText(c, 'en')
+
+/** Photo backgrounds, one group at a time, right under the countdown so the change is seen at once. */
+function BackgroundPicker({ value, onPick }: { value: string; onPick: (b: Background) => void }) {
+  const group = findBackground(value)?.category as BackgroundGroup | undefined
+  const [tab, setTab] = useState<BackgroundGroup>(group ?? 'wedding')
+  useEffect(() => { if (group) setTab(group) }, [group])
+  return (
+    <Group title="Background">
+      <Seg label="Background category" value={tab} onChange={setTab} options={BACKGROUND_GROUPS.map(([k, l]) => [k, l])} />
+      <div className="grid grid-cols-2 gap-3">
+        {BACKGROUNDS.filter((b) => b.category === tab).map((b) => (
+          <button key={b.id} type="button" aria-pressed={value === b.id} onClick={() => onPick(b)} className="group grid gap-1.5 rounded-xl text-left text-[13px] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[var(--fg)]">
+            <span className={cn('relative block aspect-video overflow-hidden rounded-xl transition-shadow', value === b.id ? 'ring-2 ring-[var(--fg)] ring-offset-2 ring-offset-[var(--bg)]' : 'ring-1 ring-[var(--line)]')} style={{ background: b.fallback }}>
+              <img src={b.thumb} alt="" width={400} height={225} loading="lazy" className="h-full w-full object-cover" />
+              {value === b.id && <span aria-hidden className="absolute right-1.5 top-1.5 grid h-6 w-6 place-items-center rounded-full bg-black text-xs text-white">✓</span>}
+            </span>
+            <span className={value === b.id ? 'font-medium text-[var(--fg)]' : 'muted'}>{b.name}</span>
+          </button>
+        ))}
+      </div>
+    </Group>
+  )
 }
 
 function MapLinkField({ label, app, value, onChange }: { label: string; app: 'waze' | 'google'; value: string; onChange: (v: string) => void }) {
@@ -124,13 +156,17 @@ function MapLinkField({ label, app, value, onChange }: { label: string; app: 'wa
 }
 
 export default function Countdown() {
-  const { state: c, set, patch, reset, fromLink } = useToolState<Cfg>('countdown', DEFAULTS, { fromHash: true })
+  const { state: c, set, patch, reset, fromLink } = useToolState<Cfg>('countdown', DEFAULTS, { fromHash: true, upgrade })
   const [viewer, setViewer] = useState(fromLink)
   const now = useNow()
   const fs = useFullscreen<HTMLDivElement>()
   const card = useRef<HTMLDivElement>(null)
   const { busy, run } = useBusy()
   const templates = useToolTemplates<Cfg>('countdown')
+  const photo = findBackground(c.photo)
+  const setEvent = (k: EventKey) => patch({ event: k, title: EVENTS[k].title, hebrew: EVENTS[k].he && isRtl(c.labels) ? EVENTS[k].he : c.hebrew, ...(photo && !c.picked ? photoLook(backgroundFor(k), c.font) : {}) })
+  // A template made for the color styles shows its own colors, not a photo behind them
+  const applyTemplate = (t: Partial<Cfg>) => patch({ ...(('theme' in t || 'bg' in t) && !t.photo ? { photo: '', picked: true, ...(t.theme && t.theme in COUNTDOWN_THEMES ? pick(t.theme) : {}) } : {}), ...t })
   const link = useMemo(() => shareUrl('/tools/countdown', c), [c])
 
   const stage = (
@@ -160,9 +196,10 @@ export default function Countdown() {
         <ResetButton onReset={reset} />
       </>}
       controls={<>
-        <TemplatePicker templates={templates} onPick={(t) => patch(t)} />
+        <BackgroundPicker value={c.photo} onPick={(b) => patch({ ...photoLook(b, c.font), picked: true })} />
+        <TemplatePicker templates={templates} onPick={applyTemplate} />
         <Group title="Event">
-          <L label="Type"><select className="input" value={c.event} onChange={(e) => { const k = e.target.value as EventKey; patch({ event: k, title: EVENTS[k].title, hebrew: EVENTS[k].he ? (c.labels === 'he' ? EVENTS[k].he : c.hebrew) : c.hebrew }) }}>{Object.entries(EVENTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></L>
+          <L label="Type"><select className="input" value={c.event} onChange={(e) => setEvent(e.target.value as EventKey)}>{Object.entries(EVENTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></L>
           <L label="Heading"><input className="input" value={c.title} onChange={(e) => set('title', e.target.value)} maxLength={60} /></L>
           <L label="Names"><input className="input" value={c.names} onChange={(e) => set('names', e.target.value)} maxLength={80} dir="auto" /></L>
           <L label="Hebrew line (optional)"><input className="input he text-right" dir="rtl" value={c.hebrew} onChange={(e) => set('hebrew', e.target.value)} maxLength={80} /></L>
@@ -182,19 +219,20 @@ export default function Countdown() {
           <MapLinkField label="Google Maps link (optional)" app="google" value={c.maps} onChange={(v) => set('maps', v)} />
         </Group>
         <Group title="Look">
+          <p className="text-xs muted">Or use a plain color style instead of a photo.</p>
           <div className="grid grid-cols-3 gap-2">
             {(Object.keys(COUNTDOWN_THEMES) as ThemeKey[]).map((k) => {
               const t = COUNTDOWN_THEMES[k]
-              return <button key={k} type="button" onClick={() => patch({ theme: k, ...pick(k) })} aria-pressed={c.theme === k} className={cn('rounded-xl p-2 text-left text-[11px] ring-1 transition', c.theme === k ? 'ring-2 ring-[var(--fg)]' : 'ring-[var(--line)]')} style={{ background: t.bg, color: t.fg }}><span className="block h-1.5 w-6 rounded" style={{ background: t.accent }} /><span className="mt-2 block">{t.label}</span></button>
+              return <button key={k} type="button" onClick={() => patch({ theme: k, ...pick(k), photo: '', picked: true })} aria-pressed={!photo && c.theme === k} className={cn('rounded-xl p-2 text-left text-[11px] ring-1 transition', !photo && c.theme === k ? 'ring-2 ring-[var(--fg)]' : 'ring-[var(--line)]')} style={{ background: t.bg, color: t.fg }}><span className="block h-1.5 w-6 rounded" style={{ background: t.accent }} /><span className="mt-2 block">{t.label}</span></button>
             })}
           </div>
-          <div className="grid grid-cols-3 gap-2">
-            <L label="Background"><input type="color" className="input" value={c.bg} onChange={(e) => set('bg', e.target.value)} /></L>
-            <L label="Text"><input type="color" className="input" value={c.fg} onChange={(e) => set('fg', e.target.value)} /></L>
-            <L label="Accent"><input type="color" className="input" value={c.accent} onChange={(e) => set('accent', e.target.value)} /></L>
+          <div className={cn('grid gap-2', photo ? 'grid-cols-2' : 'grid-cols-3')}>
+            {!photo && <L label="Background"><input type="color" className="input" value={c.bg} onChange={(e) => set('bg', e.target.value)} /></L>}
+            <L label="Text"><input type="color" className="input" value={c.fg} onChange={(e) => patch({ fg: e.target.value, picked: true })} /></L>
+            <L label="Accent"><input type="color" className="input" value={c.accent} onChange={(e) => patch({ accent: e.target.value, picked: true })} /></L>
           </div>
           <L label="Font"><select className="input" value={c.font} onChange={(e) => set('font', e.target.value)}>{FONTS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></L>
-          <L label="Unit labels"><select className="input" value={c.labels} onChange={(e) => set('labels', e.target.value as Cfg['labels'])}><option value="en">English</option><option value="he">עברית (Hebrew)</option></select></L>
+          <L label="Countdown language"><select className="input" value={c.labels} onChange={(e) => set('labels', e.target.value as Cfg['labels'])}><option value="en">English</option><option value="he">עברית (Hebrew)</option><option value="yi">אידיש (Yiddish)</option></select></L>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.showSeconds} onChange={(e) => set('showSeconds', e.target.checked)} />Show seconds</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.showQr} onChange={(e) => set('showQr', e.target.checked)} />Add QR code to downloaded image</label>
         </Group>

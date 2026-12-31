@@ -1,0 +1,258 @@
+{
+  "version": 1,
+  "description": "Photorealistic countdown backgrounds. Safe areas are normalized to the original landscape image, not viewport.",
+  "backgrounds": [
+    {
+      "id": "ivory-roses",
+      "category": "wedding",
+      "name": "Ivory & Roses",
+      "image": "/countdown/bg/ivory-roses.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#3d3026",
+      "accentColor": "#97744c",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/ivory-roses.webp",
+      "fallback": "#f2e7da"
+    },
+    {
+      "id": "sapphire-silver",
+      "category": "wedding",
+      "name": "Sapphire & Silver",
+      "image": "/countdown/bg/sapphire-silver.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#fffaf0",
+      "accentColor": "#d6e1ec",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/sapphire-silver.webp",
+      "fallback": "#031b3a"
+    },
+    {
+      "id": "chuppah-garden",
+      "category": "wedding",
+      "name": "Chuppah Garden",
+      "image": "/countdown/bg/chuppah-garden.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#332c23",
+      "accentColor": "#7a6b52",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/chuppah-garden.webp",
+      "fallback": "#efdfcd"
+    },
+    {
+      "id": "black-champagne",
+      "category": "wedding",
+      "name": "Black & Champagne",
+      "image": "/countdown/bg/black-champagne.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#fff8ea",
+      "accentColor": "#eacb91",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/black-champagne.webp",
+      "fallback": "#191410"
+    },
+    {
+      "id": "wine-greenery",
+      "category": "occasion",
+      "name": "Wine & Greenery",
+      "image": "/countdown/bg/wine-greenery.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#3d3026",
+      "accentColor": "#80613d",
+      "safeArea": {
+        "x": 0.17,
+        "y": 0.19,
+        "width": 0.57,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/wine-greenery.webp",
+      "fallback": "#e9d3b9"
+    },
+    {
+      "id": "emerald-velvet",
+      "category": "occasion",
+      "name": "Emerald Velvet",
+      "image": "/countdown/bg/emerald-velvet.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#fff9ec",
+      "accentColor": "#e9ca87",
+      "safeArea": {
+        "x": 0.17,
+        "y": 0.19,
+        "width": 0.57,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/emerald-velvet.webp",
+      "fallback": "#012412"
+    },
+    {
+      "id": "jerusalem-stone",
+      "category": "occasion",
+      "name": "Jerusalem Stone",
+      "image": "/countdown/bg/jerusalem-stone.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#372a19",
+      "accentColor": "#906135",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/jerusalem-stone.webp",
+      "fallback": "#fdefd9"
+    },
+    {
+      "id": "rose-gold",
+      "category": "occasion",
+      "name": "Rose Gold",
+      "image": "/countdown/bg/rose-gold.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#572d33",
+      "accentColor": "#a16a58",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/rose-gold.webp",
+      "fallback": "#f6e0dd"
+    },
+    {
+      "id": "champagne-cake",
+      "category": "birthday",
+      "name": "Champagne Cake",
+      "image": "/countdown/bg/champagne-cake.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#4c321c",
+      "accentColor": "#80562c",
+      "safeArea": {
+        "x": 0.17,
+        "y": 0.19,
+        "width": 0.57,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "sans-serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/champagne-cake.webp",
+      "fallback": "#e9cdaf"
+    },
+    {
+      "id": "midnight-gold",
+      "category": "birthday",
+      "name": "Midnight Gold",
+      "image": "/countdown/bg/midnight-gold.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#fff6e4",
+      "accentColor": "#e6ba66",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "sans-serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/midnight-gold.webp",
+      "fallback": "#0e0a09"
+    },
+    {
+      "id": "pastel-party",
+      "category": "birthday",
+      "name": "Pastel Party",
+      "image": "/countdown/bg/pastel-party.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#633a52",
+      "accentColor": "#925e78",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "sans-serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/pastel-party.webp",
+      "fallback": "#fadcd2"
+    },
+    {
+      "id": "blue-confetti",
+      "category": "birthday",
+      "name": "Blue Confetti",
+      "image": "/countdown/bg/blue-confetti.webp",
+      "width": 1672,
+      "height": 941,
+      "textColor": "#fff9f1",
+      "accentColor": "#a6d7dc",
+      "safeArea": {
+        "x": 0.23,
+        "y": 0.19,
+        "width": 0.54,
+        "height": 0.57
+      },
+      "backgroundPosition": "center center",
+      "titleFont": "sans-serif",
+      "digitFont": "sans-serif",
+      "thumb": "/countdown/thumb/blue-confetti.webp",
+      "fallback": "#0e2f58"
+    }
+  ]
+}
