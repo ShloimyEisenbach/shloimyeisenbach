@@ -56,8 +56,8 @@ const photoLook = (b: Background, font: string) => ({ photo: b.id, bg: b.fallbac
 const DEFAULTS: Cfg = { event: 'wedding', title: 'Our Wedding', names: 'Sarah & David', hebrew: 'בשעה טובה ומוצלחת', message: 'We can’t wait to celebrate with you', date: inMonths(3), time: '18:30', tz: localTz(), address: '', waze: '', maps: '', theme: 'ivory', ...photoLook(backgroundFor('wedding'), 'playfair'), heFont: 'keter', labels: 'en', showSeconds: true, showQr: false, picked: false }
 function pick(t: ThemeKey) { const x = COUNTDOWN_THEMES[t]; return { bg: x.bg, fg: x.fg, accent: x.accent } }
 
-/** Countdowns made before the photo backgrounds keep the look they had. */
-const upgrade = (s: Partial<Cfg>): Partial<Cfg> => ('photo' in s ? s : { photo: '', heFont: 'frank', picked: true, ...pick(s.theme && s.theme in COUNTDOWN_THEMES ? s.theme : 'ivory'), ...s })
+/** Countdowns made before the photo backgrounds keep their colors and plain style. */
+const upgrade = (s: Partial<Cfg>): Partial<Cfg> => ('photo' in s ? s : { photo: '', picked: true, ...pick(s.theme && s.theme in COUNTDOWN_THEMES ? s.theme : 'ivory'), ...s })
 
 function useNow(active = true) {
   const [now, setNow] = useState(Date.now())
@@ -87,7 +87,7 @@ export function CountdownCard({ c, now, big, qrUrl, live }: { c: Cfg; now: numbe
   const units = [p.days, p.hours, p.minutes, ...(c.showSeconds ? [p.seconds] : [])]
   const when = dateText(c, c.labels)
   const ff = fontFamily(c.font), he = hebrewFont(c.heFont)
-  const heLine = (t: string, show = false) => (hasHebrew(t) && c.heFont !== 'frank' ? { fontFamily: show ? he.show : he.text, fontStyle: 'normal' } : undefined)
+  const heLine = (t: string, show = false) => (hasHebrew(t) ? { fontFamily: show ? he.show : he.text, fontStyle: 'normal' } : undefined)
   return (
     <div className={cn('relative flex flex-col items-center justify-center overflow-clip text-center [container-type:inline-size]', big ? 'h-full w-full px-6' : 'aspect-[4/5] w-full rounded-[28px] px-9 py-12 sm:aspect-[16/11]')} style={{ background: c.bg, color: c.fg, fontFamily: ff }}>
       {theme.pattern === 'frame' && <div aria-hidden className="pointer-events-none absolute inset-4 rounded-[18px] border sm:inset-6" style={{ borderColor: c.accent + '88' }}><div className="absolute inset-2 rounded-[12px] border" style={{ borderColor: c.accent + '44' }} /></div>}
