@@ -125,6 +125,7 @@ export default function Bencher() {
         <ResetButton onReset={reset} />
       </>}
       controls={<>
+        <Group title="Nusach"><Seg label="Nusach" value={c.nusach} onChange={(v) => set('nusach', v)} options={[['ashkenaz', 'Ashkenaz'], ['sefard', 'Sefard']]} /></Group>
         <Group title="Design"><ThemePicker piece="bencher" value={th.id} onChange={(v) => set('theme', v)} /></Group>
         <Group title="The simcha">
           <L label="Occasion"><select className="input" value={c.occasion} onChange={(e) => { const o = OCCASIONS[e.target.value]; patch({ occasion: e.target.value, heLine: o[1], enLine: o[2], sheva: ['wedding', 'sheva'].includes(e.target.value), ...(c.theme === DESIGN[c.occasion] ? { theme: DESIGN[e.target.value] } : {}) }) }}>{Object.entries(OCCASIONS).map(([k, o]) => <option key={k} value={k}>{o[0]}</option>)}</select></L>
@@ -138,7 +139,6 @@ export default function Bencher() {
           <L label="Initials on the back (optional)"><input className="input" dir="auto" maxLength={6} value={c.initials} onChange={(e) => set('initials', e.target.value)} placeholder="D & S" /></L>
         </Group>
         <Group title="The bentching">
-          <Seg label="Nusach" value={c.nusach} onChange={(v) => set('nusach', v)} options={[['ashkenaz', 'Ashkenaz'], ['sefard', 'Sefard']]} />
           <label className="flex min-h-11 items-center gap-2 text-[15px]"><input type="checkbox" checked={c.sheva} onChange={(e) => set('sheva', e.target.checked)} />Sheva brachos</label>
           <label className="flex min-h-11 items-center gap-2 text-[15px]"><input type="checkbox" checked={c.weekday} onChange={(e) => set('weekday', e.target.checked)} />Al Naharos Bavel (weekdays)</label>
           <label className="flex min-h-11 items-center gap-2 text-[15px]"><input type="checkbox" checked={c.nissim} onChange={(e) => set('nissim', e.target.checked)} />Al Hanisim (Chanukah and Purim)</label>
