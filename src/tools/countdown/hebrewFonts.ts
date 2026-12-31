@@ -16,7 +16,6 @@ export const HEBREW_FONTS: HebrewFont[] = [
   { id: 'farissol', label: 'Flowing', show: `"Farissol CLM", ${KETER}`, text: KETER, size: 1.28 },
   { id: 'levin', label: 'Handwritten', show: `"Gveret Levin", ${KETER}`, text: KETER, size: 1.05 },
   { id: 'rashi', label: 'Rashi', show: `"Noto Rashi Hebrew", ${KETER}`, text: KETER, size: 1.05 },
-  { id: 'frank', label: 'Book', show: HEBREW_FONT, text: HEBREW_FONT, size: 1 },
   { id: 'heebo', label: 'Modern', show: `"Heebo Variable", ${HEBREW_FONT}`, text: `"Heebo Variable", ${HEBREW_FONT}`, size: 0.95 },
 ]
 export const hebrewFont = (id: string) => HEBREW_FONTS.find((f) => f.id === id) ?? HEBREW_FONTS[0]
