@@ -3,7 +3,7 @@ import { useEffect, useId, useMemo, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { enabledTools } from '@/lib/catalog'
 import { useDialog } from '@/lib/dialog'
-import { imageUrl } from '@/lib/drive'
+import { coverUrl } from '@/lib/drive'
 import { useHome } from '@/lib/home'
 import { buildIndex, searchIndex, siteDocs, type SearchDoc, type SimchaIndex } from '@/lib/search'
 import { useSite } from '@/lib/site'
@@ -99,6 +99,6 @@ function Panel({ start, onClose }: { start: string; onClose: () => void }) {
 function Thumb({ d }: { d: SearchDoc }) {
   const [bad, setBad] = useState(false)
   const box = 'grid h-11 w-11 shrink-0 place-items-center overflow-hidden rounded-[10px] bg-[var(--surface-2)] text-lg'
-  if (d.image && !bad) return <span aria-hidden className={box}><img src={imageUrl(d.image, 160)!} alt="" referrerPolicy="no-referrer" onError={() => setBad(true)} className="h-full w-full object-cover object-[50%_35%]" /></span>
+  if (d.image && !bad) return <span aria-hidden className={box}><img src={coverUrl(d.image, 640)!} alt="" referrerPolicy="no-referrer" onError={() => setBad(true)} className="h-full w-full object-cover object-[50%_35%]" /></span>
   return <span aria-hidden className={box}>{d.glyph ?? (d.kind === 'Invitation' ? <IconInvite /> : <IconPage />)}</span>
 }

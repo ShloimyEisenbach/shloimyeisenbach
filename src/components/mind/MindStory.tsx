@@ -2,16 +2,17 @@ import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import deskPoster from '@/assets/mind/poster-desk.webp'
 import phonePoster from '@/assets/mind/poster-phone.webp'
-import { useAppearance } from '@/lib/appearance'
+import { quick3D, start3D, useAppearance } from '@/lib/appearance'
 import { toolArt } from '@/lib/art'
 import { enabledTools } from '@/lib/catalog'
-import { imageUrl } from '@/lib/drive'
+import { coverUrl } from '@/lib/drive'
 import { pick, useHome, type DestinationKey, type LayoutSection } from '@/lib/home'
 import { useContentOf, useSite } from '@/lib/site'
 import { cn } from '@/lib/utils'
 import { GoTo } from '../Hero'
 import { coverOf } from '../home/media'
 import { IconArrow } from '../Icons'
+import { untilSwept } from '../Shell'
 import { sharpness } from './Opening'
 import type { Hit, Mind } from './scene'
 
@@ -29,7 +30,7 @@ const isPhone = () => innerWidth < 1024 && innerWidth < innerHeight * 1.15
  * content that scrolls with the page; the 3D scene stands behind them and follows the scroll position.
  */
 export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: () => void }) {
-  const home = useHome(), { bundle } = useSite(), { hero } = home, st = bundle.settings, ann = st.announcement
+  const home = useHome(), { bundle, ready } = useSite(), { hero } = home, st = bundle.settings, ann = st.announcement
   const statement = about?.subtitle || useAppearance().about_statement || st.intro
   const creative = useContentOf('creative'), navigate = useNavigate()
   const root = useRef<HTMLElement>(null), canvas = useRef<HTMLCanvasElement>(null), count = useRef<HTMLParagraphElement>(null)
@@ -37,8 +38,8 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
   const dest = (k: DestinationKey) => home.destinations.find((d) => d.key === k)!
   const all = enabledTools(bundle), rank = pick(home.featured_tools, all, [...all].sort((a, b) => Number(b.featured) - Number(a.featured) || a.order - b.order))
   const tools = [...rank, ...all.filter((t) => !rank.includes(t))].map((t) => t.slug).filter((s) => toolArt(s)).slice(0, 9)
-  const covers = pick(home.featured_work, creative, creative).map(coverOf).filter(Boolean).slice(0, 6).map((c) => imageUrl(c!, 640)!)
-  const key = JSON.stringify([phone, tools, covers])
+  const covers = pick(home.featured_work, creative, creative).map(coverOf).filter(Boolean).slice(0, 6).map((c) => coverUrl(c!, 640)!)
+  const key = JSON.stringify([phone, tools, covers]), start = useRef<() => void>(() => {})
 
   useEffect(() => { const f = () => setPhone(isPhone()); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
 
@@ -69,7 +70,7 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
       mind.draw(story(q), clock, mx, my)
     }
     const wake = () => { if (!raf && mind && going) raf = requestAnimationFrame(frame) }
-    // The code and models load quietly once the page has settled, or right away when the visitor starts to scroll or touch
+    // The scene starts as soon as the first picture is on the screen and the site's content is known
     const go = () => { going = true; load(); for (const e of FIRST) removeEventListener(e, go); if (mind) { size(); setOn(true); wake() } }
     const build = async () => {
       if (asked || dead) return
@@ -79,12 +80,14 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
       const made = await m.createMind({ canvas: cv, phone, dark: dark(), tools, cards: CARDS.map((c) => `/simcha/thumb/${c}.webp`), covers, spare: SPARE })
       if (dead) return made.dispose()
       mind = made; left = m.notesLeft; words(); if (going || where() > 0.05) go()
+      if (quick3D()) prep = window.setTimeout(() => { import('./pages').then((p) => { if (!dead) p.prepareScenes(covers, SPARE) }).catch(() => {}) }, 2500)
     }
     const load = () => { build().catch(() => { if (!dead) onFail() }) }
     for (const e of FIRST) addEventListener(e, go, { passive: true })
-    let idle = 0
-    const settle = () => { idle = window.setTimeout(load, 1800) }, auto = window.setTimeout(go, 6000)
-    if (document.readyState === 'complete') settle(); else addEventListener('load', settle, { once: true })
+    let prep = 0
+    let cancel = () => {}
+    const auto = window.setTimeout(() => start.current(), 2500)
+    start.current = () => { start.current = () => {}; cancel = start3D(go, Math.max(60, untilSwept())) }
 
     const io = new IntersectionObserver(([e]) => { seen = e.isIntersecting; wake() }); io.observe(el)
     const theme = new MutationObserver(() => { mind?.setDark(dark()); words() }); theme.observe(html, { attributes: true, attributeFilter: ['data-theme'] })
@@ -97,14 +100,15 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
     addEventListener('scroll', words, { passive: true }); addEventListener('resize', resize); el.addEventListener('pointermove', move, { passive: true }); el.addEventListener('click', click); document.addEventListener('visibilitychange', wake); cv.addEventListener('webglcontextlost', lost)
     words()
     return () => {
-      dead = true; clearTimeout(idle); clearTimeout(auto); cancelAnimationFrame(raf); io.disconnect(); theme.disconnect(); if (head) { delete head.dataset.theme; head.removeAttribute('data-over') }
+      dead = true; cancel(); clearTimeout(prep); clearTimeout(auto); cancelAnimationFrame(raf); io.disconnect(); theme.disconnect(); if (head) { delete head.dataset.theme; head.removeAttribute('data-over') }
       for (const e of FIRST) removeEventListener(e, go)
-      removeEventListener('load', settle); removeEventListener('scroll', words); removeEventListener('resize', resize); el.removeEventListener('pointermove', move); el.removeEventListener('click', click); document.removeEventListener('visibilitychange', wake); cv.removeEventListener('webglcontextlost', lost)
+      removeEventListener('scroll', words); removeEventListener('resize', resize); el.removeEventListener('pointermove', move); el.removeEventListener('click', click); document.removeEventListener('visibilitychange', wake); cv.removeEventListener('webglcontextlost', lost)
       // Cleaning up waits until the next page has settled
       const old = mind; if (old) setTimeout(() => old.dispose(), 1500)
       setOn(false)
     }
   }, [key])
+  useEffect(() => { if (ready) start.current() }, [ready, key])
 
   const name = hero.headline.trim().split(/\s+/), lines = name.length > 1 ? [name[0], name.slice(1).join(' ')] : name
   return (

@@ -64,7 +64,8 @@ export function studio(renderer: T.WebGLRenderer) {
 
 /** An invitation: the real design on the front, cream on the back, gold at the edges. */
 export function invitationCard(src: string, h: number, mats: Mats) {
-  const w = h * 5 / 7, g = new T.Group(), t = new T.TextureLoader().load(src)
+  const w = h * 5 / 7, g = new T.Group(); let t!: T.Texture
+  g.userData.ready = new Promise<void>((done) => { t = new T.TextureLoader().load(src, () => done(), undefined, () => done()) })
   t.colorSpace = T.SRGBColorSpace; t.anisotropy = 4
   const front = new T.Mesh(new T.PlaneGeometry(w * 0.985, h * 0.985), new T.MeshBasicMaterial({ map: t, toneMapped: false })), back = new T.Mesh(new T.PlaneGeometry(w * 0.985, h * 0.985), new T.MeshStandardMaterial({ color: '#f4ead6', roughness: 0.7 }))
   front.position.z = 0.028; back.position.z = -0.028; back.rotation.y = Math.PI
@@ -90,16 +91,18 @@ export function filmTexture(pictures: string[], spare: string[]) {
   for (let i = 0; i < 64; i++) for (const y of [12, H - 30]) { x.beginPath(); x.roundRect(i * 32 + 9, y, 15, 18, 4); x.fill() }
   const t = new T.CanvasTexture(c); t.colorSpace = T.SRGBColorSpace; t.wrapS = T.RepeatWrapping; t.anisotropy = 4
   const N = 6, w = W / N
-  for (let i = 0; i < N; i++) {
-    const mine = pictures.length ? pictures[i % pictures.length] : spare[i % spare.length]
+  let round = 0
+  /** Puts these pictures on the film. Settles when all of them are there. */
+  const paint = (list: string[]) => { const mine = ++round; return Promise.all(Array.from({ length: N }, (_, i) => new Promise<void>((done) => {
     const load = (src: string, last: boolean) => {
       const m = new Image(); m.crossOrigin = 'anonymous'; m.referrerPolicy = 'no-referrer'
-      m.onload = () => { const a = w - 24, b = H - 88, q = Math.max(a / m.width, b / m.height); x.save(); x.beginPath(); x.roundRect(i * w + 12, 44, a, b, 10); x.clip(); x.fillStyle = '#15161b'; x.fillRect(i * w, 0, w, H); x.drawImage(m, i * w + 12 + (a - m.width * q) / 2, 44 + (b - m.height * q) / 2, m.width * q, m.height * q); x.restore(); t.needsUpdate = true }
-      if (!last) m.onerror = () => load(spare[i % spare.length], true)
+      m.onload = () => { done(); if (mine !== round) return; const a = w - 24, b = H - 88, q = Math.max(a / m.width, b / m.height); x.save(); x.beginPath(); x.roundRect(i * w + 12, 44, a, b, 10); x.clip(); x.fillStyle = '#15161b'; x.fillRect(i * w, 0, w, H); x.drawImage(m, i * w + 12 + (a - m.width * q) / 2, 44 + (b - m.height * q) / 2, m.width * q, m.height * q); x.restore(); t.needsUpdate = true }
+      m.onerror = () => { if (last) done(); else load(spare[i % spare.length], true) }
       m.src = src
     }
-    load(mine, !pictures.length)
-  }
+    load(list.length ? list[i % list.length] : spare[i % spare.length], !list.length)
+  }))) }
+  t.userData = { paint, ready: paint(pictures) }
   return t
 }
 

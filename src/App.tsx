@@ -18,7 +18,7 @@ import NotFound from '@/pages/NotFound'
 function usePrefetch() {
   useEffect(() => {
     if ((navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData) return
-    const t = setTimeout(() => { for (const f of [() => import('@/pages/Tools'), () => import('@/pages/Studio'), () => import('@/pages/About'), () => import('@/pages/Contact'), () => import('@/pages/Simcha'), () => import('@/pages/Projects'), () => import('@/pages/ToolPage')]) f().catch(() => {}); preloadStills() }, 2500)
+    const t = setTimeout(() => { for (const f of [() => import('@/pages/Tools'), () => import('@/pages/Studio'), () => import('@/pages/About'), () => import('@/pages/Contact'), () => import('@/pages/Simcha'), () => import('@/pages/Projects'), () => import('@/pages/ToolPage')]) f().catch(() => {}); preloadStills() }, 1200)
     return () => clearTimeout(t)
   }, [])
 }
