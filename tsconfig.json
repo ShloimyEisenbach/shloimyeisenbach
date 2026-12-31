@@ -40,6 +40,7 @@
     "tests/etsy-todos.test.ts",
     "tests/etsy-reminders.test.ts",
     "tests/functions-instagram.test.ts",
+    "tests/functions-cover.test.ts",
     "tests/target-ingest.test.ts"
   ]
 }

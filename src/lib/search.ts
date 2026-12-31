@@ -12,7 +12,7 @@ export interface SearchDoc {
   /** Phrases that should lead here */
   words?: string
 }
-export interface SimchaIndex { categories: { id: string; name: string; name_he: string }[]; templates: { slug: string; title: string; category: string; source: string }[] }
+export interface SimchaIndex { categories: { id: string; name: string; name_he: string }[]; templates: { slug: string; title: string; category: string; source: string; design?: string }[] }
 
 const FINALS: Record<string, string> = { ך: 'כ', ם: 'מ', ן: 'נ', ף: 'פ', ץ: 'צ', װ: 'וו', ױ: 'וי', ײ: 'יי' }
 /** Lower case, no accents or nikud, final letters like regular ones, no punctuation inside words. */
@@ -103,17 +103,19 @@ export function siteDocs(b: SiteBundle, simcha?: SimchaIndex | null): SearchDoc[
   const words = (path: string, more = '') => [WORDS[path], extra.get(path), more].filter(Boolean).join(',')
   const base = { article: ['/ideas/', 'Article'], creative: ['/studio/', 'Creative work'], lab: ['/lab/', 'Lab'] } as const
   const hidden = new Set(['/', '/links', '/card'])
+  // A design made in several languages is found once
+  const designsShown = new Set<string>(), one = (simcha?.templates ?? []).filter((t) => !t.design || (!designsShown.has(t.design) && !!designsShown.add(t.design)))
   return [
     ...enabledTools(b).map((t): SearchDoc => ({ id: 'tool:' + t.slug, slug: t.slug, kind: 'Tool', title: t.title, text: t.description || CATEGORY_LABELS[t.category], path: '/tools/' + t.slug, glyph: t.glyph, words: words('/tools/' + t.slug, t.keywords.join(',')) })),
     { id: 'page:/simcha', kind: 'Invitation', title: 'Simcha Studio', text: 'Design an invitation in English, Hebrew or Yiddish', path: '/simcha', image: '/simcha/thumb/wedding-1.webp', words: words('/simcha') },
     ...(simcha?.categories ?? []).flatMap((c): SearchDoc[] => {
-      const designs = simcha!.templates.filter((t) => t.category === c.id)
+      const designs = one.filter((t) => t.category === c.id)
       if (!designs.length) return []
       const p = `/simcha?c=${c.id}`, names = (OCCASIONS[c.id] ?? c.name).split(',').map((x) => x.trim())
       const first = designs.find((t) => t.source === 'starter')
-      return [{ id: 'occasion:' + c.id, kind: 'Invitation', title: `${c.name} invitations`, text: `Simcha Studio · ${designs.length} ${designs.length === 1 ? 'design' : 'designs'}`, path: p, image: first ? `/simcha/thumb/${first.slug}.webp` : null, words: words(p, [c.name_he, ...names, ...names.map((x) => (/[א-ת]/.test(x) ? `הזמנה ${x}` : `${x} invitation`)), 'invite', 'announcement', 'איינלאדונג'].join(',')) }]
+      return [{ id: 'occasion:' + c.id, kind: 'Invitation', title: c.id === 'sympathy' ? c.name : `${c.name} invitations`, text: `Simcha Studio · ${designs.length} ${designs.length === 1 ? 'design' : 'designs'}`, path: p, image: first ? `/simcha/thumb/${first.slug}.webp` : null, words: words(p, [c.name_he, ...names, ...names.map((x) => (/[א-ת]/.test(x) ? `הזמנה ${x}` : `${x} invitation`)), 'invite', 'announcement', 'איינלאדונג'].join(',')) }]
     }),
-    ...(simcha?.templates ?? []).map((t): SearchDoc => ({ id: 'design:' + t.slug, kind: 'Invitation', title: t.title, text: 'Simcha Studio design', path: '/simcha/' + t.slug, image: t.source === 'starter' ? `/simcha/thumb/${t.slug}.webp` : null })),
+    ...one.map((t): SearchDoc => ({ id: 'design:' + t.slug, kind: 'Invitation', title: t.title, text: 'Simcha Studio design', path: '/simcha/' + t.slug, image: t.source === 'starter' ? `/simcha/thumb/${t.slug}.webp` : null })),
     ...b.projects.filter((p) => p.visibility === 'public').map((p): SearchDoc => ({ id: 'project:' + p.id, kind: 'Project', title: p.title, text: p.summary, path: '/projects/' + p.slug, image: p.cover_url, words: words('/projects/' + p.slug, [p.kind, ...p.technologies].join(',')) })),
     ...b.content.filter((c) => c.type in base && c.visibility === 'public').map((c): SearchDoc => { const [root, kind] = base[c.type as keyof typeof base]; return { id: c.type + ':' + c.id, kind, title: c.title, text: c.excerpt || c.category || kind, path: root + c.slug, image: c.cover_url, words: words(root + c.slug, [...c.tags, c.category ?? '', c.subtype ?? ''].join(',')) } }),
     ...PAGES.filter((p) => !hidden.has(p.path) && p.path !== '/simcha').map((p): SearchDoc => ({ id: p.id, kind: 'Page', title: p.title, text: PAGE_TEXT[p.path] ?? '', path: p.path, words: words(p.path) })),

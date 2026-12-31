@@ -1,5 +1,6 @@
 import { ornamentSrc } from './art'
 import { PACK_TEMPLATES } from './pack'
+import { PHOTO_TEMPLATES } from './photo'
 import type { Category, ImageLayer, Lang, Template, TextLayer } from './types'
 
 /** Categories that ship with the site. The admin can rename, hide, reorder and add more. */
@@ -10,6 +11,7 @@ export const STARTER_CATEGORIES: Category[] = [
   ['upsherin', 'Upsherin', 'חלאקה'], ['bar-mitzvah', 'Bar Mitzvah', 'בר מצוה'], ['bas-mitzvah', 'Bas Mitzvah', 'בת מצוה'], ['siyum', 'Siyum', 'סיום מסכת'],
   ['sefer-torah', 'Hachnosas Sefer Torah', 'הכנסת ספר תורה'], ['chanukas-habayis', 'Chanukas Habayis', 'חנוכת הבית'], ['seudas-hodaah', 'Seudas Hodaah', 'סעודת הודאה'], ['melave-malka', 'Melave Malka', 'מלוה מלכה'],
   ['vach-bris', 'Vach Nacht & Bris', 'וואך נאכט וברית'], ['bas-nacht', 'Bas Nacht', 'בת נאכט'], ['bavarfen', 'Bavarfen', 'באווארפן'], ['birthday', 'Birthday', 'יום הולדת'], ['anniversary', 'Anniversary', 'יום נישואין'],
+  ['simcha', 'Any Simcha', 'שמחה'], ['sympathy', 'Shiva & Condolence', 'ניחום אבלים'],
 ].map(([id, name, name_he], sort) => ({ id, name, name_he, sort, enabled: true }))
 
 let n = 0
@@ -359,5 +361,5 @@ const DRAWN_TEMPLATES: Template[] = [
   ]),
 ]
 
-/** Every built-in design: the template pack first, then the drawn ones. */
-export const STARTER_TEMPLATES: Template[] = [...PACK_TEMPLATES, ...DRAWN_TEMPLATES]
+/** Every built-in design: the photo designs first, then the template pack, then the drawn ones. */
+export const STARTER_TEMPLATES: Template[] = [...PHOTO_TEMPLATES, ...PACK_TEMPLATES, ...DRAWN_TEMPLATES]

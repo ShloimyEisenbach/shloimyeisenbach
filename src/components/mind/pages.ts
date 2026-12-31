@@ -29,11 +29,34 @@ async function start() {
     fragmentShader: 'varying vec2 u;uniform float high;uniform float low;uniform vec2 left;void main(){gl_FragColor=vec4(0.,0.,0.,(1.-smoothstep(high,1.,u.y))*smoothstep(0.,low,u.y)*smoothstep(left.x,left.y,u.x));}',
   }))
   fade.frustumCulled = false; veil.add(fade)
-  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); engine = null })
+  canvas.addEventListener('webglcontextlost', (e) => { e.preventDefault(); engine = null; scenes.clear() })
   return { models, canvas, renderer, mats, noteMat, env, edge, veil }
 }
 let engine: ReturnType<typeof start> | null = null
-export async function createPageScene(kind: Kind, covers: string[], spare: string[]) {
+export type PageScene = Awaited<ReturnType<typeof build>>
+/** Scenes are kept once made, so a page that was prepared or seen before starts at once. */
+const scenes = new Map<Kind, Promise<PageScene>>()
+export function pageScene(kind: Kind, covers: string[], spare: string[]): Promise<PageScene> {
+  let s = scenes.get(kind)
+  if (!s) { s = build(kind, covers, spare); scenes.set(kind, s); s.catch(() => scenes.delete(kind)) }
+  return s
+}
+
+let preparing = false
+/** Makes the scenes of the other pages ahead, one at a time, and only while the visitor is not scrolling or touching. */
+export async function prepareScenes(covers: string[], spare: string[]) {
+  if (preparing || ((navigator as Navigator & { deviceMemory?: number }).deviceMemory ?? 8) < 4) return
+  preparing = true
+  let busy = performance.now()
+  const touch = () => { busy = performance.now() }, on = ['scroll', 'pointerdown', 'touchmove', 'wheel', 'keydown'] as const
+  for (const e of on) addEventListener(e, touch, { passive: true })
+  const quiet = async () => { do await new Promise((r) => setTimeout(r, 450)); while (document.hidden || performance.now() - busy < 900) }
+  try { for (const k of ['tools', 'work', 'simcha', 'about', 'contact'] as const) if (!scenes.has(k)) { await quiet(); await pageScene(k, covers, spare) } } catch { /* made when the page opens */ }
+  for (const e of on) removeEventListener(e, touch)
+  preparing = false
+}
+
+async function build(kind: Kind, covers: string[], spare: string[]) {
   const { models: M, canvas, renderer, mats, noteMat, env, edge, veil } = await (engine ??= start().catch((e) => { engine = null; throw e }))
   const scene = new T.Scene(), all = new T.Group(), cam = new T.PerspectiveCamera(40, 1, .05, 80), DIST = 8, r = rng(kind.length * 7 + 5)
   scene.environment = env; scene.add(all)
@@ -47,6 +70,7 @@ export async function createPageScene(kind: Kind, covers: string[], spare: strin
 
   const spin = new T.Group(); all.add(spin)
   const parts: T.Object3D[] = []
+  let film0: T.Texture | null = null
   /** Moves the main object: k is how far it has arrived (0 to 1), p how far the opening is scrolled away, a the turn. */
   let move: (k: number, p: number, a: number, t: number) => void = () => {}
   if (kind === 'tools') {
@@ -61,7 +85,7 @@ export async function createPageScene(kind: Kind, covers: string[], spare: strin
     move = (k, p, a, t) => parts.forEach((o, i) => { const u = i / 6 * 6.283 + a, R = 1.75 * k + p * 1.3; o.position.set(Math.sin(u) * R, Math.sin(t * .8 + i) * .05 + (1 - k) * -3 * (1 + i * .3) + p * Math.sin(i * 9) * 1.4, Math.cos(u) * R - .5); o.rotation.set(p * -.6, u + (1 - k) * 4, Math.sin(t * .5 + i) * .03) })
   } else if (kind === 'work') {
     const pts: T.Vector3[] = []; for (let i = 0; i <= 60; i++) { const q = i / 60, a = q * 8.4 - 1.4; pts.push(V(Math.sin(a) * 1.72, (q - .5) * 3, Math.cos(a) * 1.72)) }
-    const tx = filmTexture(covers, spare), film = new T.Mesh(band(new T.CatmullRomCurve3(pts), .95, 320, 5), new T.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: '#ffffff', emissiveIntensity: .55, roughness: .25, metalness: .3, side: T.DoubleSide })), reel = filmReel(.86, mats), full = film.geometry.index!.count / 6
+    const tx = film0 = filmTexture(covers, spare), film = new T.Mesh(band(new T.CatmullRomCurve3(pts), .95, 320, 5), new T.MeshStandardMaterial({ map: tx, emissiveMap: tx, emissive: '#ffffff', emissiveIntensity: .55, roughness: .25, metalness: .3, side: T.DoubleSide })), reel = filmReel(.86, mats), full = film.geometry.index!.count / 6
     spin.add(film, reel)
     move = (k, p, a, t) => { film.geometry.setDrawRange(0, Math.floor(full * k) * 6); tx.offset.x = -t * .02 - p * .8; spin.rotation.set(.12 + p * .7, a, 0); spin.scale.setScalar(1 + p * .5); reel.rotation.set(0, .5, t * .6 + p * 5) }
   } else if (kind === 'about') {
@@ -75,7 +99,10 @@ export async function createPageScene(kind: Kind, covers: string[], spare: strin
   }
 
   // The graphics driver prepares the materials in the background, so the page stays responsive
-  await Promise.all([renderer.compileAsync(scene, cam), renderer.compileAsync(veil, cam)])
+  // and the pictures on the cards and the film are waited for, so nothing pops in later
+  const pictures = Promise.all([film0?.userData.ready, ...parts.map((o) => o.userData.ready)])
+  await Promise.all([renderer.compileAsync(scene, cam), renderer.compileAsync(veil, cam), Promise.race([pictures, new Promise((r) => setTimeout(r, 2500))])])
+  let shown = covers.join()
   const m = new T.Matrix4(), q = new T.Quaternion(), e = new T.Euler(), pos = V(), sc = V()
   return {
     /** k: arrival, p: scrolled away, a: turn, t: seconds, mx and my: the pointer from -1 to 1 */
@@ -101,10 +128,7 @@ export async function createPageScene(kind: Kind, covers: string[], spare: strin
       edge.high.value = 1 - 74 / h; if (part < 1) edge.left.value.set(.34, .44); else edge.left.value.set(-1, -.5)
     },
     canvas,
-    dispose() {
-      const keep = new Set<unknown>([...Object.values(M).flat().map((x) => x.g), ...Object.values(mats), noteMat])
-      scene.traverse((g) => { if (g instanceof T.Mesh) { if (!keep.has(g.geometry)) g.geometry.dispose(); for (const x of [g.material].flat() as T.MeshStandardMaterial[]) if (!keep.has(x)) { x.map?.dispose(); x.dispose() } } })
-      mesh.dispose(); canvas.remove()
-    },
+    /** Changes the pictures on the film, when the scene has one. */
+    covers(list: string[]) { const k = list.join(); if (film0 && k !== shown) { shown = k; film0.userData.paint(list) } },
   }
 }

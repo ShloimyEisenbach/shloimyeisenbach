@@ -119,3 +119,24 @@ export function webglAvailable() {
 
 /** 3D scenes need WebGL and gzip in the browser, and are left out when the visitor saves data. */
 export const canShow3D = () => typeof DecompressionStream !== 'undefined' && !(navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData && webglAvailable()
+
+let quick: boolean | null = null
+/** False when 3D would be drawn by the processor instead of a graphics chip. Starting it by itself would then hold up the page. */
+export function quick3D(): boolean {
+  if (quick === null) {
+    const gl = document.createElement('canvas').getContext('webgl2', { failIfMajorPerformanceCaveat: true })
+    // Some browsers draw in software without saying so, but the name tells
+    const name = gl ? String(gl.getParameter(gl.getExtension('WEBGL_debug_renderer_info')?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER)) : 'software'
+    quick = !/swiftshader|llvmpipe|softpipe|software|basic render/i.test(name); gl?.getExtension('WEBGL_lose_context')?.loseContext()
+  }
+  return quick
+}
+const FIRST = ['pointerdown', 'touchstart', 'wheel', 'scroll', 'keydown'] as const
+/** Runs start after the wait (ms). Without a graphics chip it runs at the first touch or scroll, or once the page has long settled. Returns a way to cancel. */
+export function start3D(start: () => void, wait: number): () => void {
+  let t = 0
+  const stop = () => { clearTimeout(t); for (const e of FIRST) removeEventListener(e, now) }, now = () => { stop(); start() }
+  if (!quick3D()) for (const e of FIRST) addEventListener(e, now, { passive: true })
+  t = window.setTimeout(now, quick3D() ? wait : 6000)
+  return stop
+}

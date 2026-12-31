@@ -23,6 +23,16 @@ export function imageUrl(url: string | null | undefined, width = 2000): string |
   return id ? `https://lh3.googleusercontent.com/d/${id}=w${width}` : url
 }
 
+/** YouTube's still picture of a video: the video's id, or null for any other address. */
+const youtubeStill = (url: string) => /^https:\/\/(?:i\.ytimg|img\.youtube)\.com\/vi\/([\w-]{11})\//.exec(url)?.[1] ?? null
+
+/** Covers kept on YouTube or Drive come through this site's own address (functions/api/cover.ts): kept close to the visitor, and readable by the 3D scenes. */
+export function coverUrl(url: string | null | undefined, width: 640 | 1600 = 1600): string | null {
+  if (!url) return null
+  const d = driveId(url), y = youtubeStill(url)
+  return d ? `/api/cover?d=${d}&w=${width}` : y ? `/api/cover?y=${y}&w=${width}` : url
+}
+
 /** Drive's embeddable player (video, audio, PDF and other documents). */
 export function drivePreview(url: string | null | undefined): string | null {
   const id = driveId(url)

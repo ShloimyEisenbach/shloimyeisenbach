@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
 import { ART_NAMES, ORNAMENT_NAMES, PALETTES, ornamentSrc, resolveArt } from '../src/simcha/art'
-import { merge, type FontRow, type TemplateRow } from '../src/simcha/data'
+import { merge, oneEach, type FontRow, type TemplateRow } from '../src/simcha/data'
 import { BUILT_IN_FONTS } from '../src/simcha/fonts'
 import { STARTER_CATEGORIES, STARTER_TEMPLATES } from '../src/simcha/starters'
 
@@ -27,7 +27,7 @@ describe('Simcha Studio starters', () => {
     for (const c of STARTER_CATEGORIES) expect(STARTER_TEMPLATES.some((t) => t.category === c.id), c.id).toBe(true)
   })
   it('match the categories the database migration seeds', () => {
-    const sql = readFileSync('supabase/migrations/0014_simcha_studio.sql', 'utf8')
+    const sql = readFileSync('supabase/migrations/0014_simcha_studio.sql', 'utf8') + readFileSync('supabase/migrations/0030_simcha_occasions.sql', 'utf8')
     for (const c of STARTER_CATEGORIES) expect(sql, c.id).toContain(`('${c.id}', `)
   })
 })
@@ -56,6 +56,16 @@ describe('Simcha Studio data', () => {
     expect(edited.templates.filter((t) => t.slug === slug).map((t) => t.title)).toEqual(['Edited'])
     expect(merge(null, [row({ slug, published: false })], null).templates.some((t) => t.slug === slug)).toBe(false)
     expect(merge(null, [row({ slug, published: false })], null, true).templates.some((t) => t.slug === slug)).toBe(true)
+  })
+  it('shows the languages of a design together, also after one is edited', () => {
+    const slug = 'photo-vort-yi', all = merge(null, [row({ slug, category: 'vort', lang: 'yi' })], null).templates
+    expect(all.filter((t) => t.design === 'photo-vort').map((t) => t.lang).sort()).toEqual(['en', 'he', 'yi'])
+    expect(oneEach(all).filter((t) => t.design === 'photo-vort')).toHaveLength(1)
+  })
+  it('adds the new occasions to a database that does not have them', () => {
+    const c = (id: string) => ({ id, name: id, name_he: id, sort: 0, enabled: true })
+    expect(merge([c('wedding')], null, null).categories.map((x) => x.id)).toEqual(['wedding', 'simcha', 'sympathy'])
+    expect(merge([c('simcha')], null, null).categories.filter((x) => x.id === 'simcha')).toHaveLength(1)
   })
   it('only offers visitors fonts licensed for the web', () => {
     const f = (id: string, licensed: boolean): FontRow => ({ id, label: id, script: 'he', url: 'https://x/f.woff2', licensed, license_note: '', enabled: true, sort: 0 })
