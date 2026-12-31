@@ -19,7 +19,7 @@ function isMapLink(app: MapApp, u: URL) {
 /** The map link inside whatever was pasted (apps often share a sentence with the link in it), or null. */
 export function findMapLink(app: MapApp, text: unknown): string | null {
   if (typeof text !== 'string') return null
-  for (const m of text.match(/(?:https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}\/\S*/gi) ?? []) {
+  for (const m of text.match(/(?:https?:\/\/)?[a-z0-9.-]+\.[a-z]{2,}[/?]\S*/gi) ?? []) {
     try {
       const u = new URL(m.replace(/^(?:https?:\/\/)?/i, 'https://'))
       if (isMapLink(app, u)) return u.href

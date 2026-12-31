@@ -17,10 +17,11 @@ describe('directions links', () => {
     expect(findMapLink('waze', 'Use Waze to drive to Ateres Hall: https://waze.com/ul/hdr5x7abc')).toBe('https://waze.com/ul/hdr5x7abc')
     expect(findMapLink('waze', 'www.waze.com/live-map/directions?to=ll.40.1%2C-74.2')).toBe('https://www.waze.com/live-map/directions?to=ll.40.1%2C-74.2')
     for (const g of ['https://maps.app.goo.gl/AbC123', 'https://goo.gl/maps/xyz', 'https://www.google.com/maps/place/Hall/@40.1,-74.2,17z', 'https://maps.google.com/?q=40.1,-74.2', 'https://www.google.co.il/maps/place/X']) expect(findMapLink('google', g), g).toBe(g)
+    expect(findMapLink('google', 'https://maps.google.com?q=40.1,-74.2')).toBe('https://maps.google.com/?q=40.1,-74.2')
     expect(directions({ address: 'Hall', maps: 'https://maps.app.goo.gl/AbC123' })).toEqual({ waze: 'https://waze.com/ul?q=Hall&navigate=yes', google: 'https://maps.app.goo.gl/AbC123' })
   })
   it('never sends guests anywhere else', () => {
     for (const x of ['https://evil.example/waze.com/ul', 'https://waze.com.evil.example/ul', 'https://waze.com@evil.example/ul', 'javascript:alert(1)//waze.com/', 'https://notwaze.com/ul', 5, null]) expect(findMapLink('waze', x), String(x)).toBeNull()
-    for (const x of ['https://www.google.com/url?q=https://evil.example', 'https://google.evil.example/maps', 'https://goo.gl/abc', 'https://sites.google.com/maps/x', 'https://maps.app.goo.gl.evil.example/x']) expect(findMapLink('google', x), x).toBeNull()
+    for (const x of ['https://evil.example?https://maps.google.com', 'https://www.google.com/url?q=https://evil.example', 'https://google.evil.example/maps', 'https://goo.gl/abc', 'https://sites.google.com/maps/x', 'https://maps.app.goo.gl.evil.example/x']) expect(findMapLink('google', x), x).toBeNull()
   })
 })
