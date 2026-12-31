@@ -27,18 +27,18 @@ export const contrast = (a: string, b: string) => { const [x, y] = [lum(a), lum(
 /** Color for the small heading: the design's accent, or its text color where the accent is too faint to read small. */
 export const headingColor = (b: Background, fg: string, accent: string) => (accent === b.accentColor && contrast(accent, b.fallback) < 4.5 ? fg : accent)
 
+/** Cards this narrow show only the opening words and the numbers on the picture; the rest goes under it. */
+export const SMALL = 672 // the same width as Tailwind's @2xl, used in PhotoCard
+
 /**
- * Where the words go on a W×H card, in pixels: the picture's empty area after the picture is cropped to cover the card.
- * Tall cards only show the clear middle of the picture, so there the words may use more of its height.
+ * Where the words go on a W×H picture, in pixels: its empty area. `roomy` uses more of the height, for small
+ * pictures and long wording; the middle of every picture is clear from top to bottom.
  */
 export function textBox(b: Pick<Background, 'width' | 'height' | 'safeArea'>, W: number, H: number, roomy = false): Box {
   const scale = Math.max(W / b.width, H / b.height), w = b.width * scale, h = b.height * scale
-  const left = (W - w) / 2, top = (H - h) / 2
-  const tall = W / H < 1.1
-  const s = b.safeArea
-  const y0 = roomy ? 0.07 : tall ? 0.11 : s.y, y1 = roomy ? 0.93 : tall ? 0.84 : s.y + s.height
-  const pad = Math.max(16, W * 0.06), padY = Math.max(14, H * 0.05)
-  const x = Math.max(pad, left + s.x * w), right = Math.min(W - pad, left + (s.x + s.width) * w)
-  const y = Math.max(padY, top + y0 * h), bottom = Math.min(H - padY, top + y1 * h)
+  const left = (W - w) / 2, top = (H - h) / 2, s = b.safeArea
+  const y0 = roomy ? 0.08 : s.y, y1 = roomy ? 0.76 : s.y + s.height
+  const x = left + s.x * w, right = left + (s.x + s.width) * w
+  const y = Math.max(H * 0.05, top + y0 * h), bottom = Math.min(H * 0.95, top + y1 * h)
   return { x, y, width: right - x, height: bottom - y }
 }
