@@ -10,6 +10,8 @@ import { exportNodePng } from '@/lib/download'
 import { cn } from '@/lib/utils'
 import { QrImage } from '@/components/Qr'
 import { shareUrl } from '@/lib/share'
+import { IconPin } from '@/components/Icons'
+import { addressLine, directions, findMapLink } from '@/lib/places'
 
 const EVENTS = {
   wedding: { label: 'Wedding', title: 'Our Wedding', he: 'חתונה' },
@@ -36,12 +38,13 @@ type ThemeKey = keyof typeof COUNTDOWN_THEMES
 interface Cfg {
   event: EventKey; title: string; names: string; hebrew: string; message: string
   date: string; time: string; tz: string
+  address: string; waze: string; maps: string
   theme: ThemeKey; bg: string; fg: string; accent: string; font: string
   labels: 'en' | 'he'; showSeconds: boolean; showQr: boolean
 }
 
 const inMonths = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() + n); return d.toISOString().slice(0, 10) }
-const DEFAULTS: Cfg = { event: 'wedding', title: 'Our Wedding', names: 'Sarah & David', hebrew: 'בשעה טובה ומוצלחת', message: 'We can’t wait to celebrate with you', date: inMonths(3), time: '18:30', tz: localTz(), theme: 'ivory', ...pick('ivory'), font: 'playfair', labels: 'en', showSeconds: true, showQr: false }
+const DEFAULTS: Cfg = { event: 'wedding', title: 'Our Wedding', names: 'Sarah & David', hebrew: 'בשעה טובה ומוצלחת', message: 'We can’t wait to celebrate with you', date: inMonths(3), time: '18:30', tz: localTz(), address: '', waze: '', maps: '', theme: 'ivory', ...pick('ivory'), font: 'playfair', labels: 'en', showSeconds: true, showQr: false }
 function pick(t: ThemeKey) { const x = COUNTDOWN_THEMES[t]; return { bg: x.bg, fg: x.fg, accent: x.accent } }
 
 const LABELS = { en: ['Days', 'Hours', 'Minutes', 'Seconds'], he: ['ימים', 'שעות', 'דקות', 'שניות'] }
@@ -52,7 +55,20 @@ function useNow(active = true) {
   return now
 }
 
-export function CountdownCard({ c, now, big, qrUrl }: { c: Cfg; now: number; big?: boolean; qrUrl?: string }) {
+/** Waze and Google Maps buttons in the card's own colors. */
+function Directions({ c }: { c: Cfg }) {
+  const to = directions(c)
+  const links = [['Waze', to.waze], ['Google Maps', to.google]].filter((x): x is [string, string] => !!x[1])
+  if (!links.length) return null
+  return (
+    <div className="mt-5 flex flex-wrap justify-center gap-2 font-sans">
+      {links.map(([app, href]) => <a key={app} href={href} target="_blank" rel="noopener noreferrer" aria-label={`Directions in ${app}`} className="inline-flex h-11 items-center gap-1.5 rounded-full border px-4 text-sm font-medium transition-transform active:scale-[.97]" style={{ borderColor: c.fg + '55', color: c.fg, background: c.bg }}><IconPin width={16} />{app}</a>)}
+    </div>
+  )
+}
+
+/** `live` adds the directions buttons; pictures of the card leave them out. */
+export function CountdownCard({ c, now, big, qrUrl, live }: { c: Cfg; now: number; big?: boolean; qrUrl?: string; live?: boolean }) {
   const target = useMemo(() => zonedToUtc(c.date, c.time, c.tz), [c.date, c.time, c.tz])
   const p = diffParts(target - now)
   const theme = COUNTDOWN_THEMES[c.theme] || COUNTDOWN_THEMES.ivory
@@ -60,7 +76,7 @@ export function CountdownCard({ c, now, big, qrUrl }: { c: Cfg; now: number; big
   const when = new Date(target).toLocaleString(c.labels === 'he' ? 'he-IL' : 'en-US', { timeZone: c.tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
   const ff = fontFamily(c.font)
   return (
-    <div className={cn('relative flex flex-col items-center justify-center overflow-hidden text-center [container-type:inline-size]', big ? 'h-full w-full px-6' : 'aspect-[4/5] w-full rounded-[28px] px-6 sm:aspect-[16/11]')} style={{ background: c.bg, color: c.fg, fontFamily: ff }}>
+    <div className={cn('relative flex flex-col items-center justify-center overflow-clip text-center [container-type:inline-size]', big ? 'h-full w-full px-6' : 'aspect-[4/5] w-full rounded-[28px] px-9 py-12 sm:aspect-[16/11]')} style={{ background: c.bg, color: c.fg, fontFamily: ff }}>
       {theme.pattern === 'frame' && <div aria-hidden className="pointer-events-none absolute inset-4 rounded-[18px] border sm:inset-6" style={{ borderColor: c.accent + '88' }}><div className="absolute inset-2 rounded-[12px] border" style={{ borderColor: c.accent + '44' }} /></div>}
       {theme.pattern === 'arch' && <div aria-hidden className="pointer-events-none absolute left-1/2 top-[6%] h-[88%] w-[78%] -translate-x-1/2 rounded-t-full border" style={{ borderColor: c.accent + '99' }} />}
       {theme.pattern === 'rings' && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(circle at 50% 120%, ${c.accent}33, transparent 60%)` }}><div className="absolute left-1/2 top-1/2 aspect-square w-[120%] -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ borderColor: c.accent + '22' }} /><div className="absolute left-1/2 top-1/2 aspect-square w-[85%] -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ borderColor: c.accent + '33' }} /></div>}
@@ -84,6 +100,8 @@ export function CountdownCard({ c, now, big, qrUrl }: { c: Cfg; now: number; big
         </AnimatePresence>
         {c.message && <div className="mx-auto mt-8 max-w-[30ch] text-[clamp(.95rem,2cqw,1.25rem)] italic opacity-85" dir="auto">{c.message}</div>}
         <div className="mt-3 text-[clamp(.7rem,1.3cqw,.9rem)] opacity-60">{when}</div>
+        {addressLine(c.address) && <div className="mx-auto mt-3 max-w-[34ch] whitespace-pre-line text-[clamp(.85rem,1.6cqw,1.1rem)] leading-snug [overflow-wrap:anywhere]" dir="auto">{c.address.trim()}</div>}
+        {live && <Directions c={c} />}
         {qrUrl && <div className="mt-5 flex justify-center"><QrImage text={qrUrl} size={88} className="rounded-md bg-white p-1" /></div>}
       </div>
     </div>
@@ -93,6 +111,16 @@ export function CountdownCard({ c, now, big, qrUrl }: { c: Cfg; now: number; big
 /** "Sunday, March 8, 2027 at 6:30 PM" in the event's own time zone, for link previews. */
 export const whenText = (c: Cfg) => {
   try { return new Date(zonedToUtc(c.date, c.time, c.tz)).toLocaleString('en-US', { timeZone: c.tz, weekday: 'long', month: 'long', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' }) } catch { return c.date }
+}
+
+function MapLinkField({ label, app, value, onChange }: { label: string; app: 'waze' | 'google'; value: string; onChange: (v: string) => void }) {
+  const wrong = !!value.trim() && !findMapLink(app, value)
+  return (
+    <div className="grid gap-1.5">
+      <L label={label}><input className="input" inputMode="url" value={value} onChange={(e) => onChange(e.target.value)} onBlur={() => { const u = findMapLink(app, value); if (u && u !== value) onChange(u) }} maxLength={600} autoComplete="off" aria-invalid={wrong} aria-describedby={wrong ? `${app}-err` : undefined} placeholder={app === 'waze' ? 'https://waze.com/ul/…' : 'https://maps.app.goo.gl/…'} /></L>
+      {wrong && <p id={`${app}-err`} role="alert" className="text-xs text-red-500">That isn’t a {app === 'waze' ? 'Waze' : 'Google Maps'} link. In the app, tap Share and copy the link.</p>}
+    </div>
+  )
 }
 
 export default function Countdown() {
@@ -107,7 +135,7 @@ export default function Countdown() {
 
   const stage = (
     <div ref={fs.ref} className={cn(fs.on && 'fixed inset-0 z-[150] h-[100dvh] w-screen')} style={fs.on ? { background: c.bg } : undefined}>
-      <CountdownCard c={c} now={now} big={fs.on} />
+      <CountdownCard c={c} now={now} big={fs.on} live />
       {fs.on && <button className="no-print fixed right-4 top-4 z-10 rounded-full bg-black/30 px-4 py-2 text-sm text-white backdrop-blur" onClick={fs.toggle}>Exit full screen</button>}
     </div>
   )
@@ -126,7 +154,7 @@ export default function Countdown() {
   return (
     <ToolLayout
       actions={<>
-        <ShareLink path="/tools/countdown" data={c} title={[c.names, c.title].filter(Boolean).join(' · ') || 'Countdown'} description={`${whenText(c)} · Live countdown`} preview={<CountdownCard c={c} now={Date.now()} big />} />
+        <ShareLink path="/tools/countdown" data={c} title={[c.names, c.title].filter(Boolean).join(' · ') || 'Countdown'} description={[whenText(c), addressLine(c.address) || 'Live countdown'].join(' · ')} preview={<CountdownCard c={c} now={Date.now()} big />} />
         <FullscreenButton onClick={fs.toggle} />
         <ExportButtons busy={busy} onPng={() => run(async () => { await exportNodePng(card.current!, `countdown-${c.date}.png`, 2) })} />
         <ResetButton onReset={reset} />
@@ -146,6 +174,12 @@ export default function Countdown() {
             <L label="Time"><input type="time" className="input" value={c.time} onChange={(e) => set('time', e.target.value)} /></L>
           </div>
           <L label="Time zone"><select className="input" value={c.tz} onChange={(e) => set('tz', e.target.value)}>{TIMEZONES.map((z) => <option key={z} value={z}>{z.replace(/_/g, ' ')}</option>)}</select></L>
+        </Group>
+        <Group title="Where">
+          <L label="Address (optional)"><textarea className="input" rows={2} value={c.address} onChange={(e) => set('address', e.target.value)} maxLength={160} dir="auto" autoComplete="off" placeholder={'Hall name\n123 Main St, Lakewood, NJ'} /></L>
+          <p className="text-xs muted">Guests get Waze and Google Maps buttons for this address. If the map opens the wrong spot, paste the exact link here.</p>
+          <MapLinkField label="Waze link (optional)" app="waze" value={c.waze} onChange={(v) => set('waze', v)} />
+          <MapLinkField label="Google Maps link (optional)" app="google" value={c.maps} onChange={(v) => set('maps', v)} />
         </Group>
         <Group title="Look">
           <div className="grid grid-cols-3 gap-2">
