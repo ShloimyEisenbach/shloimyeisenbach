@@ -21,10 +21,13 @@ export const activeTool = {
   subscribe(f: () => void) { activeListeners.add(f); return () => { activeListeners.delete(f) } },
 }
 
-export function useToolState<T extends object>(key: string, defaults: T, opts: { fromHash?: boolean } = {}) {
+export function useToolState<T extends object>(key: string, defaults: T, opts: { fromHash?: boolean; upgrade?: (saved: Partial<T>) => Partial<T> } = {}) {
+  // `upgrade` fills in settings added since something was saved or shared, so older creations keep their look
+  const open = (s: Partial<T>): T => ({ ...defaults, ...(opts.upgrade ? opts.upgrade(s) : s) })
   const [state, setState] = useState<T>(() => {
-    if (opts.fromHash) { const h = readHashData<Partial<T>>(); if (h) return { ...defaults, ...h } }
-    return { ...defaults, ...tab.get<Partial<T>>('tool:' + key, {}) }
+    if (opts.fromHash) { const h = readHashData<Partial<T>>(); if (h) return open(h) }
+    const s = tab.get<Partial<T> | null>('tool:' + key, null)
+    return s ? open(s) : defaults
   })
   const fromLink = useRef(opts.fromHash ? Boolean(readHashData()) : false)
   useEffect(() => { const t = setTimeout(() => tab.set('tool:' + key, state), 250); return () => clearTimeout(t) }, [key, state])
@@ -33,7 +36,7 @@ export function useToolState<T extends object>(key: string, defaults: T, opts: {
   const reset = useCallback(() => { setState(defaults); tab.remove('tool:' + key); if (location.hash) history.replaceState(null, '', location.pathname) }, [key])
   const latest = useRef(state); latest.current = state
   useEffect(() => {
-    const me: Active = { key, get: () => latest.current, set: (s) => setState({ ...defaults, ...(s as Partial<T>) }) }
+    const me: Active = { key, get: () => latest.current, set: (s) => setState(open(s as Partial<T>)) }
     active = me; activeListeners.forEach((f) => f())
     return () => { if (active === me) { active = null; activeListeners.forEach((f) => f()) } }
   }, [key])
