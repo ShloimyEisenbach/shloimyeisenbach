@@ -195,8 +195,8 @@ export default function Account() {
   )
 
   const meta = user.user_metadata as { full_name?: string; name?: string; avatar_url?: string; phone?: string }
-  if (step === 'invite' || step === 'recovery') return <FinishSignUp user={user} step={step} onDone={() => setStepDone(true)} />
-  if (!accountReady(user)) return <FinishSignUp user={user} step="details" onDone={() => location.reload()} />
+  if (step === 'invite' || step === 'recovery') return <FinishSignUp key={step} user={user} step={step} onDone={() => setStepDone(true)} />
+  if (!accountReady(user)) return <FinishSignUp key="details" user={user} step="details" onDone={() => location.reload()} />
   const groups = new Map<string, Omit<SavedItem, 'data'>[]>()
   items?.forEach((it) => groups.set(it.tool, [...(groups.get(it.tool) ?? []), it]))
   const title = (slug: string) => (TOOL_TITLES as Record<string, string>)[slug] ?? slug
