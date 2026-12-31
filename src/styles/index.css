@@ -422,8 +422,9 @@ main:has(.closing) + footer { border-color: transparent; margin-top: 0; }
 .mind-stage canvas { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .5s; }
 .mind-stage[data-on] canvas { opacity: 1; }
 .mind-poster img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; transition: opacity .5s .15s; }
+@media (max-width: 1023px) and (max-aspect-ratio: 1.15) { .mind-poster { position: absolute; inset: 0; background: #0c0b10; } .mind-stage[data-on] .mind-poster { background: none; } .mind-poster img { inset: auto; left: 50%; top: calc(var(--middle) - 4.4727 * var(--unit)); width: calc(5.1 * var(--unit)); height: auto; max-width: none; translate: -50%; } }
 .mind-stage[data-on] .mind-poster img { opacity: 0; }
-.mind-shade { position: absolute; inset: auto 0 0; height: 46%; pointer-events: none; background: linear-gradient(transparent, rgb(var(--room) / .72) 48%, rgb(var(--room) / .94)); }
+.mind-shade { position: absolute; inset: auto 0 0; height: 46%; pointer-events: none; background: linear-gradient(transparent, rgb(var(--room) / .8) 32%, rgb(var(--room) / .97) 58%); }
 /* The counter stands on the button's row, so nothing covers the picture */
 .mind-count { position: absolute; right: var(--gutter); top: calc(100svh - max(1.6rem, env(safe-area-inset-bottom)) - 3.1rem); display: grid; align-content: center; height: 3.1rem; text-align: right; color: var(--muted); font-size: .8125rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .mind-count:empty { display: none; }

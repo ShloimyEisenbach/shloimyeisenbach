@@ -1,3 +1,4 @@
+import { phoneFit } from './fit'
 import * as T from 'three'
 import modelsUrl from '@/assets/mind/models.bin?url'
 import { band, clamp, filmReel, filmTexture, invitationCard, lerp, loadModels, makeMats, model, rng, smooth, smoother, studio } from './kit'
@@ -38,14 +39,15 @@ export async function createMind(o: MindOptions) {
   const scene = new T.Scene(), tone = new T.Color(ROOM.dark[0]), fog = new T.Fog('#000', 11.5, 19), cam = new T.PerspectiveCamera(45, 1, .05, 160)
   scene.background = tone; scene.fog = fog; scene.environment = studio(renderer)
   const sun = new T.DirectionalLight('#ffffff', 1.6); sun.position.set(-4, 6, 8); scene.add(sun, new T.HemisphereLight('#dfe6ff', '#20222a', .5))
-  let BG = ROOM[o.dark ? 'dark' : 'light'].map((c) => new T.Color(c)), W = 1, H = 1, at = 0
+  let BG = ROOM[o.dark ? 'dark' : 'light'].map((c) => new T.Color(c)), W = 1, H = 1, words = 1, at = 0
   const r = rng(21)
   const hc = new T.CatmullRomCurve3(PROFILE.map((p) => new T.Vector3(p[0], p[1], 0)), false, 'centripetal'), poly = hc.getSpacedPoints(160)
   const headM = mats.ch.clone(), head = new T.Mesh(new T.TubeGeometry(hc, 420, .085, 16), headM); for (const p of [poly[0], poly[160]]) { const b = new T.Mesh(new T.SphereGeometry(.085, 16, 12), headM); b.position.copy(p); head.add(b) } scene.add(head)
   const inside = (x: number, y: number) => { let k = false; for (let i = 0, j = 160; i <= 160; j = i++) { const a = poly[i], b = poly[j]; if (a.y > y !== b.y > y && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) k = !k } return k }
   const edge = (x: number, y: number) => Math.sqrt(Math.min(...poly.map(p => (p.x - x) ** 2 + (p.y - y) ** 2)))
   /* ---- the notes ---- */
-  const N = phone ? 430 : 680, SZ = .44, { mesh, write } = noteMesh(N); scene.add(mesh)
+  // a phone gets far fewer notes, and none in the neck, where the words are
+  const N = phone ? 84 : 680, SZ = phone ? .5 : .44, FLOOR = phone ? -1.05 : -2.6, { mesh, write } = noteMesh(N); scene.add(mesh)
   const e3 = new T.Euler(), Q = (x: number, y: number, z: number) => new T.Quaternion().setFromEuler(e3.set(x, y, z)), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), notes: Note[] = [], ph = phone ? .78 : 1, CARD = phone ? 2.65 : 2.75
   // tidy places
   const GR = 9, grid = (i: number) => V((i % 3 - 1) * 1.5 * ph, (1 - Math.floor(i / 3)) * 1.5 * ph, 0), fan = (i: number) => { const q = i - 2; return V(q * (phone ? .74 : .98), .25 - q * q * .13 * ph, .5 - Math.abs(q) * .3) }
@@ -55,7 +57,7 @@ export async function createMind(o: MindOptions) {
   for (let i = 0; i < N; i++) {
     const role = i < GR ? 'tool' : i < GR + 5 ? 'card' : i < GR + 5 + FR ? 'film' : 'clutter', k = i - GR - 5 - FR, kind = role === 'tool' ? 0 : role === 'card' ? 1 : role === 'film' ? 2 : Math.floor(r() * 5), P: T.Vector3[] = [], O: T.Quaternion[] = []
     // 0: crowded into the head, with some spilling out of the top
-    let x, y; if (r() < .9 || role !== 'clutter') { do { x = (r() - .5) * 4.6; y = -2.6 + r() * 5.3 } while (!inside(x, y) || edge(x, y) < .2); const th = Math.min(1, edge(x, y) / 1.1) ** .6 * .95; P.push(V(x, y, (r() < .72 ? 1 : -1) * th * (.45 + r() * .55))) } else { const a = r() * 3.4 - .15, d = 2.75 + r() * r() * 2.2; P.push(V(Math.cos(a) * d * (phone ? .8 : 1.05), Math.sin(a) * d * .8 + .5, (r() - .5) * 2.6 - .8)) }
+    let x, y; if (phone || r() < .9 || role !== 'clutter') { do { x = (r() - .5) * 4.6; y = FLOOR + r() * (2.7 - FLOOR) } while (!inside(x, y) || edge(x, y) < .2); const th = Math.min(1, edge(x, y) / 1.1) ** .6 * .95; P.push(V(x, y, (r() < .72 ? 1 : -1) * th * (.45 + r() * .55))) } else { const a = r() * 3.4 - .15, d = 2.75 + r() * r() * 2.2; P.push(V(Math.cos(a) * d * 1.05, Math.sin(a) * d * .8 + .5, (r() - .5) * 2.6 - .8)) }
     O.push(Q((r() - .5) * .9, (r() - .5) * 1.1, (r() - .5) * 1.5))
     // where it goes, and at which scroll it is done with
     let gone = 5, scale = [1, 1, 1, 1, 1], exit: Note['exit'] = null
@@ -119,18 +121,20 @@ export async function createMind(o: MindOptions) {
     const k = smooth(s - i), tall = lerp(frame(i), frame(i + 1), k)
     cam.fov = (Math.atan(tall / 2 / (cam.position.z + turn * 1.6)) * 360) / Math.PI + turn * 16; cam.aspect = W / H
     // on a phone the object stands in the middle of the space the words leave free
-    cam.setViewOffset(W, H, phone ? 0 : -.21 * rest * W, phone ? Math.min(.17, lerp(...(i ? [68, i === 3 ? 100 : 68] : [92, 68]) as [number, number], k) / H) * rest * H : 0, W, H)
+    cam.setViewOffset(W, H, phone ? 0 : -.21 * rest * W, phone ? lerp(rise(i), rise(i + 1), k) * rest : 0, W, H)
   }
   /** How much of the scene fits in the picture's height at each stop: small numbers mean a big object. */
   const WIDE = [4.55, 3.55, 3.85, 3.45, 4.2], LOW = [8.2, 6.2, 5.6, 6.2, 7.2], DESK = [6.5, 5, 5.7, 5.4, 6.1]
-  const frame = (i: number) => phone ? Math.max(WIDE[i] * H / W, LOW[i]) : Math.max(DESK[i], DESK[i] * 1.45 * H / W)
+  const rise = (i: number) => i ? Math.min(.17 * H, i === 4 ? 100 : 68) : H / 2 - phoneFit(W, words).middle
+  const frame = (i: number) => phone && !i ? H / phoneFit(W, words).unit : phone ? Math.max(WIDE[i] * H / W, LOW[i]) : Math.max(DESK[i], DESK[i] * 1.45 * H / W)
   const v = V(), near = (g: T.Object3D, x: number, y: number) => { g.getWorldPosition(v).project(cam); return Math.hypot((v.x + 1) / 2 * W - x, (1 - v.y) / 2 * H - y) }
   // The graphics driver prepares the materials in the background, so the page stays responsive
   await renderer.compileAsync(scene, cam)
   return {
     total: N,
     draw(s: number, t: number, mx: number, my: number) { at = s; pose(s, t, mx, my); renderer.render(scene, cam) },
-    size(w: number, h: number, dpr: number) { W = w; H = h; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false) },
+    /** wordsTop: how far down the first words start */
+    size(w: number, h: number, dpr: number, wordsTop: number) { W = w; H = h; words = wordsTop; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false) },
     setDark(dark: boolean) { BG = ROOM[dark ? 'dark' : 'light'].map((c) => new T.Color(c)) },
     /** What is under this point of the picture, when the story is standing at a stop. */
     pick(x: number, y: number): Hit | null {
