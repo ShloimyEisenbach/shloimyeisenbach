@@ -1,7 +1,7 @@
 import '@/simcha/fontFiles'
 import { supabaseConfig } from '@/lib/supabase'
 import { hebrewDate } from '@/tools/hebrew'
-import { Art } from '@/tools/print/sheet'
+import { Art, Words } from '@/tools/print/sheet'
 import { themeFor, type ThemeId } from '@/tools/print/art'
 
 export type RsvpLang = 'en' | 'he' | 'yi'
@@ -27,10 +27,12 @@ export const OCCASIONS: Record<string, [string, string, string]> = {
   kiddush: ['Kiddush', 'הנכם מוזמנים לקידוש לכבוד', 'You are invited to a kiddush in honor of'],
   other: ['Another simcha', 'הנכם מוזמנים לשמחת', 'You are invited to celebrate with'],
 }
+/** The design that goes with each occasion. */
+export const OCCASION_DESIGN: Record<string, ThemeId> = { wedding: 'wedding-roses', vort: 'vort', sheva: 'sheva-brachos', bar: 'bar-mitzvah', bris: 'bris', kiddush: 'shabbos', other: 'wedding-marble' }
 /** A Sunday some weeks away, so the example is never on Shabbos. */
 const soon = () => { const d = new Date(); d.setDate(d.getDate() + 49 - d.getDay()); return d.toISOString().slice(0, 10) }
 export const INVITE: Invite = {
-  theme: 'midnight', lang: 'en', occasion: 'wedding', lineHe: OCCASIONS.wedding[1], he: 'דוד ושרה', lineEn: OCCASIONS.wedding[2], en: 'David & Sarah',
+  theme: 'wedding-roses', lang: 'en', occasion: 'wedding', lineHe: OCCASIONS.wedding[1], he: 'דוד ושרה', lineEn: OCCASIONS.wedding[2], en: 'David & Sarah',
   date: soon(), afterSunset: false, time: '19:00', place: '', address: '', split: true, phone: false, until: '', design: '',
 }
 export const isUuid = (s: string) => /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(s)
@@ -67,25 +69,25 @@ const size = (s: string, w: number, max: number, k = .5) => Math.min(max, w / (M
 
 /** The invitation itself, always drawn at 480 × 672 and scaled to fit. */
 export function InviteCard({ i }: { i: Invite }) {
-  const th = themeFor(i.theme, 'invitation'), w = whenOf(i), inner = CARD_W - 96, caps = th.id === 'jerusalem', heK = th.id === 'marble' || th.id === 'emerald' ? 1.14 : 1
+  const th = themeFor(i.theme, 'invitation'), w = whenOf(i), at = th.areas.invitation!, inner = at[2] * CARD_W
   return (
-    <div style={{ position: 'relative', width: CARD_W, height: CARD_H, overflow: 'hidden', color: th.ink, textAlign: 'center' }}>
-      <Art id={th.id} w={CARD_W} h={CARD_H} piece="invitation" k={['olive', 'blossom', 'terracotta', 'onyx'].includes(i.theme) ? .72 : 1} />
-      <div style={{ position: 'absolute', inset: 0, padding: '0 48px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center' }}>
-        {i.lineHe && i.he && <div dir="rtl" style={{ fontFamily: th.he, fontSize: 19 * heK, lineHeight: 1.3, color: th.gold }}>{i.lineHe}</div>}
-        {i.he && <div dir="rtl" style={{ fontFamily: th.he, fontSize: size(i.he, inner, 72) * heK, lineHeight: 1.12, whiteSpace: 'pre-line', marginTop: 8 }}>{i.he}</div>}
-        {i.he && i.en && <div style={{ width: 52, height: 1.5, background: th.gold, margin: '24px 0 22px' }} />}
-        {i.lineEn && i.en && <div style={{ fontFamily: th.en, fontSize: caps ? 15 : 19, lineHeight: 1.3, color: th.gold }}>{i.lineEn}</div>}
-        {i.en && <div style={{ fontFamily: th.en, fontSize: size(i.en, inner, i.he ? 54 : 70, caps ? .64 : .5), lineHeight: 1.12, whiteSpace: 'pre-line', marginTop: 7 }}>{i.en}</div>}
-        {i.date && <div style={{ marginTop: 28, lineHeight: 1.5 }}>
-          <div dir="rtl" style={{ fontFamily: th.he, fontSize: 19 * heK }}>{w.he}</div>
-          <div style={{ fontFamily: th.en, fontSize: caps ? 15.5 : 18 }}>{w.en}{w.time && ` · ${w.time}`}</div>
+    <div style={{ position: 'relative', width: CARD_W, height: CARD_H, overflow: 'hidden', color: th.ink }}>
+      <Art id={th.id} piece="invitation" w={CARD_W} h={CARD_H} />
+      <Words at={at} w={CARD_W} h={CARD_H}>
+        {i.lineHe && i.he && <div dir="rtl" style={{ fontFamily: th.he, fontSize: 18, lineHeight: 1.3, color: th.gold }}>{i.lineHe}</div>}
+        {i.he && <div dir="rtl" style={{ fontFamily: th.he, fontWeight: 500, fontSize: size(i.he, inner, 62), lineHeight: 1.12, whiteSpace: 'pre-line', marginTop: 4 }}>{i.he}</div>}
+        {i.he && i.en && <div style={{ width: 46, height: 1.5, background: th.gold, margin: '14px 0 12px' }} />}
+        {i.lineEn && i.en && <div style={{ fontFamily: th.en, fontWeight: 500, fontSize: 18, lineHeight: 1.25, color: th.gold }}>{i.lineEn}</div>}
+        {i.en && <div style={{ fontFamily: th.en, fontWeight: 500, fontSize: size(i.en, inner, i.he ? 48 : 62), lineHeight: 1.1, whiteSpace: 'pre-line', marginTop: 4 }}>{i.en}</div>}
+        {i.date && <div style={{ marginTop: 16, lineHeight: 1.42, fontWeight: 500 }}>
+          <div dir="rtl" style={{ fontFamily: th.he, fontSize: 18 }}>{w.he}</div>
+          <div style={{ fontFamily: th.en, fontSize: 18 }}>{w.en}{w.time && ` · ${w.time}`}</div>
         </div>}
-        {(i.place || i.address) && <div style={{ marginTop: 14, lineHeight: 1.4 }}>
+        {(i.place || i.address) && <div style={{ marginTop: 10, lineHeight: 1.35, fontWeight: 500 }}>
           {i.place && <div dir="auto" style={{ fontFamily: /[֐-׿]/.test(i.place) ? th.he : th.en, fontSize: 19, color: th.gold }}>{i.place}</div>}
-          {i.address && <div dir="auto" style={{ fontFamily: /[֐-׿]/.test(i.address) ? th.he : th.en, fontSize: 15 }}>{i.address}</div>}
+          {i.address && <div dir="auto" style={{ fontFamily: /[֐-׿]/.test(i.address) ? th.he : th.en, fontSize: 16 }}>{i.address}</div>}
         </div>}
-      </div>
+      </Words>
     </div>
   )
 }

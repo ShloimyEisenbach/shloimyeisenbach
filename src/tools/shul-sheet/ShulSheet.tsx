@@ -29,7 +29,7 @@ const ROWS: Row[] = [
 ]
 const NYC = CITIES.find((c) => c.name === 'Brooklyn, NY')!
 const DEFAULTS: Cfg = {
-  theme: 'jerusalem', paper: homePaper(), lang: 'both', h24: false,
+  theme: 'shabbos', paper: homePaper(), lang: 'both', h24: false,
   en: 'Your Shul', he: 'בית הכנסת', address: '', place: { city: NYC.name, lat: NYC.lat, lon: NYC.lon, tz: NYC.tz, il: false, candle: 18, ends: 'deg8.5' },
   week: '', rows: ROWS, kiddush: '', news: '', newsFor: '',
 }
@@ -40,79 +40,77 @@ function Sheet({ c, th, iso, w, h }: { c: Cfg; th: Theme; iso: string; w: number
   const wk = useMemo(() => weekOf(iso, c.place), [iso, c.place])
   const t = (r: Pick<Row, 'at' | 'time' | 'add' | 'r5' | 'section'>) => clock(rowMinutes(r, iso, c.place), c.h24)
   const both = c.lang === 'both', one: Lang = c.lang === 'he' ? 'he' : 'en', other = (l: Lang) => both || one === l
-  const band = Math.round(h * .355), pad = 58, bodyTop = band + 96, inner = w - pad * 2, foot = 34
-  const read = th.id === 'jerusalem' ? '"Cormorant Garamond", "Frank Ruhl Libre Variable", serif' : th.en // Cinzel is all capitals: lovely in titles, slow to read in lists
-  const readHe = th.id === 'marble' || th.id === 'emerald' ? '"Frank Ruhl Libre Variable", serif' : th.he
+  // The picture is 5 × 7 and rests on the bottom of the page, so Letter paper only trims its plain top
+  const k = Math.max(w / 5, h / 7), at = th.areas.sheet!, top = h - 7 * k
+  const box = { x: (w - 5 * k) / 2 + at[0] * 5 * k, y: Math.max(26, top + at[1] * 7 * k), w: at[2] * 5 * k, h: 0 }
+  box.h = top + (at[1] + at[3]) * 7 * k - box.y
+  const wide = box.w > box.h * .98, rtl = !both && one === 'he'
   const omer = (n: number) => ({ en: `Omer: Friday night count ${n}`, he: `ליל שבת: ${gematriya(n)} בעומר` })
   const notes = [...wk.notes, ...(wk.omer ? [omer(wk.omer)] : [])]
-  const big = (label: Two, at: Base, section: Section) => (
-    <div style={{ flex: 1, textAlign: 'center', padding: '0 14px' }}>
-      <div style={{ fontFamily: th.en, fontSize: 60, lineHeight: 1, color: th.tint, fontVariantNumeric: 'lining-nums tabular-nums', letterSpacing: '-.01em' }}>{t({ at, section, add: 0, r5: false, time: '' }) || '–'}</div>
-      <div style={{ marginTop: 9, display: 'flex', justifyContent: 'center', gap: 12, alignItems: 'baseline', fontSize: 17, color: th.text }}>
-        {other('en') && <span style={{ fontFamily: th.en }}>{label.en}</span>}{other('he') && <span dir="rtl" style={{ fontFamily: readHe }}>{label.he}</span>}
+  const big = (label: Two, base: Base, section: Section) => (
+    <div style={{ flex: 1 }}>
+      <div style={{ fontFamily: th.en, fontWeight: 500, fontSize: '2.7em', lineHeight: 1, color: th.ink, fontVariantNumeric: 'lining-nums tabular-nums' }}>{t({ at: base, section, add: 0, r5: false, time: '' }) || '–'}</div>
+      <div style={{ marginTop: '.3em', display: 'flex', justifyContent: 'center', gap: '.7em', alignItems: 'baseline', color: th.gold, whiteSpace: 'nowrap' }}>
+        {other('en') && <span style={{ fontFamily: th.en, fontWeight: 600, fontSize: '1.08em' }}>{label.en}</span>}{other('he') && <span dir="rtl" style={{ fontFamily: th.he }}>{label.he}</span>}
       </div>
     </div>
   )
   const heading = (l: Two) => (
-    <div style={{ display: 'flex', alignItems: 'center', gap: '.8em', color: th.tint, margin: '0 0 .35em' }}>
-      {other('en') && <span style={{ fontFamily: th.en, fontSize: '1.28em', whiteSpace: 'nowrap' }}>{l.en}</span>}
-      <span style={{ flex: 1, height: 1, background: 'currentColor', opacity: .45 }} />
-      {other('he') && <span dir="rtl" style={{ fontFamily: readHe, fontSize: '1.34em', whiteSpace: 'nowrap' }}>{l.he}</span>}
+    <div style={{ display: 'flex', alignItems: 'center', gap: '.7em', color: th.gold, margin: '0 0 .2em' }}>
+      {other('en') && <span style={{ fontFamily: th.en, fontWeight: 600, fontSize: '1.2em', whiteSpace: 'nowrap' }}>{l.en}</span>}
+      <span style={{ flex: 1, height: 1, background: 'currentColor', opacity: .5 }} />
+      {other('he') && <span dir="rtl" style={{ fontFamily: th.he, fontWeight: 500, fontSize: '1.15em', whiteSpace: 'nowrap' }}>{l.he}</span>}
     </div>
   )
-  const dots = <span style={{ flex: 1, minWidth: '1em', borderBottom: `1.5px dotted ${th.text}40`, transform: 'translateY(-.28em)' }} />
   const line = (r: Row) => {
-    const time = <b style={{ fontFamily: read, fontWeight: 700, fontSize: '1.2em', lineHeight: 1, textAlign: both ? 'center' : one === 'he' ? 'left' : 'right', fontVariantNumeric: 'lining-nums tabular-nums' }}>{t(r) || '–'}</b>
-    const en = <span dir="auto" style={{ fontFamily: read, fontSize: '1.06em' }}>{both ? r.en : r.en || r.he}</span>, he = <span dir="rtl" style={{ fontFamily: readHe, fontSize: '1.06em' }}>{both ? r.he : r.he || r.en}</span>, half = { display: 'flex', alignItems: 'baseline', gap: '.6em', minWidth: 0 }
+    const en = (r.en || (both ? '' : r.he)) && <span dir="auto" style={{ fontFamily: th.en, fontWeight: 600, fontSize: '1.06em', textAlign: 'left' }}>{r.en || r.he}</span>
+    const he = (r.he || (both ? '' : r.en)) && <span dir="rtl" style={{ fontFamily: th.he, textAlign: 'right' }}>{r.he || r.en}</span>
+    const time = <b dir="ltr" style={{ fontFamily: th.en, fontWeight: 700, fontSize: '1.22em', lineHeight: 1, whiteSpace: 'nowrap', textAlign: both ? 'center' : rtl ? 'left' : 'right', fontVariantNumeric: 'lining-nums tabular-nums' }}>{t(r) || '–'}</b>
     return both
-      ? <div key={r.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1fr) 4.2em minmax(0,1fr)', alignItems: 'baseline', lineHeight: 1.6 }}><span style={half}>{en}{dots}</span>{time}<span style={half}>{dots}{he}</span></div>
-      : <div key={r.id} dir={one === 'he' ? 'rtl' : 'ltr'} style={{ ...half, minWidth: undefined, whiteSpace: 'nowrap', lineHeight: 1.7 }}>{one === 'he' ? he : en}{dots}{time}</div>
+      ? <div key={r.id} style={{ display: 'grid', gridTemplateColumns: 'minmax(0,1.5fr) auto minmax(0,1fr)', gap: '.6em', alignItems: 'baseline', lineHeight: 1.3, padding: '.13em 0' }}><span style={{ textAlign: 'left' }}>{en}</span>{time}<span style={{ textAlign: 'right' }}>{he}</span></div>
+      : <div key={r.id} dir={rtl ? 'rtl' : 'ltr'} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'baseline', gap: '1em', lineHeight: 1.3, padding: '.16em 0' }}>{rtl ? he : en}{time}</div>
   }
   const sections = SECTIONS.map(([id, l]) => ({ id, l, rows: c.rows.filter((r) => r.section === id && (r.en || r.he)) })).filter((s) => s.rows.length)
+  // Two columns of about the same length, in reading order
+  const half = sections.reduce((n, s) => n + s.rows.length + 1.5, 0) / 2
+  let sum = 0; const cols: (typeof sections)[] = [[], []]
+  for (const s of sections) { const n = s.rows.length + 1.5; cols[!wide || sum + n / 2 <= half ? 0 : 1].push(s); sum += n }
   const news = c.news.split('\n').map((x) => x.trim()).filter(Boolean)
-  const kh = h - bodyTop - foot
+  const small = (x: string) => ({ fontFamily: HEB.test(x) ? th.he : th.en, fontWeight: HEB.test(x) ? 400 : 600 })
   return (
     <div style={{ position: 'absolute', inset: 0, background: th.paper, color: th.text }}>
-      <div style={{ position: 'absolute', left: 0, top: 0, width: w, height: band, overflow: 'hidden' }}>
-        <Art id={th.id} w={w} h={band} piece="shabbos-sheet" />
-        <div style={{ position: 'absolute', inset: 0, paddingBottom: 46, boxSizing: 'border-box', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center', color: th.ink }}>
-          <div style={{ display: 'flex', alignItems: 'baseline', gap: 18, color: th.gold, fontSize: 24, lineHeight: 1.2 }}>
-            {other('en') && c.en && <span dir="auto" style={{ fontFamily: th.en }}>{c.en}</span>}{both && c.en && c.he && <span style={{ width: 5, height: 5, borderRadius: 9, background: th.gold, alignSelf: 'center' }} />}{other('he') && c.he && <span dir="rtl" style={{ fontFamily: th.he }}>{c.he}</span>}
-          </div>
-          {other('he') && <div dir="rtl" style={{ fontFamily: th.he, fontSize: Math.min(94, (w - 220) / (wk.title.he.length * .44)), lineHeight: 1.14, marginTop: 14 }}>{wk.title.he}</div>}
-          {other('en') && <div style={{ fontFamily: th.en, fontSize: Math.min(both ? 42 : 76, (w - 220) / (wk.title.en.length * .5)), lineHeight: 1.15, marginTop: both ? 4 : 14 }}>{wk.title.en}</div>}
-          <div style={{ display: 'flex', gap: 14, alignItems: 'baseline', marginTop: 14, fontSize: 17, opacity: .92 }}>
-            {other('en') && <span style={{ fontFamily: th.en }}>{both ? wk.civil.en : `${wk.date.en}, ${wk.civil.en}`}</span>}{other('he') && <span dir="rtl" style={{ fontFamily: th.he }}>{wk.date.he}</span>}
-          </div>
-        </div>
-      </div>
-      <div style={{ position: 'absolute', left: pad, top: band - 58, width: inner, boxSizing: 'border-box', display: 'flex', alignItems: 'center', padding: '20px 10px 17px', borderRadius: 16, background: th.paper, boxShadow: `0 0 0 1px ${th.gold}66, 0 18px 40px -22px ${th.text}88` }}>
-        {big({ en: 'Candle lighting', he: 'הדלקת נרות' }, 'candles', 'friday')}
-        <span style={{ width: 1, height: 74, background: th.gold, opacity: .55 }} />
-        {big({ en: 'Shabbos ends', he: 'צאת השבת' }, 'ends', 'motzei')}
-      </div>
-      <div style={{ position: 'absolute', left: pad, top: bodyTop }}>
-        <FitBox w={inner} h={kh} max={21} min={8} k={JSON.stringify([c, iso])}>
-          <div style={{ minHeight: kh, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly', gap: '.9em' }}>
-            <div style={both ? { display: 'grid', gap: '1em' } : { display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1.5em 2.6em', direction: one === 'he' ? 'rtl' : 'ltr' }}>
-              {sections.map((s) => <section key={s.id}>{heading(s.l)}{s.rows.map(line)}</section>)}
+      <Art id={th.id} piece="sheet" w={w} h={h} style={{ objectPosition: '50% 100%' }} />
+      <div style={{ position: 'absolute', left: box.x, top: box.y }}>
+        <FitBox w={box.w} h={box.h} max={24} min={6} k={JSON.stringify([c, iso, w])}>
+          <div style={{ minHeight: box.h, display: 'flex', flexDirection: 'column', justifyContent: 'space-evenly', gap: '.55em', textAlign: 'center' }}>
+            <div>
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', alignItems: 'baseline', gap: '0 1em', color: th.gold, fontSize: '1.3em', lineHeight: 1.25 }}>
+                {other('en') && c.en && <span dir="auto" style={{ fontFamily: th.en, fontWeight: 600 }}>{c.en}</span>}{other('he') && c.he && <span dir="rtl" style={{ fontFamily: th.he }}>{c.he}</span>}
+              </div>
+              {other('he') && <div dir="rtl" style={{ fontFamily: th.he, fontWeight: 500, color: th.ink, fontSize: `${Math.min(3.5, 50 / wk.title.he.length)}em`, lineHeight: 1.12 }}>{wk.title.he}</div>}
+              {other('en') && <div style={{ fontFamily: th.en, fontWeight: 500, color: th.ink, fontSize: `${Math.min(both ? 1.8 : 3.2, 52 / wk.title.en.length)}em`, lineHeight: 1.12 }}>{wk.title.en}</div>}
+              <div style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0 .9em', alignItems: 'baseline', marginTop: '.25em', lineHeight: 1.3 }}>
+                {other('en') && <span style={{ fontFamily: th.en, fontWeight: 600, fontSize: '1.05em' }}>{both ? wk.civil.en : `${wk.date.en}, ${wk.civil.en}`}</span>}{other('he') && <span dir="rtl" style={{ fontFamily: th.he }}>{wk.date.he}</span>}
+              </div>
             </div>
-            {notes.length > 0 && (
-              <div style={{ display: 'grid', gap: '.2em', fontSize: '.86em', lineHeight: 1.45, textAlign: 'center' }}>
-                {notes.map((n, i) => both ? <div key={i} style={{ display: 'flex', justifyContent: 'space-between', gap: '1.5em' }}><span style={{ fontFamily: read, textAlign: 'left' }}>{n.en}</span><span dir="rtl" style={{ fontFamily: readHe, textAlign: 'right', fontSize: '1.05em' }}>{n.he}</span></div> : <div key={i} dir="auto" style={{ fontFamily: one === 'he' ? readHe : read }}>{n[one]}</div>)}
+            <div style={{ display: 'flex', direction: rtl ? 'rtl' : 'ltr', alignItems: 'center' }}>
+              {big({ en: 'Candle lighting', he: 'הדלקת נרות' }, 'candles', 'friday')}
+              <span style={{ width: 1, height: '3.6em', background: th.gold, opacity: .5 }} />
+              {big({ en: 'Shabbos ends', he: 'צאת השבת' }, 'ends', 'motzei')}
+            </div>
+            <div style={{ display: 'grid', gridTemplateColumns: wide && cols[1].length ? 'minmax(0,1fr) minmax(0,1fr)' : 'minmax(0,1fr)', gap: '0 2em', direction: rtl ? 'rtl' : 'ltr' }}>
+              {cols.filter((x) => x.length).map((x, i) => <div key={i} style={{ display: 'flex', flexDirection: 'column', gap: '.5em' }}>{x.map((s) => <section key={s.id}>{heading(s.l)}{s.rows.map(line)}</section>)}</div>)}
+            </div>
+            {(notes.length > 0 || c.kiddush || news.length > 0) && (
+              <div style={{ display: 'grid', gap: '.15em', lineHeight: 1.35 }}>
+                {c.kiddush && <div dir="auto" style={{ ...small(c.kiddush), fontSize: '1.16em', color: th.gold }}>{c.kiddush}</div>}
+                {news.map((x, i) => <div key={i} dir="auto" style={small(x)}>{x}</div>)}
+                {notes.map((n, i) => <div key={`n${i}`} style={{ display: 'flex', flexWrap: 'wrap', justifyContent: 'center', gap: '0 1em', fontSize: '.88em' }}>{other('en') && <span style={{ fontFamily: th.en, fontWeight: 600 }}>{n.en}</span>}{other('he') && <span dir="rtl" style={{ fontFamily: th.he }}>{n.he}</span>}</div>)}
               </div>
             )}
-            {(c.kiddush || news.length > 0) && (
-              <div style={{ borderRadius: '.8em', background: `${th.gold}1f`, padding: '.8em 1.2em', textAlign: 'center', lineHeight: 1.5 }}>
-                {c.kiddush && <div dir="auto" style={{ fontFamily: HEB.test(c.kiddush) ? readHe : read, fontSize: '1.16em', color: th.tint }}>{c.kiddush}</div>}
-                {news.map((x, i) => <div key={i} dir="auto" style={{ fontFamily: HEB.test(x) ? readHe : read }}>{x}</div>)}
-              </div>
-            )}
+            <div dir="auto" style={{ fontSize: 9, opacity: .75, fontFamily: 'Inter Variable, sans-serif' }}>{c.address || `Times for ${c.place.city.split(',')[0]}`} · Made free at shloimyeisenbach.com</div>
           </div>
         </FitBox>
-      </div>
-      <div style={{ position: 'absolute', left: pad, right: pad, bottom: 13, display: 'flex', justifyContent: 'space-between', fontSize: 9.5, opacity: .7, fontFamily: 'Inter Variable, sans-serif' }}>
-        <span dir="auto">{c.address || `Times for ${c.place.city.split(',')[0]}`}</span><span>Made free at shloimyeisenbach.com</span>
       </div>
     </div>
   )
@@ -120,7 +118,7 @@ function Sheet({ c, th, iso, w, h }: { c: Cfg; th: Theme; iso: string; w: number
 
 export default function ShulSheet() {
   const { state: c, set, patch, reset } = useToolState<Cfg>('shul-sheet', DEFAULTS, { fromHash: true })
-  const th = themeFor(c.theme, 'shabbos-sheet'), P = PAPER[c.paper], W = px(P.w), H = px(P.h)
+  const th = themeFor(c.theme, 'sheet'), P = PAPER[c.paper], W = px(P.w), H = px(P.h)
   const [now, setNow] = useState(() => new Date())
   useEffect(() => { const t = setInterval(() => setNow(new Date()), 60_000); return () => clearInterval(t) }, [])
   const iso = c.week ? shabbosOf(c.week) : upcomingShabbos(now, c.place.tz), wk = useMemo(() => weekOf(iso, c.place), [iso, c.place])
@@ -145,7 +143,7 @@ export default function ShulSheet() {
         <ResetButton onReset={reset} />
       </>}
       controls={<>
-        <Group title="Design"><ThemePicker piece="shabbos-sheet" value={th.id} onChange={(v) => set('theme', v)} /></Group>
+        <Group title="Design"><ThemePicker piece="sheet" value={th.id} onChange={(v) => set('theme', v)} /></Group>
         <Group title="Your shul">
           <L label="Name in English"><input className="input" value={c.en} onChange={(e) => set('en', e.target.value)} /></L>
           <L label="Name in Hebrew"><input className="input he text-right" dir="rtl" value={c.he} onChange={(e) => set('he', e.target.value)} /></L>

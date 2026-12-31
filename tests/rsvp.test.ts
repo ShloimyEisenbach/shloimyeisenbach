@@ -6,7 +6,7 @@ const ID = '0b6c7c1e-2f1a-4c55-9d7e-1a2b3c4d5e6f'
 describe('the invitation', () => {
   it('ignores anything odd in saved details', () => {
     const i = readInvite({ theme: 'javascript:', lang: 'xx', date: 'soon', design: '../x', link: 'javascript:alert(1)', he: 5 })
-    expect(i).toMatchObject({ theme: 'midnight', lang: 'en', date: '', design: '', he: '' }); expect(i.link).toBeUndefined(); expect(readInvite(null).split).toBe(true)
+    expect(i).toMatchObject({ theme: 'wedding-roses', lang: 'en', date: '', design: '', he: '' }); expect(i.link).toBeUndefined(); expect(readInvite(null).split).toBe(true)
   })
   it('shows both dates, after sunset too', () => {
     const i = { ...INVITE, date: '2027-02-28', time: '19:00', afterSunset: true }

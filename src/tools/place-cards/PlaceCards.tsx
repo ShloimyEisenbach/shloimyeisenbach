@@ -1,14 +1,14 @@
 import { useMemo, useRef, useState, type CSSProperties } from 'react'
 import { flushSync } from 'react-dom'
 import { Group, L, ResetButton, Seg, ToolLayout, useBusy, useToolState } from '../kit'
-import { Art, PAPER, PageView, PrintTip, ThemePicker, homePaper, px, saveManyPdf, type Paper } from '../print/sheet'
+import { Art, PAPER, PageView, PrintTip, ThemePicker, Words, homePaper, px, saveManyPdf, type Paper } from '../print/sheet'
 import { themeFor, type Theme, type ThemeId } from '../print/art'
 import { HEB, parseGuests, parseTables, tablesOf, twoLines, type Guest } from './names'
 
 type Kind = 'tent' | 'flat' | 'table'
 interface Cfg { theme: ThemeId; paper: Paper; kind: Kind; names: string; event: string; showTable: boolean; both: boolean; sort: boolean; word: 'both' | 'en' | 'he' | 'none'; tables: string; who: boolean }
 const DEFAULTS: Cfg = {
-  theme: 'emerald', paper: homePaper(), kind: 'tent',
+  theme: 'wedding-roses', paper: homePaper(), kind: 'tent',
   names: 'Moshe Klein, 1\nשרה גולדברג, 1\nMr. and Mrs. Avrohom Rosenberg, 2\nמשפחת פרידמן, 2\nRivky Stern, 3\nיוסף ומרים כהן, 3',
   event: '', showTable: true, both: true, sort: false, word: 'both', tables: '', who: false,
 }
@@ -16,11 +16,10 @@ const DEFAULTS: Cfg = {
 const KINDS: Record<Kind, { w: number; h: number; cols: number; rows: number; wide?: boolean }> = {
   tent: { w: 3.5, h: 4, cols: 2, rows: 2 }, flat: { w: 3.5, h: 2, cols: 2, rows: 5 }, table: { w: 5, h: 7, cols: 2, rows: 1, wide: true },
 }
-const center: CSSProperties = { position: 'absolute', inset: 0, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', textAlign: 'center' }
 
 function Name({ text, w, max, th, limit }: { text: string; w: number; max: number; th: Theme; limit?: number }) {
-  const he = HEB.test(text), lines = twoLines(text, limit), long = Math.max(...lines.map((l) => l.length)), small = he && (th.id === 'marble' || th.id === 'emerald') ? 1.12 : 1
-  return <div dir={he ? 'rtl' : 'ltr'} style={{ fontFamily: he ? th.he : th.en, fontSize: Math.min(max * (lines.length > 1 ? .8 : 1), w / (long * (th.id === 'jerusalem' && !he ? .66 : .5))) * small, lineHeight: 1.08, whiteSpace: 'nowrap' }}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>
+  const he = HEB.test(text), lines = twoLines(text, limit), long = Math.max(...lines.map((l) => l.length))
+  return <div dir={he ? 'rtl' : 'ltr'} style={{ fontFamily: he ? th.he : th.en, fontWeight: 500, fontSize: Math.min(max * (lines.length > 1 ? .8 : 1), w / (long * .5)), lineHeight: 1.08, whiteSpace: 'nowrap' }}>{lines.map((l, i) => <div key={i}>{l}</div>)}</div>
 }
 const tableWord = (c: Cfg, t: string) => {
   const he = c.word === 'he' || (c.word !== 'en' && HEB.test(t))
@@ -29,37 +28,37 @@ const tableWord = (c: Cfg, t: string) => {
 
 /** The face of one card. An empty guest leaves room to write a name by hand. */
 function Face({ g, c, th, w, h }: { g?: Guest; c: Cfg; th: Theme; w: number; h: number }) {
-  const he = g ? HEB.test(g.name) : false, label = g && c.showTable && g.table ? (he ? tableWord({ ...c, word: 'he' }, g.table) : tableWord(c, g.table)) : ''
+  const at = th.areas.card!, he = g ? HEB.test(g.name) : false, label = g && c.showTable && g.table ? (he ? tableWord({ ...c, word: 'he' }, g.table) : tableWord(c, g.table)) : ''
   return (
     <div style={{ position: 'absolute', inset: 0, color: th.ink }}>
-      <Art id={th.id} w={w} h={h} piece="place-card" />
-      {g && <div data-ink="" style={{ ...center, padding: '0 30px' }}>
-        {c.event && <div dir="auto" style={{ position: 'absolute', top: 17, left: 40, right: 40, fontFamily: HEB.test(c.event) ? th.he : th.en, fontSize: 11.5, color: th.gold }}>{c.event}</div>}
-        <Name text={g.name} w={w - 74} max={37} th={th} />
-        {g.second && <div style={{ marginTop: 3 }}><Name text={g.second} w={w - 74} max={27} th={th} limit={30} /></div>}
-        {label && <div dir="auto" style={{ marginTop: 11, fontFamily: HEB.test(label) ? th.he : th.en, fontSize: 15, lineHeight: 1.1, color: th.gold }}>{label}</div>}
-      </div>}
+      <Art id={th.id} piece="card" w={w} h={h} />
+      {g && <Words at={at} w={w} h={h}>
+        {c.event && <div dir="auto" style={{ marginBottom: 7, fontFamily: HEB.test(c.event) ? th.he : th.en, fontWeight: 500, fontSize: 12, lineHeight: 1.1, color: th.gold }}>{c.event}</div>}
+        <Name text={g.name} w={at[2] * w} max={35} th={th} />
+        {g.second && <div style={{ marginTop: 3 }}><Name text={g.second} w={at[2] * w} max={25} th={th} limit={30} /></div>}
+        {label && <div dir="auto" style={{ marginTop: 8, fontFamily: HEB.test(label) ? th.he : th.en, fontWeight: 500, fontSize: 15, lineHeight: 1.1, color: th.gold }}>{label}</div>}
+      </Words>}
     </div>
   )
 }
 function Sign({ t, who, c, th, w, h }: { t?: string; who: Guest[]; c: Cfg; th: Theme; w: number; h: number }) {
-  const num = t && t.length <= 3, list = c.who ? who : []
+  const at = th.areas.invitation!, room = at[2] * w, num = t && t.length <= 3, list = c.who ? who : []
   return (
     <div style={{ position: 'absolute', inset: 0, color: th.ink }}>
-      <Art id={th.id} w={w} h={h} piece="table-sign" />
-      {t && <div data-ink="" style={{ ...center, padding: '0 40px' }}>
+      <Art id={th.id} piece="invitation" w={w} h={h} />
+      {t && <Words at={at} w={w} h={h}>
         {c.word !== 'none' && <div style={{ display: 'flex', gap: 16, alignItems: 'baseline', fontSize: 27, lineHeight: 1.1, color: th.gold }}>{c.word !== 'he' && <span style={{ fontFamily: th.en }}>Table</span>}{c.word !== 'en' && <span dir="rtl" style={{ fontFamily: th.he, fontSize: 30 }}>שולחן</span>}</div>}
-        <div dir="auto" style={{ fontFamily: HEB.test(t) ? th.he : th.en, fontSize: num ? (list.length ? 170 : 250) : Math.min(84, (w - 90) / (Math.max(...twoLines(t).map((x) => x.length)) * .5)), lineHeight: num ? 1.02 : 1.15, margin: num ? '0' : '16px 0', fontVariantNumeric: 'lining-nums', whiteSpace: 'nowrap' }}>{(num ? [t] : twoLines(t)).map((x, i) => <div key={i}>{x}</div>)}</div>
+        <div dir="auto" style={{ fontFamily: HEB.test(t) ? th.he : th.en, fontSize: num ? (list.length ? 170 : 250) : Math.min(84, room / (Math.max(...twoLines(t).map((x) => x.length)) * .5)), lineHeight: num ? 1.02 : 1.15, margin: num ? '0' : '16px 0', fontVariantNumeric: 'lining-nums', whiteSpace: 'nowrap' }}>{(num ? [t] : twoLines(t)).map((x, i) => <div key={i}>{x}</div>)}</div>
         {c.event && <div dir="auto" style={{ fontFamily: HEB.test(c.event) ? th.he : th.en, fontSize: 20, marginTop: 8, lineHeight: 1.2 }}>{c.event}</div>}
         {list.length > 0 && <div style={{ marginTop: 22, display: 'grid', gridTemplateColumns: list.length > 7 ? '1fr 1fr' : '1fr', gap: '3px 26px', fontSize: Math.min(17, 300 / Math.ceil(list.length / (list.length > 7 ? 2 : 1)) * .62), lineHeight: 1.35 }}>{list.slice(0, 40).map((g, i) => <div key={i} dir="auto" style={{ fontFamily: HEB.test(g.name) ? th.he : th.en }}>{g.name}</div>)}</div>}
-      </div>}
+      </Words>}
     </div>
   )
 }
 
 export default function PlaceCards() {
   const { state: c, set, reset } = useToolState<Cfg>('place-cards', DEFAULTS)
-  const piece = c.kind === 'table' ? 'table-sign' : 'place-card'
+  const piece = c.kind === 'table' ? 'invitation' : 'card'
   const th = themeFor(c.theme, piece), K = KINDS[c.kind], P = PAPER[c.paper], W = px(K.wide ? P.h : P.w), H = px(K.wide ? P.w : P.h)
   const guests = useMemo(() => { const g = parseGuests(c.names).slice(0, 1000); return c.sort ? g.sort((a, b) => a.table.localeCompare(b.table, 'he', { numeric: true }) || a.name.localeCompare(b.name, 'he')) : g }, [c.names, c.sort])
   const tables = useMemo(() => (c.tables.trim() ? parseTables(c.tables) : tablesOf(guests)), [c.tables, guests])

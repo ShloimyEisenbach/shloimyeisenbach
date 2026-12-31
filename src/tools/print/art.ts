@@ -1,183 +1,71 @@
-import { OWN, ownPicture, type OwnTheme, type Piece } from './own'
-
 /**
- * Eight designs shared by the printable tools (benchers, Shabbos sheets, place cards) and the RSVP pages.
- * Every design is drawn as SVG for the exact size it is used at, so it is sharp in print at any size.
+ * The designs shared by the printable tools (benchers, Shabbos sheets, place cards, table signs) and the RSVP pages.
+ * Each one is a photo-like picture from Shloimy's design pack. The pictures are in public/designs:
+ *   <id>.webp           5 × 7: the invitation, the table sign and the whole Shabbos sheet
+ *   <id>-bencher.webp   a tall bencher cover: the same picture with its plain middle drawn out
+ *   <id>-card.webp      a 3.5 × 2 place card
+ * and a small "-s.webp" copy of each for the design picker.
  */
-type DrawnId = 'midnight' | 'marble' | 'olive' | 'onyx' | 'terracotta' | 'blossom' | 'jerusalem' | 'emerald'
-/** One of the drawn designs, or a design made as pictures (see own.ts). */
-export type ThemeId = DrawnId | (string & {})
+export type ThemeId = string
+/** The pieces a picture can be used for. */
+export type Piece = 'invitation' | 'bencher' | 'card' | 'sheet'
+/** Where words can go without covering the picture: left, top, width and height, as parts of the whole. */
+export type Area = [number, number, number, number]
 
 export interface Theme {
   id: ThemeId; name: string
-  /** On the artwork: main words and small accents. */
+  /** On the picture: main words and accents. */
   ink: string; gold: string
   /** On plain paper: background, words, and one color for headings and lines. */
   paper: string; text: string; tint: string
-  /** The artwork's own main color, for backgrounds behind it. */
+  /** The picture's own main color, for backgrounds behind it. */
   base: string
   he: string; en: string
+  /** A design is offered for a piece when it has an area for it. */
+  areas: Partial<Record<Piece, Area>>
 }
 
-const FRANK = '"Frank Ruhl Libre Variable", serif', DAVID = '"David Libre", "Frank Ruhl Libre Variable", serif', BELLE = '"Bellefair", "Frank Ruhl Libre Variable", serif', SUEZ = '"Suez One", "Frank Ruhl Libre Variable", serif', NOTO = '"Noto Serif Hebrew", "Frank Ruhl Libre Variable", serif'
-const CORM = '"Cormorant Garamond", "Frank Ruhl Libre Variable", Georgia, serif', PLAY = '"Playfair Display", "Frank Ruhl Libre Variable", Georgia, serif', BODONI = '"Bodoni Moda", "Frank Ruhl Libre Variable", Georgia, serif', CINZEL = '"Cinzel", "Frank Ruhl Libre Variable", Georgia, serif', FRAUN = '"Fraunces Variable", "Frank Ruhl Libre Variable", Georgia, serif'
+const FRANK = '"Frank Ruhl Libre Variable", serif', NOTO = '"Noto Serif Hebrew", "Frank Ruhl Libre Variable", serif'
+const CORM = '"Cormorant Garamond", "Frank Ruhl Libre Variable", Georgia, serif', PLAY = '"Playfair Display", "Frank Ruhl Libre Variable", Georgia, serif', BODONI = '"Bodoni Moda", "Frank Ruhl Libre Variable", Georgia, serif'
 
 export const THEMES: Theme[] = [
-  { id: 'midnight', name: 'Midnight', ink: '#f8edd2', gold: '#dcb96d', paper: '#fffdf8', text: '#1b2440', tint: '#97701f', base: '#0f1b3a', he: FRANK, en: CORM },
-  { id: 'marble', name: 'Marble', ink: '#2c2a2b', gold: '#a57c33', paper: '#ffffff', text: '#2a2829', tint: '#94702c', base: '#f2f0ee', he: BELLE, en: BODONI },
-  { id: 'olive', name: 'Olive grove', ink: '#33402c', gold: '#6c8159', paper: '#fdfdf8', text: '#2d3827', tint: '#5c724a', base: '#f0f2e6', he: DAVID, en: CORM },
-  { id: 'onyx', name: 'Onyx', ink: '#f4f5f7', gold: '#c3c8d0', paper: '#ffffff', text: '#16171a', tint: '#565b65', base: '#0b0c0f', he: FRANK, en: FRAUN },
-  { id: 'terracotta', name: 'Terracotta', ink: '#5a2a1c', gold: '#a8502f', paper: '#fffaf4', text: '#4a2a20', tint: '#a8502f', base: '#f3dfcb', he: SUEZ, en: FRAUN },
-  { id: 'blossom', name: 'Blossom', ink: '#6b2f45', gold: '#b45f7d', paper: '#fffbfb', text: '#4b2835', tint: '#ab5674', base: '#fbeaec', he: NOTO, en: PLAY },
-  { id: 'jerusalem', name: 'Jerusalem', ink: '#fff3da', gold: '#f3c876', paper: '#fffcf6', text: '#2b2a4c', tint: '#8a5a24', base: '#2a2b5c', he: FRANK, en: CINZEL },
-  { id: 'emerald', name: 'Emerald', ink: '#f7efd9', gold: '#d8b568', paper: '#fffdf6', text: '#123a30', tint: '#8c6a22', base: '#0d3a2e', he: BELLE, en: PLAY },
+  { id: 'wedding-roses', name: 'Ivory roses', ink: '#56412e', gold: '#86652f', paper: '#f9f6f1', text: '#39332c', tint: '#86652f', base: '#ebdfcf', he: FRANK, en: CORM, areas: { invitation: [.12, .29, .76, .4], bencher: [.1, .22, .8, .47], card: [.17, .24, .64, .56] } },
+  { id: 'wedding-marble', name: 'White marble', ink: '#544127', gold: '#8c6a2a', paper: '#fafaf9', text: '#39332c', tint: '#8c6a2a', base: '#efeeec', he: FRANK, en: BODONI, areas: { invitation: [.1, .25, .8, .58], bencher: [.1, .22, .8, .47], card: [.14, .16, .72, .7] } },
+  { id: 'wedding-navy', name: 'Royal navy', ink: '#1d2d4c', gold: '#3a5488', paper: '#fbf8f6', text: '#39332c', tint: '#3a5488', base: '#f4e9df', he: NOTO, en: CORM, areas: { invitation: [.17, .2, .68, .5], bencher: [.17, .2, .68, .56], card: [.16, .18, .66, .64] } },
+  { id: 'vort', name: 'Burgundy', ink: '#6d2636', gold: '#8c2f43', paper: '#fbf7f1', text: '#39332c', tint: '#8c2f43', base: '#f4e3d0', he: FRANK, en: PLAY, areas: { invitation: [.18, .15, .7, .54], bencher: [.1, .22, .8, .47], card: [.1, .28, .78, .62] } },
+  { id: 'tenoyim', name: 'Silver & olive', ink: '#49513e', gold: '#667049', paper: '#faf8f4', text: '#39332c', tint: '#667049', base: '#f0e6db', he: FRANK, en: CORM, areas: { invitation: [.14, .13, .68, .46], bencher: [.13, .18, .7, .52], card: [.14, .3, .68, .62] } },
+  { id: 'bar-mitzvah', name: 'Bar mitzvah', ink: '#172d50', gold: '#2f4f86', paper: '#fcf9f6', text: '#39332c', tint: '#2f4f86', base: '#f5eae0', he: NOTO, en: CORM, areas: { invitation: [.15, .13, .72, .42], bencher: [.13, .16, .72, .52], card: [.12, .28, .74, .62] } },
+  { id: 'bas-mitzvah', name: 'Lavender', ink: '#5d4069', gold: '#80559a', paper: '#f9f7fa', text: '#39332c', tint: '#80559a', base: '#ede4ef', he: FRANK, en: CORM, areas: { invitation: [.1, .33, .8, .33], bencher: [.1, .22, .8, .47], card: [.2, .2, .62, .6] } },
+  { id: 'bris', name: 'Powder blue', ink: '#254764', gold: '#33658f', paper: '#f7f9fb', text: '#39332c', tint: '#33658f', base: '#e3ebf3', he: FRANK, en: CORM, areas: { invitation: [.14, .12, .72, .46], bencher: [.1, .22, .8, .47], card: [.14, .26, .74, .64] } },
+  { id: 'baby-girl', name: 'Pink peonies', ink: '#874b58', gold: '#a65467', paper: '#fdfaf7', text: '#39332c', tint: '#a65467', base: '#f9eee5', he: FRANK, en: PLAY, areas: { invitation: [.08, .2, .84, .28], bencher: [.1, .22, .8, .47], card: [.16, .36, .8, .56] } },
+  { id: 'pidyon-haben', name: 'Champagne', ink: '#5e4932', gold: '#836434', paper: '#fbf7f2', text: '#39332c', tint: '#836434', base: '#f1e3d3', he: FRANK, en: CORM, areas: { invitation: [.14, .13, .7, .46], bencher: [.13, .18, .7, .5], card: [.13, .3, .68, .6] } },
+  { id: 'upsherin', name: 'Upsherin', ink: '#354e38', gold: '#5f6f35', paper: '#fcf9f4', text: '#39332c', tint: '#5f6f35', base: '#f6eada', he: FRANK, en: CORM, areas: { invitation: [.13, .1, .74, .44], bencher: [.1, .22, .8, .47], card: [.1, .24, .8, .66] } },
+  { id: 'sheva-brachos', name: 'Rose velvet', ink: '#683846', gold: '#8f4a60', paper: '#faf2eb', text: '#39332c', tint: '#8f4a60', base: '#eed3b8', he: FRANK, en: CORM, areas: { invitation: [.16, .12, .74, .43], bencher: [.1, .22, .8, .47], card: [.16, .22, .76, .68] } },
+  { id: 'siyum', name: 'Siyum', ink: '#5b3025', gold: '#8a4434', paper: '#fdf8f2', text: '#39332c', tint: '#8a4434', base: '#f9e6d1', he: NOTO, en: CORM, areas: { invitation: [.15, .15, .68, .44], bencher: [.14, .18, .76, .5], card: [.14, .22, .7, .68] } },
+  { id: 'black-platinum', name: 'Black velvet', ink: '#2a2929', gold: '#6b655d', paper: '#f8f5f1', text: '#39332c', tint: '#6b655d', base: '#e9ded0', he: NOTO, en: CORM, areas: { invitation: [.14, .16, .68, .62], bencher: [.16, .13, .68, .72], card: [.13, .15, .72, .7] } },
+  { id: 'teal-silk', name: 'Emerald silk', ink: '#115451', gold: '#1b7a72', paper: '#fcfaf7', text: '#39332c', tint: '#1b7a72', base: '#f5eee4', he: FRANK, en: PLAY, areas: { invitation: [.1, .2, .68, .5], bencher: [.1, .26, .74, .46], card: [.14, .14, .68, .72] } },
+  { id: 'shabbos', name: 'Shabbos', ink: '#382d24', gold: '#836434', paper: '#f8f5f0', text: '#39332c', tint: '#836434', base: '#e9dccc', he: FRANK, en: CORM, areas: { invitation: [.08, .07, .7, .6], sheet: [.08, .07, .7, .6] } },
+  { id: 'havdalah', name: 'Havdalah', ink: '#172b48', gold: '#2f4f86', paper: '#faf6f0', text: '#39332c', tint: '#2f4f86', base: '#efe1cc', he: FRANK, en: CORM, areas: { sheet: [.12, .06, .76, .46] } },
+  { id: 'rosh-chodesh', name: 'Rosh Chodesh', ink: '#223749', gold: '#35618c', paper: '#fcf8f3', text: '#39332c', tint: '#35618c', base: '#f5e8d5', he: FRANK, en: CORM, areas: { sheet: [.09, .06, .82, .5] } },
+  { id: 'selichos', name: 'Selichos', ink: '#353d29', gold: '#5a6b34', paper: '#faf5ec', text: '#39332c', tint: '#5a6b34', base: '#efddbe', he: FRANK, en: CORM, areas: { sheet: [.16, .06, .76, .5] } },
+  { id: 'rosh-hashanah', name: 'Rosh Hashanah', ink: '#60232f', gold: '#a03a45', paper: '#fcf5ec', text: '#39332c', tint: '#a03a45', base: '#f5debe', he: FRANK, en: CORM, areas: { sheet: [.16, .1, .76, .42] } },
+  { id: 'yom-kippur', name: 'Yom Kippur', ink: '#413c34', gold: '#726752', paper: '#fcf8f5', text: '#39332c', tint: '#726752', base: '#f5e9dc', he: FRANK, en: CORM, areas: { sheet: [.09, .06, .82, .55] } },
+  { id: 'sukkos', name: 'Sukkos', ink: '#344936', gold: '#4a7340', paper: '#fcf8f2', text: '#39332c', tint: '#4a7340', base: '#f5e8d3', he: FRANK, en: CORM, areas: { sheet: [.1, .1, .8, .5] } },
+  { id: 'hoshana-rabbah', name: 'Hoshana Rabbah', ink: '#30533a', gold: '#44754a', paper: '#f9f6ef', text: '#39332c', tint: '#44754a', base: '#eadfc9', he: FRANK, en: CORM, areas: { sheet: [.07, .12, .6, .68] } },
+  { id: 'simchas-torah', name: 'Simchas Torah', ink: '#23395a', gold: '#7f611f', paper: '#fcf8f3', text: '#39332c', tint: '#7f611f', base: '#f6e9d6', he: FRANK, en: CORM, areas: { sheet: [.1, .1, .55, .57] } },
+  { id: 'chanukah', name: 'Chanukah', ink: '#172f4d', gold: '#2d5a8c', paper: '#fbf8f2', text: '#39332c', tint: '#2d5a8c', base: '#f3e6d2', he: FRANK, en: CORM, areas: { sheet: [.09, .05, .82, .48] } },
+  { id: 'tu-bishvat', name: 'Tu Bishvat', ink: '#465338', gold: '#75632a', paper: '#fcf6ef', text: '#39332c', tint: '#75632a', base: '#f6e2c7', he: FRANK, en: CORM, areas: { sheet: [.13, .1, .74, .41] } },
+  { id: 'purim', name: 'Purim', ink: '#6d2635', gold: '#98323f', paper: '#fbf6ef', text: '#39332c', tint: '#98323f', base: '#f4e2c6', he: FRANK, en: CORM, areas: { sheet: [.09, .05, .82, .49] } },
+  { id: 'pesach', name: 'Pesach', ink: '#423229', gold: '#855a32', paper: '#fbf8f2', text: '#39332c', tint: '#855a32', base: '#f3e6d3', he: FRANK, en: CORM, areas: { sheet: [.09, .05, .82, .47] } },
+  { id: 'lag-baomer', name: 'Lag Baomer', ink: '#6b3922', gold: '#a3511b', paper: '#fdf8ef', text: '#39332c', tint: '#a3511b', base: '#fae6c8', he: FRANK, en: CORM, areas: { sheet: [.1, .16, .8, .44] } },
+  { id: 'shavuos', name: 'Shavuos', ink: '#324e39', gold: '#47744e', paper: '#fcfaf7', text: '#39332c', tint: '#47744e', base: '#f6efe4', he: FRANK, en: CORM, areas: { sheet: [.09, .05, .82, .46] } },
+  { id: 'tisha-bav', name: 'Tisha B’Av', ink: '#3e3933', gold: '#6f6658', paper: '#fdf9f5', text: '#39332c', tint: '#6f6658', base: '#f9ecde', he: FRANK, en: CORM, areas: { sheet: [.09, .06, .82, .57] } },
+  { id: 'general-shul', name: 'Grand shul', ink: '#4a3426', gold: '#855630', paper: '#fbf6ef', text: '#39332c', tint: '#855630', base: '#f2e1c6', he: FRANK, en: CORM, areas: { invitation: [.16, .15, .68, .66], sheet: [.16, .15, .68, .66] } },
+  { id: 'shiur', name: 'Study hall', ink: '#543a27', gold: '#855630', paper: '#f7eee4', text: '#39332c', tint: '#855630', base: '#e3c5a1', he: FRANK, en: CORM, areas: { sheet: [.23, .1, .67, .6] } },
 ]
-export const ownOf = (id: string): OwnTheme | undefined => OWN.find((t) => t.id === id)
-export const themeOf = (id: string): Theme => ownOf(id) ?? THEMES.find((t) => t.id === id) ?? THEMES[0]
-/** The designs one tool can offer: the ones made as pictures come first. */
-export const themesFor = (piece: Piece): Theme[] => [...OWN.filter((t) => ownPicture(t, piece)), ...THEMES]
-/** A saved choice can name a design this piece has no picture for. */
-export const themeFor = (id: string, piece: Piece): Theme => { const own = ownOf(id); return own && !ownPicture(own, piece) ? THEMES[0] : themeOf(id) }
+export const themesFor = (piece: Piece) => THEMES.filter((t) => t.areas[piece])
+/** The design by this name, or the first one that suits the piece: a saved choice can be older than the list. */
+export const themeFor = (id: string, piece: Piece): Theme => { const list = themesFor(piece); return list.find((t) => t.id === id) ?? list[0] }
 
-const n = (x: number) => +x.toFixed(1)
-function rng(seed: number) {
-  return () => { seed = (seed + 0x6d2b79f5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296 }
-}
-const foil = (id: string, a: string, b: string, c: string) => `<linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".3" stop-color="${b}"/><stop offset=".5" stop-color="${c}"/><stop offset=".7" stop-color="${b}"/><stop offset="1" stop-color="${a}"/></linearGradient>`
-const GOLD = foil('g', '#a27a35', '#dcbc72', '#fbedbd')
-
-/** A leaf from (0,0) along the x axis. */
-const leafPath = (L: number, k = .24) => `M0 0C${n(L * .28)} ${n(-L * k)} ${n(L * .74)} ${n(-L * k)} ${n(L)} 0C${n(L * .74)} ${n(L * k)} ${n(L * .28)} ${n(L * k)} 0 0Z`
-
-/** An olive branch that starts at (0,0) and grows along the x axis with a gentle bend. */
-function branch(len: number, seed: number, colors: string[]) {
-  const r = rng(seed), bend = len * .16, y = (t: number) => -Math.sin(t * Math.PI * .9) * bend
-  let out = '', stem = 'M0 0'
-  for (let i = 1; i <= 24; i++) stem += `L${n(i / 24 * len)} ${n(y(i / 24))}`
-  for (let i = 0, t = .07; t < .99; i++, t += .062) {
-    const side = i % 2 ? 1 : -1, L = len * (.2 - t * .1) * (.85 + r() * .3), a = Math.atan2(y(t + .02) - y(t), .02 * len) * 57.3 + side * (34 + r() * 20)
-    out += `<g transform="translate(${n(t * len)} ${n(y(t))}) rotate(${n(a)})"><path d="${leafPath(L, .15)}" fill="${colors[i % colors.length]}"/><path d="M${n(L * .06)} 0H${n(L * .9)}" stroke="#fff" stroke-opacity=".3" stroke-width="${n(len * .0022)}"/></g>`
-    if (i % 4 === 2) out += `<ellipse cx="${n(t * len + side * 4)}" cy="${n(y(t) + side * len * .035)}" rx="${n(len * .017)}" ry="${n(len * .023)}" fill="${colors[colors.length - 1]}"/>`
-  }
-  return `<path d="${stem}" fill="none" stroke="${colors[0]}" stroke-width="${n(len * .007)}" stroke-linecap="round"/>${out}`
-}
-
-/** A soft open flower, petals layered like ink on wet paper. */
-function flower(x: number, y: number, R: number, seed: number, c: string[]) {
-  const r = rng(seed); let out = ''
-  for (let ring = 0; ring < 3; ring++) {
-    const k = 1 - ring * .27, m = 7 - ring, off = r() * 60
-    for (let i = 0; i < m; i++) {
-      const a = off + i * 360 / m + (r() - .5) * 12, L = R * k * (.9 + r() * .2), w = L * (.44 + r() * .08)
-      out += `<g transform="rotate(${n(a)})"><path fill="${c[(i + ring) % c.length]}" fill-opacity="${n(.42 + ring * .13)}" d="M0 0C${n(L * .3)} ${n(-w)} ${n(L * .92)} ${n(-w * 1.05)} ${n(L)} ${n(-w * .18)}C${n(L * 1.02)} ${n(w * .5)} ${n(L * .55)} ${n(w * .95)} 0 0Z"/><path d="M${n(L * .16)} 0Q${n(L * .5)} ${n(-w * .12)} ${n(L * .82)} ${n(-w * .1)}" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="${n(R * .008)}"/></g>`
-    }
-  }
-  for (let i = 0; i < 16; i++) { const a = r() * 6.28, d = R * (.07 + r() * .15); out += `<path d="M0 0L${n(Math.cos(a) * d)} ${n(Math.sin(a) * d)}" stroke="#c9974a" stroke-width="${n(R * .007)}"/><circle cx="${n(Math.cos(a) * d)}" cy="${n(Math.sin(a) * d)}" r="${n(R * .017)}" fill="#d9a94f"/>` }
-  return `<g transform="translate(${n(x)} ${n(y)})">${out}</g>`
-}
-
-type Draw = (w: number, h: number, s: number) => { defs: string; body: string }
-const DRAW: Record<DrawnId, Draw> = {
-  // Fine gold arcs opening from two corners, and a scatter of small stars
-  midnight(w, h, s) {
-    const r = rng(11); let arcs = '', stars = ''
-    for (let i = 0; i < 26; i++) { const R = s * (.12 + i * .034); arcs += `<circle r="${n(R)}" stroke-opacity="${n(Math.max(.08, 1 - i * .038) * 100) / 100}" stroke-width="${n(s * (i % 5 === 0 ? .0042 : .0016))}"/>` }
-    for (let i = 0; i < 12; i++) { const a = i / 12 * 6.283; arcs += `<path d="M${n(Math.cos(a) * s * .06)} ${n(Math.sin(a) * s * .06)}L${n(Math.cos(a) * s * .115)} ${n(Math.sin(a) * s * .115)}" stroke-width="${n(s * .003)}"/>` }
-    for (let i = 0; i < 70; i++) { const x = r() * w, y = r() * h, q = s * (.0014 + r() ** 4 * .009); if (((x / w - .5) / .4) ** 2 + ((y / h - .5) / .34) ** 2 < 1) continue; stars += q > s * .005 ? `<path transform="translate(${n(x)} ${n(y)})" d="M0 ${n(-q * 2)}Q0 0 ${n(q * 2)} 0Q0 0 0 ${n(q * 2)}Q0 0 ${n(-q * 2)} 0Q0 0 0 ${n(-q * 2)}Z"/>` : `<circle cx="${n(x)}" cy="${n(y)}" r="${n(q)}" opacity=".6"/>` }
-    return { defs: GOLD + `<radialGradient id="b" cx=".5" cy=".42" r=".85"><stop offset="0" stop-color="#21356b"/><stop offset=".6" stop-color="#142248"/><stop offset="1" stop-color="#0a1230"/></radialGradient><radialGradient id="q"><stop offset=".35" stop-color="#1a2b5b" stop-opacity=".9"/><stop offset="1" stop-color="#1a2b5b" stop-opacity="0"/></radialGradient>`,
-      body: `<rect width="${w}" height="${h}" fill="url(#b)"/><g fill="#e6c983">${stars}</g><g fill="none" stroke="url(#g)" stroke-linecap="round"><g transform="translate(${w} 0)">${arcs}</g><g transform="translate(0 ${h})">${arcs}</g></g><ellipse cx="${w / 2}" cy="${h / 2}" rx="${n(w * .56)}" ry="${n(h * .46)}" fill="url(#q)"/>` }
-  },
-  // Soft grey veins and a few cracks filled with gold
-  marble(w, h, s) {
-    const r = rng(23)
-    const crack = (x: number, y: number, a: number, len: number) => { let d = `M${n(x)} ${n(y)}`; for (let i = 0; i < 16; i++) { a += (r() - .5) * .75; x += Math.cos(a) * len / 16; y += Math.sin(a) * len / 16; d += `L${n(x)} ${n(y)}` } return d }
-    const L = Math.hypot(w, h), c = [crack(-.02 * w, h * .2, -.35, L * .62), crack(w * 1.02, h * .74, 2.75, L * .6), crack(w * .18, h * .1, 1.9, L * .2), crack(w * .8, h * .86, -.5, L * .24)]
-    return { defs: GOLD + `<filter id="v" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency="${(1.5 / s).toFixed(5)} ${(3.4 / s).toFixed(5)}" numOctaves="6" seed="9"/><feColorMatrix values="0 0 0 0 .46  0 0 0 0 .45  0 0 0 0 .47  2.6 0 0 0 -1.02"/><feComponentTransfer><feFuncA type="table" tableValues="0 .1 .46 .1 .03 .12 .3 .08 0"/></feComponentTransfer></filter><radialGradient id="c"><stop offset=".3" stop-color="#fff" stop-opacity=".88"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>`,
-      body: `<rect width="${w}" height="${h}" fill="#f8f7f5"/><g transform="rotate(-28 ${w / 2} ${h / 2}) scale(1)"><rect x="${n(-L * .5)}" y="${n(-L * .5)}" width="${n(L * 2)}" height="${n(L * 2)}" filter="url(#v)"/></g><ellipse cx="${w / 2}" cy="${h / 2}" rx="${n(w * .58)}" ry="${n(h * .5)}" fill="url(#c)"/><g fill="none" stroke="url(#g)" stroke-linejoin="round" stroke-linecap="round">${c.map((d, i) => `<path d="${d}" stroke-width="${n(s * [.0085, .0085, .0035, .0035][i])}"/>`).join('')}</g>` }
-  },
-  olive(w, h, s) {
-    const c = ['#5f7550', '#7f9569', '#a3b58a', '#8a9c74', '#4b5f3f'], b = (x: number, y: number, a: number, len: number, seed: number) => `<g transform="translate(${n(x)} ${n(y)}) rotate(${a})">${branch(len, seed, c)}</g>`
-    const q = (seed: number) => b(w * 1.03, -s * .03, 148, s * .66, seed) + b(w * 1.02, -s * .02, 112, s * .62, seed + 1) + b(w * 1.02, 0, 174, s * .5, seed + 2)
-    return { defs: `<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fbfbf3"/><stop offset="1" stop-color="#e6ebd8"/></linearGradient><filter id="wash" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="${n(s * .07)}"/></filter>`,
-      body: `<rect width="${w}" height="${h}" fill="url(#b)"/><g filter="url(#wash)" fill="#bccaa3" opacity=".6"><circle cx="${w}" cy="0" r="${n(s * .34)}"/><circle cx="0" cy="${h}" r="${n(s * .36)}"/></g>${q(3)}<g transform="rotate(180 ${w / 2} ${h / 2})">${q(8)}</g>` }
-  },
-  // Silver threads that cross like woven light
-  onyx(w, h, s) {
-    let a = ''
-    const N = 46
-    for (let i = 0; i < N; i++) {
-      const u = i / (N - 1); let d = ''
-      for (let j = 0; j <= 60; j++) { const t = j / 60, x = -s * .05 + t * (w + s * .1), y = h * .84 + Math.sin(t * 5.2 + u * 2.6) * s * .19 * (1 - u * .55) + Math.sin(t * 2.3 - u * 3.4) * s * .14 + (u - .5) * s * .12; d += `${j ? 'L' : 'M'}${n(x)} ${n(y)}` }
-      a += `<path d="${d}" stroke-opacity="${n((.16 + Math.sin(u * 3.14) * .66) * 100) / 100}"/>`
-    }
-    return { defs: `<linearGradient id="sv" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#6d727c"/><stop offset=".25" stop-color="#eef0f3"/><stop offset=".5" stop-color="#868c97"/><stop offset=".75" stop-color="#ffffff"/><stop offset="1" stop-color="#7b818b"/></linearGradient><radialGradient id="b" cx=".5" cy=".3" r=".95"><stop offset="0" stop-color="#2a2d34"/><stop offset=".55" stop-color="#131419"/><stop offset="1" stop-color="#050506"/></radialGradient><radialGradient id="q"><stop offset=".45" stop-color="#15161b" stop-opacity=".88"/><stop offset="1" stop-color="#15161b" stop-opacity="0"/></radialGradient>`,
-      body: `<rect width="${w}" height="${h}" fill="url(#b)"/><g fill="none" stroke="url(#sv)" stroke-width="${n(s * .0026)}">${a}<g transform="rotate(180 ${w / 2} ${h / 2})">${a}</g></g><ellipse cx="${w / 2}" cy="${h / 2}" rx="${n(w * .52)}" ry="${n(h * .42)}" fill="url(#q)"/>` }
-  },
-  // Sun and stacked arches in warm clay
-  terracotta(w, h, s) {
-    const arch = (cx: number, base: number, R: number, H: number, c: string) => `<path fill="${c}" d="M${n(cx - R)} ${n(base)}V${n(base - H)}A${n(R)} ${n(R)} 0 0 1 ${n(cx + R)} ${n(base - H)}V${n(base)}Z"/>`
-    const set = (cx: number, base: number, R: number, H: number, cs: string[]) => cs.map((c, i) => arch(cx, base, R * (1 - i * .2), H, c)).join('')
-    let rays = ''; const sx = w * .84, sy = s * .16, sr = s * .13
-    for (let i = 0; i < 28; i++) { const a = i / 28 * 6.283; rays += `M${n(sx + Math.cos(a) * sr * 1.22)} ${n(sy + Math.sin(a) * sr * 1.22)}L${n(sx + Math.cos(a) * sr * (i % 2 ? 1.5 : 1.75))} ${n(sy + Math.sin(a) * sr * (i % 2 ? 1.5 : 1.75))}` }
-    let dots = ''; for (let i = 0; i < 5; i++) for (let j = 0; j < 5; j++) dots += `<circle cx="${n(w * .05 + i * s * .035)}" cy="${n(h * .05 + j * s * .035)}" r="${n(s * .005)}"/>`
-    return { defs: `<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fbeedd"/><stop offset="1" stop-color="#f1d6bd"/></linearGradient><filter id="p" x="0" y="0" width="100%" height="100%"><feTurbulence type="fractalNoise" baseFrequency=".8" numOctaves="2" seed="4"/><feColorMatrix values="0 0 0 0 .4  0 0 0 0 .2  0 0 0 0 .1  0 0 0 .13 0"/></filter>`,
-      body: `<rect width="${w}" height="${h}" fill="url(#b)"/><g fill="#c4683f" opacity=".7">${dots}</g><circle cx="${n(sx)}" cy="${n(sy)}" r="${n(sr)}" fill="#e39a4b"/><path d="${rays}" stroke="#e39a4b" stroke-width="${n(s * .007)}" stroke-linecap="round"/>
-      ${set(w * .5, h * 1.01, s * .3, s * .02, ['#ecc7a4', '#e4ae84', '#f3dcc2'])}${set(w * .12, h * 1.01, s * .27, s * .1, ['#b5583a', '#d98558', '#efc29b', '#8d3d28', '#f6e2cb'])}${set(w * .9, h * 1.01, s * .22, s * .03, ['#d98558', '#a64a2e', '#f0c9a4', '#c4683f'])}<rect width="${w}" height="${h}" filter="url(#p)"/>` }
-  },
-  blossom(w, h, s) {
-    const c = ['#e8a0b4', '#f4bfc9', '#d77f9b', '#f9d6d9'], g = ['#9db39a', '#b9c8b1', '#84a084']
-    const set = (k: number) => `<g transform="translate(${n(w - s * .2)} ${n(s * .2)}) rotate(136)">${branch(s * .25, k, g)}</g><g transform="translate(${n(w - s * .16)} ${n(s * .2)}) rotate(92)">${branch(s * .3, k + 1, g)}</g>${flower(w - s * .13, s * .12, s * .23, k, c)}${flower(w - s * .4, s * .05, s * .12, k + 2, c)}${flower(w - s * .03, s * .4, s * .13, k + 4, c)}`
-    return { defs: `<linearGradient id="b" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fffafa"/><stop offset="1" stop-color="#fae3e6"/></linearGradient><filter id="wash" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="${n(s * .08)}"/></filter>`,
-      body: `<rect width="${w}" height="${h}" fill="url(#b)"/><g filter="url(#wash)" opacity=".55"><circle cx="${w}" cy="0" r="${n(s * .4)}" fill="#f6c5cf"/><circle cx="0" cy="${h}" r="${n(s * .4)}" fill="#f8cdb9"/></g>${set(5)}<g transform="rotate(180 ${w / 2} ${h / 2})">${set(17)}</g>` }
-  },
-  // The old city at dusk, in layers of light
-  jerusalem(w, h, z) {
-    const s = Math.min(z, h * .95)
-    const r = rng(31)
-    const row = (base: number, H: number, c: string, light: number) => {
-      let d = `M${n(-s * .1)} ${n(h * 1.02)}V${n(base)}`, x = -s * .1, win = ''
-      while (x < w + s * .1) {
-        const bw = s * (.07 + r() * .09), t = base - H * (.25 + r() * .75), k = r()
-        d += `L${n(x)} ${n(t)}`
-        if (k < .32) d += `H${n(x + bw * .12)}A${n(bw * .38)} ${n(bw * .4)} 0 0 1 ${n(x + bw * .88)} ${n(t)}H${n(x + bw)}`
-        else if (k < .46) { const q = bw * .4, u = q / 5; d += `H${n(x + bw * .3)}V${n(t - H * .34)}`; for (let i = 0; i < 3; i++) d += `V${n(t - H * .34 - u)}H${n(x + bw * .3 + u * (i * 2 + 1))}V${n(t - H * .34)}${i < 2 ? `H${n(x + bw * .3 + u * (i * 2 + 2))}` : ''}`; d += `V${n(t)}H${n(x + bw)}` }
-        else if (k < .66) { const m = 4, u = bw / (m * 2 - 1); for (let i = 0; i < m; i++) d += `V${n(t - u * .8)}H${n(x + u * (i * 2 + 1))}V${n(t)}${i < m - 1 ? `H${n(x + u * (i * 2 + 2))}` : ''}` }
-        else d += `H${n(x + bw)}`
-        if (light) for (let i = 0; i < 3; i++) if (r() < light) { const q = s * .008, wx = x + bw * (.2 + r() * .6), wy = t + H * (.2 + r() * .7); win += `<path d="M${n(wx - q)} ${n(wy + q * 2.4)}V${n(wy)}A${n(q)} ${n(q)} 0 0 1 ${n(wx + q)} ${n(wy)}V${n(wy + q * 2.4)}Z"/>` }
-        x += bw
-      }
-      return `<path d="${d}V${n(h * 1.02)}Z" fill="${c}"/><g fill="#ffd98a" opacity=".9">${win}</g>`
-    }
-    let st = ''; for (let i = 0; i < 60; i++) st += `<circle cx="${n(r() * w)}" cy="${n(r() ** 1.5 * h * .55)}" r="${n(s * (.0012 + r() ** 3 * .0035))}" opacity="${n(.3 + r() * .7)}"/>`
-    return { defs: `<linearGradient id="b" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15183d"/><stop offset=".45" stop-color="#353772"/><stop offset=".72" stop-color="#8a5b86"/><stop offset=".88" stop-color="#e09a72"/><stop offset="1" stop-color="#f6c987"/></linearGradient><radialGradient id="m"><stop offset="0" stop-color="#ffe9bd" stop-opacity=".5"/><stop offset="1" stop-color="#ffe9bd" stop-opacity="0"/></radialGradient>`,
-      body: `<rect width="${w}" height="${h}" fill="url(#b)"/><g fill="#fff3d2">${st}</g><circle cx="${n(w * .82)}" cy="${n(s * .17)}" r="${n(s * .22)}" fill="url(#m)"/><circle cx="${n(w * .82)}" cy="${n(s * .17)}" r="${n(s * .06)}" fill="#fdeec6"/>${row(h - s * .17, s * .15, '#74507f', 0)}${row(h - s * .1, s * .13, '#46386b', .3)}${row(h - s * .035, s * .1, '#1f1f46', .55)}` }
-  },
-  // Gold fans on deep green
-  emerald(w, h, s) {
-    const R = s * .115; let fan = ''
-    for (let i = 1; i <= 5; i++) fan += `<circle r="${n(R * i / 5)}" fill="none" stroke-width="${n(R * (i === 5 ? .036 : .016))}"/>`
-    let out = ''
-    for (let y = Math.ceil(h / (R / 2)) + 2, k = 0; y >= -1; y--, k++) for (let x = -1; x <= Math.ceil(w / (R * 2)) + 1; x++) out = `<use href="#f" x="${n(x * R * 2 + (y % 2 ? R : 0))}" y="${n(y * R / 2)}"/>` + out
-    return { defs: GOLD + `<radialGradient id="b" cx=".5" cy=".45" r=".8"><stop offset="0" stop-color="#17604c"/><stop offset=".6" stop-color="#0e4335"/><stop offset="1" stop-color="#072820"/></radialGradient><g id="f"><circle r="${n(R)}" fill="#0f4637"/><g fill="none" stroke="#d3b064">${fan}</g></g><radialGradient id="k" cx=".5" cy=".5" r=".62"><stop offset=".52" stop-color="#000"/><stop offset="1" stop-color="#fff"/></radialGradient><mask id="q"><rect width="${w}" height="${h}" fill="url(#k)"/></mask>`,
-      body: `<rect width="${w}" height="${h}" fill="url(#b)"/><g mask="url(#q)" opacity=".85">${out}</g>` }
-  },
-}
-
-const cache = new Map<string, string>()
-/** The design's artwork at this size, as an address an <img> or a CSS background can show. */
-/** `k` makes the motifs smaller, for pieces that carry a lot of words. */
-export function artUrl(id: ThemeId, w: number, h: number, k = 1, piece?: Piece): string {
-  const own = ownOf(id)
-  if (own) return ownPicture(own, piece) ?? Object.values(own.files)[0]
-  const key = `${id}:${w}:${h}:${k}`
-  let url = cache.get(key)
-  if (!url) {
-    // Motifs follow the short side, so a small card and a full page both look composed
-    const size = k * Math.min(Math.min(w, h) * 1.25, Math.sqrt(w * h), ['olive', 'blossom', 'terracotta', 'onyx'].includes(id) && w > h * 1.3 ? w * .44 : id === 'olive' || id === 'blossom' ? Math.min(w, h) * 1.06 : Infinity) // branches stay clear of the words on wide pieces
-    const { defs, body } = (DRAW[id as DrawnId] ?? DRAW.midnight)(w, h, size)
-    url = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 ${w} ${h}"><defs>${defs}</defs>${body}</svg>`.replace(/\s*\n\s*/g, ''))}`
-    if (cache.size > 60) cache.clear()
-    cache.set(key, url)
-  }
-  return url
-}
+/** The address of a design's picture for a piece. `small` is the light copy, for pickers and blurred backgrounds. */
+export const artUrl = (id: ThemeId, piece: Piece, small = false) => `/designs/${id}${piece === 'bencher' || piece === 'card' ? `-${piece}` : ''}${small ? '-s' : ''}.webp`

@@ -12,10 +12,10 @@ import { useSite } from '@/lib/site'
 import { tab } from '@/lib/storage'
 import { cn } from '@/lib/utils'
 import { DesignPicture } from '@/rsvp/DesignPicture'
-import { CARD_H, CARD_W, INVITE, InviteCard, OCCASIONS, csvOf, isUuid, readInvite, titleOf, totalsOf, type Invite, type Reply, type RsvpEvent, type Status } from '@/rsvp/invite'
+import { CARD_H, CARD_W, INVITE, InviteCard, OCCASIONS, OCCASION_DESIGN, csvOf, isUuid, readInvite, titleOf, totalsOf, type Invite, type Reply, type RsvpEvent, type Status } from '@/rsvp/invite'
 import { Group, L, ResetButton, Seg, ToolLayout, makeShortLink, useToolState } from '../kit'
-import { Art, PageView, ThemePicker } from '../print/sheet'
-import { themeOf } from '../print/art'
+import { PageView, ThemePicker } from '../print/sheet'
+import { artUrl, themeFor } from '../print/art'
 
 const friendly = (m: string) => (/does not exist|schema cache|PGRST20/i.test(m) ? 'Guest replies aren’t switched on yet. Try again soon.' : /too many|limit/i.test(m) ? m : /JWT|expired/i.test(m) ? 'Your sign-in ended. Sign in again.' : 'That didn’t work. Check your connection and try again.')
 async function db() { const c = await visitorClient(); if (!c) throw new Error('This isn’t available right now.'); return c }
@@ -41,8 +41,8 @@ const api = {
 const Card = ({ i }: { i: Invite }) => i.design ? <DesignPicture id={i.design} fallback={<PageView w={CARD_W} h={CARD_H}><InviteCard i={i} /></PageView>} /> : <PageView w={CARD_W} h={CARD_H}><InviteCard i={i} /></PageView>
 /** The picture WhatsApp shows with the link. */
 const Preview = ({ i }: { i: Invite }) => (
-  <div style={{ position: 'relative', width: 1200, height: 630, overflow: 'hidden', background: themeOf(i.theme).base }}>
-    <Art id={i.theme} w={1200} h={630} piece="invitation" />
+  <div style={{ position: 'relative', width: 1200, height: 630, overflow: 'hidden', background: themeFor(i.theme, 'invitation').base }}>
+    <img src={artUrl(themeFor(i.theme, 'invitation').id, 'invitation', true)} alt="" style={{ position: 'absolute', left: -60, top: -60, width: 1320, height: 750, maxWidth: 'none', objectFit: 'cover', filter: 'blur(24px)' }} />
     <div style={{ position: 'absolute', left: i.design ? 400 : 396, top: 30, width: i.design ? 400 : 408, boxShadow: '0 30px 80px -10px rgb(0 0 0 / .6)', borderRadius: 8, overflow: 'hidden' }}>{i.design ? <Card i={i} /> : <div style={{ width: 408, height: 570, position: 'relative' }}><div style={{ transform: 'scale(.85)', transformOrigin: '0 0' }}><InviteCard i={i} /></div></div>}</div>
   </div>
 )
@@ -53,7 +53,7 @@ function Editor({ i, patch }: { i: Invite; patch: (p: Partial<Invite>) => void }
     {i.design ? <Group title="Design"><p className="text-[15px] muted">Guests see your Simcha Studio design.</p><button type="button" className="btn btn-ghost btn-sm justify-self-start" onClick={() => patch({ design: '' })}>Use a card from here</button><p className="text-[15px] muted">Colors of the page</p><ThemePicker piece="invitation" value={i.theme} onChange={(theme) => patch({ theme })} /></Group>
       : <Group title="Design"><ThemePicker piece="invitation" value={i.theme} onChange={(theme) => patch({ theme })} /></Group>}
     <Group title="The simcha">
-      <L label="Occasion"><select className="input" value={i.occasion} onChange={(e) => { const o = OCCASIONS[e.target.value]; patch({ occasion: e.target.value, lineHe: o[1], lineEn: o[2] }) }}>{Object.entries(OCCASIONS).map(([k, o]) => <option key={k} value={k}>{o[0]}</option>)}</select></L>
+      <L label="Occasion"><select className="input" value={i.occasion} onChange={(e) => { const o = OCCASIONS[e.target.value]; patch({ occasion: e.target.value, lineHe: o[1], lineEn: o[2], ...(i.theme === OCCASION_DESIGN[i.occasion] ? { theme: OCCASION_DESIGN[e.target.value] } : {}) }) }}>{Object.entries(OCCASIONS).map(([k, o]) => <option key={k} value={k}>{o[0]}</option>)}</select></L>
       <L label="Names in Hebrew"><textarea className="input he text-right" dir="rtl" rows={2} maxLength={120} value={i.he} onChange={(e) => patch({ he: e.target.value })} /></L>
       <L label="Names in English"><textarea className="input" rows={2} maxLength={120} value={i.en} onChange={(e) => patch({ en: e.target.value })} /></L>
       {!i.design && <><L label="Line above the Hebrew names"><input className="input he text-right" dir="rtl" maxLength={120} value={i.lineHe} onChange={(e) => patch({ lineHe: e.target.value })} /></L>
@@ -117,8 +117,8 @@ export default function Rsvp() {
         </>}
         controls={<Editor i={i} patch={patch} />}
       >
-        <div className="relative overflow-hidden rounded-[30px] px-5 py-10 md:py-16" style={{ background: themeOf(i.theme).base }}>
-          <div aria-hidden className="absolute inset-[-10%] opacity-80 blur-[30px]"><Art id={i.theme} w={900} h={900} piece="invitation" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /></div>
+        <div className="relative overflow-hidden rounded-[30px] px-5 py-10 md:py-16" style={{ background: themeFor(i.theme, 'invitation').base }}>
+          <div aria-hidden className="absolute inset-[-10%] opacity-80 blur-[30px]"><img src={artUrl(themeFor(i.theme, 'invitation').id, 'invitation', true)} alt="" className="h-full w-full object-cover" /></div>
           <div className="relative mx-auto w-full max-w-[400px]"><Card i={i} /></div>
         </div>
         <p className="mx-auto mt-6 max-w-[56ch] text-center text-[15px] leading-relaxed muted">Guests open a sealed envelope, see your invitation and reply in a tap. They need no account. You sign in, so only you see who’s coming.</p>

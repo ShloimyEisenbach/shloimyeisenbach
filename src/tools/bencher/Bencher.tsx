@@ -1,8 +1,8 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ExportButtons, Group, L, ResetButton, Seg, ShareLink, ToolLayout, useBusy, useToolState } from '../kit'
 import { hebrewDate } from '../hebrew'
-import { Art, PAPER, PageView, PrintTip, ThemePicker, homePaper, px, savePdf, savePicture, type Paper } from '../print/sheet'
-import { ownOf, themeFor, type Theme, type ThemeId } from '../print/art'
+import { Art, PAPER, PageView, PrintTip, ThemePicker, Words, homePaper, px, savePdf, savePicture, type Paper } from '../print/sheet'
+import { artUrl, themeFor, type Theme, type ThemeId } from '../print/art'
 import data from './text.json'
 
 type Nusach = 'ashkenaz' | 'sefard'
@@ -23,9 +23,13 @@ const OCCASIONS: Record<string, [string, string, string]> = {
   kiddush: ['Kiddush', 'לזכרון שמחת הקידוש להולדת', 'In honor of the birth of'],
   other: ['Another simcha', 'לזכרון השמחה של', 'In honor of'],
 }
+/** The design that goes with each occasion. */
+const DESIGN: Record<string, ThemeId> = { wedding: 'wedding-navy', sheva: 'sheva-brachos', vort: 'vort', bar: 'bar-mitzvah', bris: 'bris', kiddush: 'baby-girl', other: 'wedding-marble' }
+/** Flowers and fabric meet at the fold as one arch. Pictures of things would join into odd shapes there, so those repeat instead. */
+const MIRROR = new Set(['wedding-roses', 'wedding-marble', 'wedding-navy', 'bas-mitzvah', 'baby-girl', 'teal-silk', 'black-platinum'])
 const soon = () => { const d = new Date(); d.setDate(d.getDate() + 63 - d.getDay()); return d.toISOString().slice(0, 10) }
 const DEFAULTS: Cfg = {
-  theme: 'midnight', nusach: 'ashkenaz', paper: homePaper(), occasion: 'wedding',
+  theme: 'wedding-navy', nusach: 'ashkenaz', paper: homePaper(), occasion: 'wedding',
   he: 'דוד ושרה', en: 'David & Sarah', heLine: OCCASIONS.wedding[1], enLine: OCCASIONS.wedding[2], date: soon(), afterSunset: false, place: '',
   sheva: true, nissim: false, weekday: true, initials: '',
 }
@@ -77,12 +81,12 @@ const nameSize = (s: string, w: number, max: number) => { const long = Math.max(
 
 function Cover({ c, th, w, h }: { c: Cfg; th: Theme; w: number; h: number }) {
   const d = hebrewDate(c.date, c.afterSunset), g = c.date ? new Date(c.date + 'T12:00').toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' }) : ''
-  const inner = w - 72
+  const at = th.areas.bencher!, inner = at[2] * w
   return (
     <div style={{ position: 'relative', width: w, height: h, overflow: 'hidden', color: th.ink, textAlign: 'center' }}>
-      <Art id={th.id} w={w} h={h} piece="bencher" />
-      <div style={{ position: 'absolute', inset: 0, padding: '0 36px', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', paddingBottom: h * .02 }}>
-        <div dir="rtl" style={{ fontFamily: th.he, fontSize: 40, lineHeight: 1.05, color: th.gold }}>ברכת המזון</div>
+      <Art id={th.id} piece="bencher" w={w} h={h} />
+      <Words at={at} w={w} h={h}>
+        <div dir="rtl" style={{ fontFamily: th.he, fontSize: 38, lineHeight: 1.05, color: th.gold }}>ברכת המזון</div>
         <div style={{ width: 46, height: 1.5, background: th.gold, margin: '20px 0 22px' }} />
         {c.heLine && c.he && <div dir="rtl" style={{ fontFamily: th.he, fontSize: 15.5, lineHeight: 1.35, opacity: .92 }}>{c.heLine}</div>}
         {c.he && <div dir="rtl" style={{ fontFamily: th.he, fontSize: nameSize(c.he, inner, 58), lineHeight: 1.12, whiteSpace: 'pre-line', margin: '6px 0 0' }}>{c.he}</div>}
@@ -93,7 +97,7 @@ function Cover({ c, th, w, h }: { c: Cfg; th: Theme; w: number; h: number }) {
           {g && <div style={{ fontFamily: th.en }}>{g}</div>}
           {c.place && <div dir="auto" style={{ fontFamily: th.en }}>{c.place}</div>}
         </div>
-      </div>
+      </Words>
     </div>
   )
 }
@@ -101,7 +105,6 @@ function Cover({ c, th, w, h }: { c: Cfg; th: Theme; w: number; h: number }) {
 export default function Bencher() {
   const { state: c, set, patch, reset } = useToolState<Cfg>('bencher', DEFAULTS, { fromHash: true })
   const th = themeFor(c.theme, 'bencher'), P = PAPER[c.paper], W = px(P.h), H = px(P.w), pw = Math.floor(W / 3)
-  const back = ownOf(th.id)?.files['bencher-back']
   const outer = useRef<HTMLDivElement>(null), inner = useRef<HTMLDivElement>(null)
   const { busy, run } = useBusy()
   const [size, setSize] = useState({ pt: 10, fits: true })
@@ -118,13 +121,13 @@ export default function Bencher() {
       actions={<>
         <button className="btn btn-primary btn-sm" disabled={busy || !size.fits} onClick={() => run(() => savePdf([outer.current, inner.current], name, { dpi: 400, subject }))}>{busy ? 'Preparing…' : 'Download PDF to print'}</button>
         <ExportButtons busy={busy} onPng={() => run(() => savePicture(outer.current, name))} />
-        <ShareLink path="/tools/bencher" data={c} title={`Bencher: ${c.en || c.he}`} label="Share" preview={<div style={{ width: 1200, height: 630, position: 'relative', background: th.base }}><Art id={th.id} w={1200} h={630} piece="bencher" /><div style={{ position: 'absolute', left: 465, top: -12, transform: 'scale(.8)', transformOrigin: '0 0', boxShadow: '0 30px 80px -20px rgb(0 0 0 / .6)' }}><Cover c={c} th={th} w={340} h={816} /></div></div>} />
+        <ShareLink path="/tools/bencher" data={c} title={`Bencher: ${c.en || c.he}`} label="Share" preview={<div style={{ width: 1200, height: 630, position: 'relative', background: th.base }}><img src={artUrl(th.id, 'invitation', true)} alt="" style={{ position: 'absolute', left: -60, top: -60, width: 1320, height: 750, maxWidth: 'none', objectFit: 'cover', filter: 'blur(24px)' }} /><div style={{ position: 'absolute', left: 465, top: -12, transform: 'scale(.8)', transformOrigin: '0 0', boxShadow: '0 30px 80px -20px rgb(0 0 0 / .6)' }}><Cover c={c} th={th} w={340} h={816} /></div></div>} />
         <ResetButton onReset={reset} />
       </>}
       controls={<>
         <Group title="Design"><ThemePicker piece="bencher" value={th.id} onChange={(v) => set('theme', v)} /></Group>
         <Group title="The simcha">
-          <L label="Occasion"><select className="input" value={c.occasion} onChange={(e) => { const o = OCCASIONS[e.target.value]; patch({ occasion: e.target.value, heLine: o[1], enLine: o[2], sheva: ['wedding', 'sheva'].includes(e.target.value) }) }}>{Object.entries(OCCASIONS).map(([k, o]) => <option key={k} value={k}>{o[0]}</option>)}</select></L>
+          <L label="Occasion"><select className="input" value={c.occasion} onChange={(e) => { const o = OCCASIONS[e.target.value]; patch({ occasion: e.target.value, heLine: o[1], enLine: o[2], sheva: ['wedding', 'sheva'].includes(e.target.value), ...(c.theme === DESIGN[c.occasion] ? { theme: DESIGN[e.target.value] } : {}) }) }}>{Object.entries(OCCASIONS).map(([k, o]) => <option key={k} value={k}>{o[0]}</option>)}</select></L>
           <L label="Names in Hebrew"><textarea className="input he text-right" dir="rtl" rows={2} value={c.he} onChange={(e) => set('he', e.target.value)} /></L>
           <L label="Names in English"><textarea className="input" rows={2} value={c.en} onChange={(e) => set('en', e.target.value)} /></L>
           <L label="Line above the Hebrew names"><input className="input he text-right" dir="rtl" value={c.heLine} onChange={(e) => set('heLine', e.target.value)} /></L>
@@ -147,7 +150,7 @@ export default function Bencher() {
         <PageView w={W} h={H} pageRef={outer} label="Outside: the cover is on the left">
           <div style={{ position: 'absolute', left: 0, top: 0 }}><Cover c={c} th={th} w={pw} h={H} /></div>
           {/* The back: quiet, so the cover stands out */}
-          <div style={{ position: 'absolute', left: pw, top: 0, width: pw, height: H, transform: back ? undefined : 'scaleX(-1)' }}><Art id={th.id} w={pw} h={H} piece={back ? 'bencher-back' : 'bencher'} /></div>
+          <div style={{ position: 'absolute', left: pw, top: 0, width: pw, height: H, transform: MIRROR.has(th.id) ? 'scaleX(-1)' : undefined }}><Art id={th.id} piece="bencher" w={pw} h={H} /></div>
           <div style={{ position: 'absolute', left: pw, top: 0, width: pw, height: H, display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', color: th.ink, textAlign: 'center' }}>
             {c.initials && <div dir="auto" style={{ fontFamily: th.en, fontSize: 54, lineHeight: 1, color: th.gold }}>{c.initials}</div>}
             <div style={{ position: 'absolute', bottom: 22, fontFamily: 'Inter Variable, sans-serif', fontSize: 7.5, letterSpacing: '.04em', opacity: .75, padding: '3px 8px', borderRadius: 4, background: `${th.base}cc` }}>Made free at shloimyeisenbach.com</div>
