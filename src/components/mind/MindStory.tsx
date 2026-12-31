@@ -24,7 +24,7 @@ const HOLD = 0.14
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 /** Scroll position to story position: a pause at each stop, movement in between. */
 const story = (q: number) => { const i = Math.min(3, Math.floor(q)); return i + clamp((q - i - HOLD) / (1 - 2 * HOLD)) }
-const wordsTop = (el: HTMLElement) => el.querySelector<HTMLElement>('.mind-stop-0 .mind-words')!.offsetTop
+const wordsTop = (el: HTMLElement) => [0, 4].map((i) => el.querySelector<HTMLElement>(`.mind-stop-${i} .mind-words`)!.offsetTop)
 const isPhone = () => innerWidth < 1024 && innerWidth < innerHeight * 1.15
 
 /**
@@ -47,7 +47,7 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
 
   // On a phone the still picture stands exactly where the 3D head will be
   useLayoutEffect(() => {
-    const place = () => { const el = root.current!, f = phoneFit(el.clientWidth, wordsTop(el)); el.style.setProperty('--unit', `${f.unit}px`); el.style.setProperty('--middle', `${f.middle}px`) }
+    const place = () => { const el = root.current!, f = phoneFit(el.clientWidth, wordsTop(el)[0]); el.style.setProperty('--unit', `${f.unit}px`); el.style.setProperty('--middle', `${f.middle}px`) }
     place(); addEventListener('resize', place); document.fonts?.ready.then(() => root.current && place())
     return () => removeEventListener('resize', place)
   }, [hero.headline, hero.subtitle, hero.description])
@@ -131,7 +131,7 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
       <Stop i={0}>
         <h1 aria-label={hero.headline} className="mind-name">{lines.map((l, i) => <span key={i} aria-hidden className="lg:block">{l}{i < lines.length - 1 && ' '}</span>)}</h1>
         <p className="mind-sub">{hero.subtitle}</p>
-        <p className="mind-text">{hero.description}</p>
+        <p className="mind-text max-lg:hidden">{hero.description}</p>
         <div className="mind-links">
           {hero.primary.label && <GoTo url={hero.primary.url} className="btn btn-primary btn-lg">{hero.primary.label}</GoTo>}
           {hero.secondary.label && <GoTo url={hero.secondary.url} className="more group max-sm:hidden">{hero.secondary.label}<IconArrow className="transition-transform duration-300 group-hover:translate-x-1" /></GoTo>}

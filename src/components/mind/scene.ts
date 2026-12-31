@@ -39,14 +39,14 @@ export async function createMind(o: MindOptions) {
   const scene = new T.Scene(), tone = new T.Color(ROOM.dark[0]), fog = new T.Fog('#000', 11.5, 19), cam = new T.PerspectiveCamera(45, 1, .05, 160)
   scene.background = tone; scene.fog = fog; scene.environment = studio(renderer)
   const sun = new T.DirectionalLight('#ffffff', 1.6); sun.position.set(-4, 6, 8); scene.add(sun, new T.HemisphereLight('#dfe6ff', '#20222a', .5))
-  let BG = ROOM[o.dark ? 'dark' : 'light'].map((c) => new T.Color(c)), W = 1, H = 1, words = 1, at = 0
+  let BG = ROOM[o.dark ? 'dark' : 'light'].map((c) => new T.Color(c)), W = 1, H = 1, words = [1, 1], at = 0
   const r = rng(21)
   const hc = new T.CatmullRomCurve3(PROFILE.map((p) => new T.Vector3(p[0], p[1], 0)), false, 'centripetal'), poly = hc.getSpacedPoints(160)
   const headM = mats.ch.clone(), head = new T.Mesh(new T.TubeGeometry(hc, 420, .085, 16), headM); for (const p of [poly[0], poly[160]]) { const b = new T.Mesh(new T.SphereGeometry(.085, 16, 12), headM); b.position.copy(p); head.add(b) } scene.add(head)
   const inside = (x: number, y: number) => { let k = false; for (let i = 0, j = 160; i <= 160; j = i++) { const a = poly[i], b = poly[j]; if (a.y > y !== b.y > y && x < (b.x - a.x) * (y - a.y) / (b.y - a.y) + a.x) k = !k } return k }
   const edge = (x: number, y: number) => Math.sqrt(Math.min(...poly.map(p => (p.x - x) ** 2 + (p.y - y) ** 2)))
   /* ---- the notes ---- */
-  // a phone gets far fewer notes, and none in the neck, where the words are
+  // a phone gets far fewer notes, all of them up in the mind and none behind the menu or the words
   const N = phone ? 84 : 680, SZ = phone ? .5 : .44, FLOOR = phone ? -1.05 : -2.6, { mesh, write } = noteMesh(N); scene.add(mesh)
   const e3 = new T.Euler(), Q = (x: number, y: number, z: number) => new T.Quaternion().setFromEuler(e3.set(x, y, z)), V = (x = 0, y = 0, z = 0) => new T.Vector3(x, y, z), notes: Note[] = [], ph = phone ? .78 : 1, CARD = phone ? 2.65 : 2.75
   // tidy places
@@ -62,7 +62,7 @@ export async function createMind(o: MindOptions) {
     // where it goes, and at which scroll it is done with
     let gone = 5, scale = [1, 1, 1, 1, 1], exit: Note['exit'] = null
     if (role === 'tool') { P.push(grid(i), V(grid(i).x, grid(i).y - 9, 2)); O.push(Q(0, 0, 0), Q(2, 1, 1)); gone = 1; scale[1] = 2.35 * ph }
-    else if (role === 'card') { const c = i - GR; P.push(V((c - 2) * 1.05, -3.2, -3.4), fan(c), V(fan(c).x, 8, 2)); O.push(Q(0, 0, 0), Q(0, 3.1416, (c - 2) * -.13), Q(2, 2, 1)); gone = 2; scale[2] = CARD / .81 }
+    else if (role === 'card') { const c = i - GR; P.push(V((c - 2) * 1.05, phone ? -8 : -3.2, -3.4), fan(c), V(fan(c).x, 8, 2)); O.push(Q(0, 0, 0), Q(0, 3.1416, (c - 2) * -.13), Q(2, 2, 1)); gone = 2; scale[2] = CARD / .81 }
     else if (role === 'film') { const c = i - GR - 5, u = (c + .5) / FR, p = fc.getPointAt(u); P.push(wall(c, FR, 13, .72, -4.6, 0).add(V(0, 3.4, 0)), wall(c, FR, 13, .62, -4.6, 0).add(V(0, 2.9, 0)), p.clone()); O.push(Q(0, 0, 0), Q(0, 0, 0), Q(0, Math.atan2(p.x, p.z), 0)); gone = 3; scale[3] = 1.7 * ph }
     else if (k < last) { const w = wall(k, last, phone ? 8 : 12, .66, -5.6, 0); P.push(wall(k, last, phone ? 9 : 14, .8, -5.2, .22), w, V(0, 0, -7), V(0, 0, -7)); O.push(Q((r() - .5) * .2, (r() - .5) * .2, (r() - .5) * .3), Q(0, 0, 0), Q(0, 0, 0)); gone = 2; exit = 'stack' }
     else if (k < tidy) { P.push(wall(k, tidy, phone ? 11 : 19, .74, -4.4 - r() * 1.4, .55)); O.push(Q((r() - .5) * .5, (r() - .5) * .5, (r() - .5) * .8)); gone = 1; exit = 'drop' }
@@ -124,17 +124,17 @@ export async function createMind(o: MindOptions) {
     cam.setViewOffset(W, H, phone ? 0 : -.21 * rest * W, phone ? lerp(rise(i), rise(i + 1), k) * rest : 0, W, H)
   }
   /** How much of the scene fits in the picture's height at each stop: small numbers mean a big object. */
-  const WIDE = [4.55, 3.55, 3.85, 3.45, 4.2], LOW = [8.2, 6.2, 5.6, 6.2, 7.2], DESK = [6.5, 5, 5.7, 5.4, 6.1]
-  const rise = (i: number) => i ? Math.min(.17 * H, i === 4 ? 100 : 68) : H / 2 - phoneFit(W, words).middle
-  const frame = (i: number) => phone && !i ? H / phoneFit(W, words).unit : phone ? Math.max(WIDE[i] * H / W, LOW[i]) : Math.max(DESK[i], DESK[i] * 1.45 * H / W)
+  const WIDE = [4.55, 3.55, 3.85, 3.45, 4.2], LOW = [8.2, 6.2, 5.6, 7, 7.2], DESK = [6.5, 5, 5.7, 5.4, 6.1]
+  const rise = (i: number) => i % 4 ? Math.min(.17 * H, 68) : H / 2 - phoneFit(W, words[i / 4]).middle
+  const frame = (i: number) => phone && i % 4 === 0 ? H / phoneFit(W, words[i / 4]).unit : phone ? Math.max(WIDE[i] * H / W, LOW[i]) : Math.max(DESK[i], DESK[i] * 1.45 * H / W)
   const v = V(), near = (g: T.Object3D, x: number, y: number) => { g.getWorldPosition(v).project(cam); return Math.hypot((v.x + 1) / 2 * W - x, (1 - v.y) / 2 * H - y) }
   // The graphics driver prepares the materials in the background, so the page stays responsive
   await renderer.compileAsync(scene, cam)
   return {
     total: N,
     draw(s: number, t: number, mx: number, my: number) { at = s; pose(s, t, mx, my); renderer.render(scene, cam) },
-    /** wordsTop: how far down the first words start */
-    size(w: number, h: number, dpr: number, wordsTop: number) { W = w; H = h; words = wordsTop; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false) },
+    /** wordsTop: how far down the first and the last words start */
+    size(w: number, h: number, dpr: number, wordsTop: number[]) { W = w; H = h; words = wordsTop; renderer.setPixelRatio(dpr); renderer.setSize(w, h, false) },
     setDark(dark: boolean) { BG = ROOM[dark ? 'dark' : 'light'].map((c) => new T.Color(c)) },
     /** What is under this point of the picture, when the story is standing at a stop. */
     pick(x: number, y: number): Hit | null {
