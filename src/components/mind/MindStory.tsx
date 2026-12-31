@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import deskPoster from '@/assets/mind/poster-desk.webp'
 import phonePoster from '@/assets/mind/poster-phone.webp'
@@ -13,6 +13,7 @@ import { GoTo } from '../Hero'
 import { coverOf } from '../home/media'
 import { IconArrow } from '../Icons'
 import { untilSwept } from '../Shell'
+import { phoneFit } from './fit'
 import { sharpness } from './Opening'
 import type { Hit, Mind } from './scene'
 
@@ -23,6 +24,7 @@ const HOLD = 0.14
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x))
 /** Scroll position to story position: a pause at each stop, movement in between. */
 const story = (q: number) => { const i = Math.min(3, Math.floor(q)); return i + clamp((q - i - HOLD) / (1 - 2 * HOLD)) }
+const wordsTop = (el: HTMLElement) => [0, 4].map((i) => el.querySelector<HTMLElement>(`.mind-stop-${i} .mind-words`)!.offsetTop)
 const isPhone = () => innerWidth < 1024 && innerWidth < innerHeight * 1.15
 
 /**
@@ -43,6 +45,13 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
 
   useEffect(() => { const f = () => setPhone(isPhone()); addEventListener('resize', f); return () => removeEventListener('resize', f) }, [])
 
+  // On a phone the still picture stands exactly where the 3D head will be
+  useLayoutEffect(() => {
+    const place = () => { const el = root.current!, f = phoneFit(el.clientWidth, wordsTop(el)[0]); el.style.setProperty('--unit', `${f.unit}px`); el.style.setProperty('--middle', `${f.middle}px`) }
+    place(); addEventListener('resize', place); document.fonts?.ready.then(() => root.current && place())
+    return () => removeEventListener('resize', place)
+  }, [hero.headline, hero.subtitle, hero.description])
+
   useEffect(() => {
     const el = root.current!, cv = canvas.current!, stage = cv.parentElement!, stops = [...el.querySelectorAll<HTMLElement>('.mind-stop')], head = document.querySelector<HTMLElement>('.site-head')
     const html = document.documentElement, dark = () => html.dataset.theme !== 'light'
@@ -58,7 +67,7 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
       if (head) { const over = r.bottom > 60; head.toggleAttribute('data-over', over); if (over && night && !dark()) head.dataset.theme = 'dark'; else delete head.dataset.theme }
       if (count.current && mind) { const n = left(mind.total, s); if (n !== shown) { shown = n; count.current.innerHTML = `<b>${n}</b> ${n === 1 ? 'thing' : 'things'} on my mind` } }
     }
-    const size = () => mind?.size(stage.clientWidth, stage.clientHeight, dpr)
+    const size = () => mind?.size(stage.clientWidth, stage.clientHeight, dpr, wordsTop(el))
     const frame = (now: number) => {
       raf = 0; if (!mind || !seen || document.hidden) { last = 0; return }
       raf = requestAnimationFrame(frame)
@@ -122,7 +131,7 @@ export function MindStory({ about, onFail }: { about?: LayoutSection; onFail: ()
       <Stop i={0}>
         <h1 aria-label={hero.headline} className="mind-name">{lines.map((l, i) => <span key={i} aria-hidden className="lg:block">{l}{i < lines.length - 1 && ' '}</span>)}</h1>
         <p className="mind-sub">{hero.subtitle}</p>
-        <p className="mind-text">{hero.description}</p>
+        <p className="mind-text max-lg:hidden">{hero.description}</p>
         <div className="mind-links">
           {hero.primary.label && <GoTo url={hero.primary.url} className="btn btn-primary btn-lg">{hero.primary.label}</GoTo>}
           {hero.secondary.label && <GoTo url={hero.secondary.url} className="more group max-sm:hidden">{hero.secondary.label}<IconArrow className="transition-transform duration-300 group-hover:translate-x-1" /></GoTo>}
