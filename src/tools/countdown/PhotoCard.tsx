@@ -2,12 +2,13 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { cn } from '@/lib/utils'
 import { addressLine } from '@/lib/places'
 import { QrImage } from '@/components/Qr'
-import { fontFamily, hasHebrew, HEBREW_FONT } from '../fonts'
+import { fontFamily, hasHebrew } from '../fonts'
+import { hebrewFont } from './hebrewFonts'
 import { headingColor, textBox, type Background } from './backgrounds'
 import { dateText, doneText, isRtl, LABELS, type CountLang } from './labels'
 
 export interface PhotoCardProps {
-  c: { title: string; names: string; hebrew: string; message: string; date: string; time: string; tz: string; fg: string; accent: string; font: string; labels: CountLang; showSeconds: boolean; address: string }
+  c: { title: string; names: string; hebrew: string; message: string; date: string; time: string; tz: string; fg: string; accent: string; font: string; heFont: string; labels: CountLang; showSeconds: boolean; address: string }
   photo: Background
   parts: { days: number; hours: number; minutes: number; seconds: number; done: boolean }
   big?: boolean
@@ -48,7 +49,7 @@ export function PhotoCard({ c, photo, parts, big, qrUrl, children }: PhotoCardPr
   }
   const latest = useRef(fit); latest.current = fit
 
-  const text = [photo.id, c.title, c.names, c.hebrew, c.message, c.date, c.time, c.tz, c.font, c.labels, c.showSeconds, c.address, parts.done, String(parts.days).length, big, qrUrl, !!children].join('|')
+  const text = [photo.id, c.title, c.names, c.hebrew, c.message, c.date, c.time, c.tz, c.font, c.heFont, c.labels, c.showSeconds, c.address, parts.done, String(parts.days).length, big, qrUrl, !!children].join('|')
   useLayoutEffect(() => { latest.current() }, [text])
   useLayoutEffect(() => {
     const o = new ResizeObserver(() => latest.current())
@@ -61,9 +62,13 @@ export function PhotoCard({ c, photo, parts, big, qrUrl, children }: PhotoCardPr
   }, [])
 
   const rtl = isRtl(c.labels), dir = rtl ? 'rtl' : 'ltr'
-  // Hebrew letters come from the Hebrew font when the chosen one has none
-  const [first, ...rest] = fontFamily(c.font).split(', ')
-  const ff = [first, HEBREW_FONT, ...rest].join(', ')
+  const he = hebrewFont(c.heFont)
+  // English letters in the chosen font, Hebrew letters beside them in the Hebrew one
+  const [first] = fontFamily(c.font).split(', ')
+  const ff = `${first}, ${he.text}`
+  // Whole Hebrew lines use only the Hebrew font, upright: slanted or widely spaced Hebrew letters look broken
+  const line = (t: string, show = false) => (hasHebrew(t) ? { fontFamily: show ? he.show : he.text, fontStyle: 'normal' } : undefined)
+  const heNames = hasHebrew(c.names)
   const digits = photo.digitFont === 'sans-serif' ? '"Inter Variable", system-ui, sans-serif' : ff
   const head = headingColor(photo, c.fg, c.accent)
   const units = [parts.days, parts.hours, parts.minutes, ...(c.showSeconds ? [parts.seconds] : [])]
@@ -79,26 +84,26 @@ export function PhotoCard({ c, photo, parts, big, qrUrl, children }: PhotoCardPr
         </>}
         <div ref={area} data-area className="absolute flex items-center justify-center">
           <div ref={words} data-words className="w-full leading-[1.3]">
-            {c.hebrew && <div dir="rtl" style={{ fontFamily: HEBREW_FONT, color: head, fontSize: '1.05em' }}>{c.hebrew}</div>}
-            {c.title && <div dir="auto" className={cn('text-balance font-medium', !hasHebrew(c.title) && 'tracking-[0.14em]')} style={{ color: head, fontSize: small }}>{c.title.toUpperCase()}</div>}
-            {c.names && <div dir="auto" className="text-balance leading-[1.12]" style={{ fontSize: `${(c.font === 'script' ? 3 : 2.5) * (c.names.length > 28 ? 0.72 : 1)}em`, marginTop: '.12em' }}>{c.names}</div>}
+            {c.hebrew && <div dir="rtl" style={{ fontFamily: he.show, color: head, fontSize: `${1.3 * he.size}em`, lineHeight: 1.25 }}>{c.hebrew}</div>}
+            {c.title && <div dir="auto" className={cn('text-balance font-medium', !hasHebrew(c.title) && 'tracking-[0.14em]')} style={{ color: head, fontSize: hasHebrew(c.title) ? '1.1em' : small, ...line(c.title) }}>{c.title.toUpperCase()}</div>}
+            {c.names && <div dir="auto" className="text-balance leading-[1.12]" style={{ ...line(c.names, true), fontSize: `${(heNames ? 2.8 * he.size : c.font === 'script' ? 3 : 2.5) * (c.names.length > 28 ? 0.72 : 1)}em`, marginTop: '.12em' }}>{c.names}</div>}
             <div aria-hidden className="mx-auto h-px" style={{ width: '4em', background: c.accent, marginBlock: '.7em' }} />
             {parts.done ? (
-              <div dir={dir} className="leading-[1.15]" style={{ fontSize: '2.3em', marginBlock: '.35em' }}>{doneText(c.labels)}</div>
+              <div dir={dir} className="leading-[1.15]" style={{ ...line(doneText(c.labels), true), fontSize: '2.3em', marginBlock: '.35em' }}>{doneText(c.labels)}</div>
             ) : <>
               <p className="sr-only">{`${parts.days} days, ${parts.hours} hours and ${parts.minutes} minutes to go`}</p>
               <div aria-hidden dir={dir} data-units className="flex justify-center" style={{ gap: '1em' }}>
                 {units.map((n, i) => (
                   <div key={i} style={{ minWidth: '3.4em' }}>
                     <div className="font-semibold leading-none tabular-nums tracking-[-0.02em]" style={{ fontFamily: digits, fontSize: '2.7em' }}>{String(n).padStart(i === 0 ? 1 : 2, '0')}</div>
-                    <div className={rtl ? '' : 'tracking-[0.06em]'} style={{ fontFamily: rtl ? HEBREW_FONT : digits, fontSize: rtl ? 'max(12px, .85em)' : 'max(10px, .68em)', marginTop: '.45em' }}>{rtl ? LABELS[c.labels][i] : LABELS.en[i].toUpperCase()}</div>
+                    <div className={rtl ? '' : 'tracking-[0.06em]'} style={{ fontFamily: rtl ? he.text : digits, fontSize: rtl ? 'max(13px, .95em)' : 'max(10px, .68em)', marginTop: '.45em' }}>{rtl ? LABELS[c.labels][i] : LABELS.en[i].toUpperCase()}</div>
                   </div>
                 ))}
               </div>
             </>}
-            {c.message && <div dir="auto" className="text-balance italic" style={{ marginTop: '.8em', fontSize: '1.05em' }}>{c.message}</div>}
-            <div dir={dir} style={{ fontSize: small, marginTop: c.message ? '.3em' : '.9em' }}>{dateText(c, c.labels)}</div>
-            {addressLine(c.address) && <div dir="auto" className="font-medium [overflow-wrap:anywhere]" style={{ fontSize: small, marginTop: '.3em' }}>{addressLine(c.address)}</div>}
+            {c.message && <div dir="auto" className="text-balance italic" style={{ marginTop: '.8em', fontSize: hasHebrew(c.message) ? '1.2em' : '1.05em', ...line(c.message) }}>{c.message}</div>}
+            <div dir={dir} style={{ fontSize: rtl ? 'max(12px, .95em)' : small, ...(rtl ? { fontFamily: he.text } : {}), marginTop: c.message ? '.3em' : '.9em' }}>{dateText(c, c.labels)}</div>
+            {addressLine(c.address) && <div dir="auto" className="font-medium [overflow-wrap:anywhere]" style={{ fontSize: hasHebrew(c.address) ? 'max(12px, .95em)' : small, ...line(c.address), marginTop: '.3em' }}>{addressLine(c.address)}</div>}
             {children}
             {qrUrl && <div className="mt-3 flex justify-center"><QrImage text={qrUrl} size={84} className="rounded-md bg-white p-1" /></div>}
           </div>

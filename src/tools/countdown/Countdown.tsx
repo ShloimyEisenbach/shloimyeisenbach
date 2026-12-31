@@ -2,7 +2,8 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'motion/react'
 import '../fonts'
-import { FONTS, fontFamily, HEBREW_FONT } from '../fonts'
+import { FONTS, fontFamily, hasHebrew } from '../fonts'
+import { hebrewFont, HEBREW_FONTS } from './hebrewFonts'
 import { CopySettings, ExportButtons, FullscreenButton, Group, L, ResetButton, Seg, ShareLink, TemplatePicker, ToolLayout, useBusy, useFullscreen, useToolState } from '../kit'
 import { diffParts, localTz, TIMEZONES, zonedToUtc } from '../time'
 import { BACKGROUNDS, BACKGROUND_GROUPS, backgroundFor, findBackground, type Background, type BackgroundGroup } from './backgrounds'
@@ -42,7 +43,7 @@ interface Cfg {
   event: EventKey; title: string; names: string; hebrew: string; message: string
   date: string; time: string; tz: string
   address: string; waze: string; maps: string
-  theme: ThemeKey; bg: string; fg: string; accent: string; font: string
+  theme: ThemeKey; bg: string; fg: string; accent: string; font: string; heFont: string
   labels: CountLang; showSeconds: boolean; showQr: boolean
   /** Photo background id, or '' for the plain color styles. `picked`: its maker chose the look, so the event type no longer changes it. */
   photo: string; picked: boolean
@@ -52,11 +53,11 @@ const inMonths = (n: number) => { const d = new Date(); d.setMonth(d.getMonth() 
 /** Everything a photo background sets. A title font someone chose themselves stays. */
 const photoLook = (b: Background, font: string) => ({ photo: b.id, bg: b.fallback, fg: b.textColor, accent: b.accentColor, font: ['playfair', 'inter'].includes(font) ? (b.titleFont === 'serif' ? 'playfair' : 'inter') : font })
 
-const DEFAULTS: Cfg = { event: 'wedding', title: 'Our Wedding', names: 'Sarah & David', hebrew: 'בשעה טובה ומוצלחת', message: 'We can’t wait to celebrate with you', date: inMonths(3), time: '18:30', tz: localTz(), address: '', waze: '', maps: '', theme: 'ivory', ...photoLook(backgroundFor('wedding'), 'playfair'), labels: 'en', showSeconds: true, showQr: false, picked: false }
+const DEFAULTS: Cfg = { event: 'wedding', title: 'Our Wedding', names: 'Sarah & David', hebrew: 'בשעה טובה ומוצלחת', message: 'We can’t wait to celebrate with you', date: inMonths(3), time: '18:30', tz: localTz(), address: '', waze: '', maps: '', theme: 'ivory', ...photoLook(backgroundFor('wedding'), 'playfair'), heFont: 'keter', labels: 'en', showSeconds: true, showQr: false, picked: false }
 function pick(t: ThemeKey) { const x = COUNTDOWN_THEMES[t]; return { bg: x.bg, fg: x.fg, accent: x.accent } }
 
 /** Countdowns made before the photo backgrounds keep the look they had. */
-const upgrade = (s: Partial<Cfg>): Partial<Cfg> => ('photo' in s ? s : { photo: '', picked: true, ...pick(s.theme && s.theme in COUNTDOWN_THEMES ? s.theme : 'ivory'), ...s })
+const upgrade = (s: Partial<Cfg>): Partial<Cfg> => ('photo' in s ? s : { photo: '', heFont: 'frank', picked: true, ...pick(s.theme && s.theme in COUNTDOWN_THEMES ? s.theme : 'ivory'), ...s })
 
 function useNow(active = true) {
   const [now, setNow] = useState(Date.now())
@@ -85,16 +86,17 @@ export function CountdownCard({ c, now, big, qrUrl, live }: { c: Cfg; now: numbe
   const theme = COUNTDOWN_THEMES[c.theme] || COUNTDOWN_THEMES.ivory
   const units = [p.days, p.hours, p.minutes, ...(c.showSeconds ? [p.seconds] : [])]
   const when = dateText(c, c.labels)
-  const ff = fontFamily(c.font)
+  const ff = fontFamily(c.font), he = hebrewFont(c.heFont)
+  const heLine = (t: string, show = false) => (hasHebrew(t) && c.heFont !== 'frank' ? { fontFamily: show ? he.show : he.text, fontStyle: 'normal' } : undefined)
   return (
     <div className={cn('relative flex flex-col items-center justify-center overflow-clip text-center [container-type:inline-size]', big ? 'h-full w-full px-6' : 'aspect-[4/5] w-full rounded-[28px] px-9 py-12 sm:aspect-[16/11]')} style={{ background: c.bg, color: c.fg, fontFamily: ff }}>
       {theme.pattern === 'frame' && <div aria-hidden className="pointer-events-none absolute inset-4 rounded-[18px] border sm:inset-6" style={{ borderColor: c.accent + '88' }}><div className="absolute inset-2 rounded-[12px] border" style={{ borderColor: c.accent + '44' }} /></div>}
       {theme.pattern === 'arch' && <div aria-hidden className="pointer-events-none absolute left-1/2 top-[6%] h-[88%] w-[78%] -translate-x-1/2 rounded-t-full border" style={{ borderColor: c.accent + '99' }} />}
       {theme.pattern === 'rings' && <div aria-hidden className="pointer-events-none absolute inset-0" style={{ background: `radial-gradient(circle at 50% 120%, ${c.accent}33, transparent 60%)` }}><div className="absolute left-1/2 top-1/2 aspect-square w-[120%] -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ borderColor: c.accent + '22' }} /><div className="absolute left-1/2 top-1/2 aspect-square w-[85%] -translate-x-1/2 -translate-y-1/2 rounded-full border" style={{ borderColor: c.accent + '33' }} /></div>}
       <div className="relative">
-        {c.hebrew && <div className="he mb-2 text-[clamp(.9rem,2cqw,1.2rem)]" dir="rtl" style={{ fontFamily: HEBREW_FONT, color: c.accent }}>{c.hebrew}</div>}
+        {c.hebrew && <div className="he mb-2 text-[clamp(.9rem,2cqw,1.2rem)]" dir="rtl" style={{ fontFamily: he.show, color: c.accent }}>{c.hebrew}</div>}
         <div className={cn('tracking-[0.18em]', big ? 'text-[clamp(.9rem,1.6cqw,1.2rem)]' : 'text-[clamp(.7rem,1.4cqw,.85rem)]')} style={{ color: c.accent }}>{c.title.toUpperCase()}</div>
-        <div className={cn('mt-2 leading-[1.05]', c.font === 'script' ? 'text-[clamp(2.6rem,7cqw,5.5rem)]' : 'text-[clamp(2rem,5.5cqw,4.2rem)]', big && '!text-[clamp(3rem,9cqw,8rem)]')} dir="auto">{c.names}</div>
+        <div className={cn('mt-2 leading-[1.05]', c.font === 'script' ? 'text-[clamp(2.6rem,7cqw,5.5rem)]' : 'text-[clamp(2rem,5.5cqw,4.2rem)]', big && '!text-[clamp(3rem,9cqw,8rem)]')} style={heLine(c.names, true)} dir="auto">{c.names}</div>
         <AnimatePresence mode="wait">
           {p.done ? (
             <motion.div key="done" initial={{ scale: 0.9, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} className="mt-8 text-[clamp(2rem,6cqw,4rem)]" style={{ color: c.accent }}>{doneText(c.labels)}</motion.div>
@@ -103,13 +105,13 @@ export function CountdownCard({ c, now, big, qrUrl, live }: { c: Cfg; now: numbe
               {units.map((n, i) => (
                 <div key={i} className="min-w-[2.6ch]">
                   <div className={cn('tabular-nums leading-none', big ? 'text-[clamp(3rem,11cqw,10rem)]' : 'text-[clamp(2.2rem,6.5cqw,4.6rem)]')} style={{ fontFamily: c.font === 'script' ? fontFamily('cormorant') : ff, fontVariantNumeric: 'tabular-nums' }}>{String(n).padStart(i === 0 ? 1 : 2, '0')}</div>
-                  <div className="mt-2 text-[clamp(.65rem,1.3cqw,.9rem)] tracking-[0.15em] opacity-70" style={isRtl(c.labels) ? { fontFamily: HEBREW_FONT, letterSpacing: 0 } : undefined}>{isRtl(c.labels) ? LABELS[c.labels][i] : LABELS.en[i].toUpperCase()}</div>
+                  <div className="mt-2 text-[clamp(.65rem,1.3cqw,.9rem)] tracking-[0.15em] opacity-70" style={isRtl(c.labels) ? { fontFamily: he.text, letterSpacing: 0 } : undefined}>{isRtl(c.labels) ? LABELS[c.labels][i] : LABELS.en[i].toUpperCase()}</div>
                 </div>
               ))}
             </motion.div>
           )}
         </AnimatePresence>
-        {c.message && <div className="mx-auto mt-8 max-w-[30ch] text-[clamp(.95rem,2cqw,1.25rem)] italic opacity-85" dir="auto">{c.message}</div>}
+        {c.message && <div className="mx-auto mt-8 max-w-[30ch] text-[clamp(.95rem,2cqw,1.25rem)] italic opacity-85" style={heLine(c.message)} dir="auto">{c.message}</div>}
         <div className="mt-3 text-[clamp(.7rem,1.3cqw,.9rem)] opacity-60">{when}</div>
         {addressLine(c.address) && <div className="mx-auto mt-3 max-w-[34ch] whitespace-pre-line text-[clamp(.85rem,1.6cqw,1.1rem)] leading-snug [overflow-wrap:anywhere]" dir="auto">{c.address.trim()}</div>}
         {live && <Directions c={c} />}
@@ -197,6 +199,16 @@ export default function Countdown() {
       </>}
       controls={<>
         <BackgroundPicker value={c.photo} onPick={(b) => patch({ ...photoLook(b, c.font), picked: true })} />
+        <Group title="Hebrew and Yiddish lettering">
+          <div className="grid grid-cols-2 gap-2">
+            {HEBREW_FONTS.map((f) => (
+              <button key={f.id} type="button" aria-pressed={c.heFont === f.id} onClick={() => set('heFont', f.id)} className={cn('grid min-h-[4.25rem] place-items-center rounded-xl px-2 py-2 ring-1 transition', c.heFont === f.id ? 'ring-2 ring-[var(--fg)]' : 'ring-[var(--line)]')}>
+                <span aria-hidden dir="rtl" className="leading-tight text-[var(--fg)]" style={{ fontFamily: f.show, fontSize: `${1.45 * f.size}rem` }}>מזל טוב</span>
+                <span className="text-xs muted">{f.label}</span>
+              </button>
+            ))}
+          </div>
+        </Group>
         <TemplatePicker templates={templates} onPick={applyTemplate} />
         <Group title="Event">
           <L label="Type"><select className="input" value={c.event} onChange={(e) => setEvent(e.target.value as EventKey)}>{Object.entries(EVENTS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}</select></L>
@@ -231,7 +243,7 @@ export default function Countdown() {
             <L label="Text"><input type="color" className="input" value={c.fg} onChange={(e) => patch({ fg: e.target.value, picked: true })} /></L>
             <L label="Accent"><input type="color" className="input" value={c.accent} onChange={(e) => patch({ accent: e.target.value, picked: true })} /></L>
           </div>
-          <L label="Font"><select className="input" value={c.font} onChange={(e) => set('font', e.target.value)}>{FONTS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></L>
+          <L label="English font"><select className="input" value={c.font} onChange={(e) => set('font', e.target.value)}>{FONTS.map((f) => <option key={f.id} value={f.id}>{f.label}</option>)}</select></L>
           <L label="Countdown language"><select className="input" value={c.labels} onChange={(e) => set('labels', e.target.value as Cfg['labels'])}><option value="en">English</option><option value="he">עברית (Hebrew)</option><option value="yi">אידיש (Yiddish)</option></select></L>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.showSeconds} onChange={(e) => set('showSeconds', e.target.checked)} />Show seconds</label>
           <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={c.showQr} onChange={(e) => set('showQr', e.target.checked)} />Add QR code to downloaded image</label>
