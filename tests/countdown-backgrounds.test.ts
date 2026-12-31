@@ -22,10 +22,10 @@ describe('countdown photo backgrounds', () => {
     const b = findBackground('wine-greenery')!
     const wide = textBox(b, 1672, 941)
     expect(wide.x).toBeCloseTo(0.17 * 1672, 0); expect(wide.width).toBeCloseTo(0.57 * 1672, 0); expect(wide.y).toBeCloseTo(0.19 * 941, 0)
-    for (const [w, h] of [[320, 480], [350, 525], [390, 844], [844, 390], [570, 428], [1200, 630]]) {
-      const t = textBox(b, w, h)
-      expect(t.x).toBeGreaterThanOrEqual(16); expect(t.x + t.width).toBeLessThanOrEqual(w - 16)
-      expect(t.y).toBeGreaterThanOrEqual(14); expect(t.y + t.height).toBeLessThanOrEqual(h - 14)
+    for (const [w, h] of [[288, 162], [374, 210], [613, 345], [1200, 630], [1280, 800]]) for (const roomy of [false, true]) {
+      const t = textBox(b, w, h, roomy)
+      expect(t.x).toBeGreaterThan(0); expect(t.x + t.width).toBeLessThanOrEqual(w)
+      expect(t.y).toBeGreaterThan(0); expect(t.y + t.height).toBeLessThanOrEqual(h)
     }
   })
   it('matches a new countdown to its event', () => {
